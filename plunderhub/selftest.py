@@ -327,14 +327,17 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
             perf_guard.assert_calm(window, "Treasure Map", idle=False)
             if view.grid.items:
                 window._main_move_focus("right")
-                assert view.grid.has_focus() and view.grid.hover in view.grid.items, "the arrows don't reach the tiles"
+                # the window's own focus, not has_focus(): that is False too while another program is in front
+                # (KDE leaves a self-test started in the background behind the user's window)
+                assert window.get_focus() is view.grid and view.grid.hover in view.grid.items, \
+                    "the arrows don't reach the tiles"
                 key(Gdk.KEY_End)
                 assert view.grid.hover is view.grid.items[-1], "End doesn't go to the last tile"
                 window._main_move_focus("up")
                 key(Gdk.KEY_Home)
                 assert view.grid.hover is view.grid.items[0], "Home doesn't go to the first tile"
                 window._main_move_focus("left")
-                assert not view.grid.has_focus(), "left from the first tile doesn't go to the sidebar"
+                assert window.get_focus() is not view.grid, "left from the first tile doesn't go to the sidebar"
             window.set_focus(None)
             key(Gdk.KEY_t)
             assert treasure_map.shown(window) is None and window.scroller.get_visible(), "T didn't close the map"

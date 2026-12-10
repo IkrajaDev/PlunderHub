@@ -23,7 +23,7 @@ from typing import Dict, List
 
 
 APP_NAME = "PlunderHub"
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.3.0"
 # "beta" puts a Beta badge on the home screen, About and Settings; "" for a
 # stable release.
 APP_CHANNEL = "beta"

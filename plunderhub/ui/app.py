@@ -594,6 +594,14 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             self._setup_file_watchers()
         except Exception as e:
             logger.warning(f"Filesystem watching disabled: {e}")
+        # programs installed / removed by anything else - PlunderGear, a terminal, Discover (user 12-10)
+        try:
+            from plunderhub.core.system_watch import SystemWatch
+            self._check_installed_launchers()       # those that came or went while PlunderHub was closed
+            self._system_watch = SystemWatch(self._on_system_changed)
+            self._system_watch.start()
+        except Exception as e:
+            logger.warning(f"Watching installs disabled: {e}")
 
         self._window_overlay.add_overlay(self.startup_overlay)
         self.startup_spinner.start()
@@ -7827,6 +7835,53 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
                     if lib_steamapps.exists():
                         added |= self._watch_path(lib_steamapps, self._on_watched_steamapps_changed)
         return added
+
+    def _installed_launcher_names(self) -> Set[str]:
+        return {ldef.name for ldef in LAUNCHER_REGISTRY
+                if ldef.binary and resolve_launcher_invocation(ldef.binary, LAUNCHER_FLATPAK_IDS.get(ldef.name, []))
+                is not None}
+
+    def _check_installed_launchers(self) -> bool:
+        """A launcher installed since the last look (by PlunderGear, a
+        terminal...) is switched on, as Shipwright's own installs are; one
+        removed goes from the library at the next reload (see
+        _deactivate_uninstalled_launchers). True when something changed.
+        The first time only remembers what is there (switches nothing on)."""
+        now = self._installed_launcher_names()
+        before = self.settings.get("launchers_installed_seen")
+        if before is not None and set(before) == now:
+            return False
+        self.settings["launchers_installed_seen"] = sorted(now)
+        added = now - set(before) if before is not None else set()
+        if added:
+            logger.info(f"Launchers installed elsewhere: {', '.join(sorted(added))} - switched on")
+            self.enabled_launchers |= added
+            self.settings["enabled_launchers"] = sorted(self.enabled_launchers)
+            for name in added:
+                toggle = getattr(self, "source_toggles", {}).get(name)
+                if toggle is not None:
+                    toggle.set_active(True)
+        save_settings(self.settings)
+        return before is not None
+
+    def _on_system_changed(self, kinds: Set[str]):
+        """Something was installed or removed (core/system_watch): what
+        shows it follows at once - the library's launchers, Shipwright if
+        it is open, its badge."""
+        logger.info(f"Installs changed elsewhere ({', '.join(sorted(kinds))})")
+        Gtk.IconTheme.get_default().rescan_if_needed()
+        if kinds & {"packages", "flatpak"}:
+            if self._check_installed_launchers() or any(
+                    name in self.enabled_launchers for name in
+                    {ldef.name for ldef in LAUNCHER_REGISTRY} - self._installed_launcher_names()):
+                self.reload()
+            self._watch_refresh_at = 0.0
+            self._refresh_file_watchers()            # a new launcher's library folder
+        sw = getattr(self, "open_shipwright", None)
+        if sw is not None and not sw.closed:
+            sw.system_changed(kinds)
+        if kinds & {"packages", "flatpak"}:
+            self._check_shipwright_attention()
 
     def _watch_path(self, path: Path, handler) -> bool:
         """One monitor per real path (Steam's ~/.steam links lead to the

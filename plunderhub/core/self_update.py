@@ -408,6 +408,14 @@ class Updater:
 
     def _run_privileged(self, cmd: List[str]):
         self._on_progress(STEP_INSTALL, None, "")
+        if cmd and cmd[0] == "pacman":
+            import time
+            from plunderhub.core.root_helper import _pacman_busy
+            if _pacman_busy():
+                # PlunderGear (or a terminal) installing: pacman would stop at once - waited for (user 12-10)
+                self._on_log("Another program is installing right now - waiting for it to finish…")
+                while _pacman_busy():
+                    time.sleep(1)
         self._on_log("Waiting for authorization (pkexec)…")
         self._run(["pkexec"] + cmd, step=STEP_INSTALL, error_key="update_error_install")
 

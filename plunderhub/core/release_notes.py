@@ -39,7 +39,7 @@ MAX_NOTES = 60_000          # characters kept per release (cache size)
 
 @dataclass
 class Block:
-    kind: str               # "h" | "li" | "p" | "code" | "hr"
+    kind: str               # "h" | "li" | "p" | "code" | "hr" | "wheel" (the Plunder wheel picture)
     markup: str = ""        # Pango markup (code: plain text)
     level: int = 0          # heading level 1-3, list depth 0-3
     bullet: str = ""        # "•", "◦", "1." ...
@@ -203,6 +203,9 @@ _RULE = re.compile(r"^\s*([-*_])(\s*\1){2,}\s*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+# our own release texts start with the Plunder wheel (an <img> GitHub shows): drawn from the bundled copy,
+# never downloaded; any other picture is left out as before
+_WHEEL = re.compile(r"<img\b[^>]*\bsrc=\"[^\"]*/plunder-wheel\.png\"", re.IGNORECASE)
 _BULLETS = ("•", "◦", "▪", "▫")
 
 
@@ -247,6 +250,10 @@ def parse(markdown: str, accent: str, repo: str = "",
             continue
         if not line.strip():
             flush()
+            continue
+        if _WHEEL.search(line):
+            flush()
+            blocks.append(Block("wheel"))
             continue
         if _RULE.match(line):
             flush()

@@ -2835,7 +2835,9 @@ class TreasureMap(Gtk.Box):
     def on_key(self, ev) -> bool:
         """Page Up/Down scroll; on the tiles Enter / Space open the card,
         Home / End go to the first / last."""
-        if self.grid.has_focus():
+        # is_focus (the window's focus), not has_focus: the same while PlunderHub is in front, and keys only
+        # come then; the self-test also drives it with the window behind another one
+        if self.grid.is_focus():
             if ev.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_ISO_Enter, Gdk.KEY_space):
                 return self.grid.kb_activate()
             if ev.keyval in (Gdk.KEY_Home, Gdk.KEY_End) and self.grid.items:

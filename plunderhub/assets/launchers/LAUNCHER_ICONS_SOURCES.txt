@@ -20,3 +20,5 @@ lutris.svg   Lutris - GPL-3.0-only.
 bottles.svg  Bottles - GPL-3.0-only.
              From the project's repository,
              data/icons/hicolor/scalable/apps/com.usebottles.bottles.svg.
+plundergear.svg  PlunderGear - GPL-3.0-or-later.
+             Our sister app's own icon (same author).

@@ -32,15 +32,16 @@ import subprocess
 import cairo
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set
 
 from plunderhub.core import flatpak_layers, inspection
 from plunderhub.core.tools import GROUPS, TOOLS, full_upgrade_only, offered, pending_updates, snapshots_on
 from plunderhub.core.persistence import save_settings
 from plunderhub.core.utils import detect_linux_distro_family, immutable_system
-from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, logical_size
+from plunderhub.gi_setup import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, logical_size
 from plunderhub.icons import get_icon_pixbuf
-from plunderhub.launchers.registry import LAUNCHER_REGISTRY
+from plunderhub.launchers.registry import LAUNCHER_REGISTRY, bundled_launcher_icon
 from plunderhub.logging_setup import logger
 from plunderhub.perf_guard import allow_hover_relayout
 from plunderhub.ui import keynav, launcher_tasks
@@ -73,6 +74,18 @@ RECOMMENDED = ("gamemode", "mangohud", "gamescope", "winedeps", "paru")
 PROTON_PAGE: Optional[Callable] = None
 
 
+# PlunderGear's card (ToolCard._showcase): its picture and its page
+PLUNDERGEAR_COVER = Path(__file__).resolve().parent.parent / "assets" / "plundergear-cover.jpg"
+PLUNDERGEAR_PAGE = "https://github.com/IkrajaDev/PlunderGear"
+
+
+def _open_page(uri: str):
+    try:
+        Gio.AppInfo.launch_default_for_uri(uri, None)
+    except GLib.Error:
+        subprocess.Popen(["xdg-open", uri], start_new_session=True)
+
+
 def _hex(rgb) -> str:
     return "#%02x%02x%02x" % tuple(round(c * 255) for c in rgb)
 
@@ -95,6 +108,8 @@ class Item:
 
     def __post_init__(self):
         self.ident = self.ident or self.name
+        # drawn with its own logo: launchers, and PlunderGear (a bundled one)
+        self.logo = self.launcher or bundled_launcher_icon(self.ident) is not None
 
 
 def _icon_tile(icon: str, size: int = 48, colour: Optional[tuple] = None) -> Gtk.DrawingArea:
@@ -143,7 +158,7 @@ def _bare_icon(icon: str, size: int, colour: Optional[tuple] = None) -> Gtk.Draw
 
 
 def _item_icon(item: Item, size: int) -> Gtk.Widget:
-    if item.launcher:
+    if item.logo:
         pb = launcher_tasks.launcher_pixbuf(item.ident, size)
         if pb is not None:
             image = _pixbuf_area(pb)
@@ -265,7 +280,7 @@ class Tile(Gtk.Overlay):
         # a click doesn't leave a focus ring behind (keyboard focus still shows)
         btn.set_focus_on_click(False)
         row = Gtk.Box(spacing=14)
-        if item.launcher:
+        if item.logo:
             icon = _item_icon(item, 44)
             icon.set_valign(Gtk.Align.CENTER)
         else:
@@ -456,12 +471,15 @@ class ToolCard:
             b.set_no_show_all(True)
         parts.append(buttons)
 
-        art = sw.app._popping_logo(72, glow=True, then=parts, glow_room=(150, 70), picture=self._art)
-        art.set_halign(Gtk.Align.CENTER)
-        column.pack_start(art, False, False, 0)
-        for widget in parts:
-            column.pack_start(widget, False, False, 0)
-        area.pack_start(column, True, True, 0)
+        if key == "plundergear":
+            area.pack_start(self._showcase(state, buttons, close), True, True, 0)
+        else:
+            art = sw.app._popping_logo(72, glow=True, then=parts, glow_room=(150, 70), picture=self._art)
+            art.set_halign(Gtk.Align.CENTER)
+            column.pack_start(art, False, False, 0)
+            for widget in parts:
+                column.pack_start(widget, False, False, 0)
+            area.pack_start(column, True, True, 0)
         dlg.connect("key-press-event", self._on_key)
         dlg.connect("delete-event", lambda *_: (self.close(), True)[1])
         dlg.plunderhub_nav = self._nav
@@ -477,8 +495,88 @@ class ToolCard:
                          if b.get_visible()), close)
             GLib.idle_add(lambda: (main.grab_focus(), keynav.on(main)) and False)
 
+    def _showcase(self, state: Gtk.Box, buttons: Gtk.Box, close: Gtk.Button) -> Gtk.Widget:
+        """PlunderGear's card (user 12-10): like PlunderGear's own card of
+        PlunderHub - its picture on the left; the makers' badge, the name
+        with Gear in the accent, its line and three points on the right;
+        Install / Open, and its GitHub page in the browser."""
+        sw, _ = self.sw, self.sw._
+        self.dialog.get_style_context().add_class("sw-pg")
+        card = Gtk.Box(spacing=26)
+        card.get_style_context().add_class("sw-pg-card")     # its padding in the CSS: the shade to the edge
+        pic_w, pic_h = 420, 210
+        scale = max(1, self.dialog.get_scale_factor())
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(PLUNDERGEAR_COVER), pic_w * scale, pic_h * scale, True)
+        except GLib.Error:
+            pb = None
+        if pb is not None:
+            pic = _windowless_area()
+            pic.set_size_request(pic_w, pic_h)
+            pic.set_valign(Gtk.Align.CENTER)
+
+            def draw(_w, cr):
+                r = 14
+                cr.new_sub_path()
+                cr.arc(pic_w - r, r, r, -math.pi / 2, 0)
+                cr.arc(pic_w - r, pic_h - r, r, 0, math.pi / 2)
+                cr.arc(r, pic_h - r, r, math.pi / 2, math.pi)
+                cr.arc(r, r, r, math.pi, 3 * math.pi / 2)
+                cr.close_path()
+                cr.clip()
+                cr.scale(1 / scale, 1 / scale)
+                Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+                cr.paint()
+                return False
+            pic.connect("draw", draw)
+            card.pack_start(pic, False, False, 0)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        side.set_valign(Gtk.Align.CENTER)
+        side.set_size_request(380, -1)
+        tag = Gtk.Label(label=_("sw_pg_badge").upper())
+        tag.get_style_context().add_class("sw-pg-tag")
+        tag.set_halign(Gtk.Align.START)
+        side.pack_start(tag, False, False, 2)
+        name = Gtk.Label(xalign=0)
+        name.set_markup('Plunder<span foreground="{}">Gear</span>'.format(_hex(_accent_rgb(self.dialog))))
+        name.get_style_context().add_class("sw-pg-name")
+        side.pack_start(name, False, False, 0)
+        line = Gtk.Label(label=_("sw_pg_tagline"), xalign=0)
+        line.set_line_wrap(True)
+        line.get_style_context().add_class("sw-pg-line")
+        side.pack_start(line, False, False, 0)
+        points = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        points.set_margin_top(4)
+        for k in ("sw_pg_point1", "sw_pg_point2", "sw_pg_point3"):
+            row = Gtk.Box(spacing=10)
+            tick = Gtk.Label(label="✓")
+            tick.set_valign(Gtk.Align.START)
+            tick.get_style_context().add_class("sw-pg-tick")
+            text = Gtk.Label(label=_(k), xalign=0)
+            text.set_line_wrap(True)
+            text.set_max_width_chars(42)
+            text.get_style_context().add_class("sw-pg-point")
+            row.pack_start(tick, False, False, 0)
+            row.pack_start(text, True, True, 0)
+            points.pack_start(row, False, False, 0)
+        side.pack_start(points, False, False, 0)
+        state.set_halign(Gtk.Align.START)
+        state.set_margin_top(6)
+        side.pack_start(state, False, False, 0)
+        github = sw.app._dialog_button(_("sw_pg_github"), "ghost")
+        github.set_focus_on_click(False)
+        github.set_tooltip_text(PLUNDERGEAR_PAGE)
+        github.connect("clicked", lambda *_a: _open_page(PLUNDERGEAR_PAGE))
+        buttons.pack_start(github, False, False, 0)
+        buttons.reorder_child(github, 1)
+        buttons.set_halign(Gtk.Align.START)
+        buttons.set_margin_top(8)
+        side.pack_start(buttons, False, False, 0)
+        card.pack_start(side, True, True, 0)
+        return card
+
     def _art(self, px: int) -> Optional[GdkPixbuf.Pixbuf]:
-        if self.item.launcher:
+        if self.item.logo:
             pb = launcher_tasks.launcher_pixbuf(self.item.ident, px)
             if pb is not None:
                 return pb
@@ -632,6 +730,7 @@ class Shipwright:
         self.card: Optional[ToolCard] = None     # a tile's card, while it's open
         self.card_from: Optional[Gtk.Widget] = None     # the tile it was opened from by keyboard
         self._build_items()
+        app.open_shipwright = self          # told when something else installs (app._on_system_changed)
 
         dlg = Gtk.Dialog(transient_for=parent, modal=True)
         dlg.set_title(self._("sw_title"))
@@ -1090,6 +1189,9 @@ class Shipwright:
         strip.pack_end(self.strip_fix, False, False, 0)
         self.strip = strip
         box.pack_start(strip, False, False, 0)
+        self.pg_card = self._sister_card()
+        if self.pg_card is not None:
+            box.pack_start(self.pg_card, False, False, 0)
 
         # the Recommended kit - while some of it is missing
         self.rec_sub = Gtk.Label(xalign=0)
@@ -1523,6 +1625,8 @@ class Shipwright:
 
     def _pick_missing(self, items: List[Item]):
         for item in items:
+            if item.key == "plundergear":
+                continue            # a whole other app: only when picked by hand (user 12-10: not pushy)
             if item.key in self.states and not self._installed(item.key) \
                     and not self.states[item.key].get("unavailable"):
                 self.set_selected(item.key, True)
@@ -1590,12 +1694,54 @@ class Shipwright:
         for section in self.sections.values():
             section.sw_pick.set_visible(any(
                 c.get_visible() and c.get_child().item.key in self.states
-                and not self._installed(c.get_child().item.key) and c.get_child().item.key not in self.selected
+                and c.get_child().item.key != "plundergear" and not self._installed(c.get_child().item.key) and c.get_child().item.key not in self.selected
                 for c in section.sw_flow.get_children()))
 
     # --- state --------------------------------------------------------------------------
 
+    def _sister_card(self) -> Optional[Gtk.Box]:
+        """PlunderGear, from the same makers (user 12-10): in sight, not pushy - one
+        slim line under the inspection, only where it works (Arch + KDE,
+        tools.offered). It can't be put away (user 12-10: no x)."""
+        _ = self._
+        if "plundergear" not in self.items:
+            return None
+        row = Gtk.Box(spacing=14)
+        row.get_style_context().add_class("sw-strip")
+        logo = _item_icon(self.items["plundergear"], 40)
+        logo.set_valign(Gtk.Align.CENTER)
+        row.pack_start(logo, False, False, 0)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        texts.set_valign(Gtk.Align.CENTER)
+        title = Gtk.Label(label=_("sw_pg_title"), xalign=0)
+        title.set_ellipsize(Pango.EllipsizeMode.END)
+        title.get_style_context().add_class("sw-strip-title")
+        self.pg_sub = Gtk.Label(label=_("sw_pg_sub"), xalign=0)
+        self.pg_sub.set_ellipsize(Pango.EllipsizeMode.END)
+        self.pg_sub.get_style_context().add_class("settings-row-sub")
+        texts.pack_start(title, False, False, 0)
+        texts.pack_start(self.pg_sub, False, False, 0)
+        row.pack_start(texts, True, True, 0)
+        self.pg_btn = Gtk.Button(label=_("sw_pg_look") + "  ›")
+        self.pg_btn.get_style_context().add_class("sw-link")
+        self.pg_btn.set_relief(Gtk.ReliefStyle.NONE)
+        self.pg_btn.set_focus_on_click(False)
+        self.pg_btn.set_valign(Gtk.Align.CENTER)
+        self.pg_btn.connect("clicked", lambda *_: self._open(self.items["plundergear"])
+                            if self._installed("plundergear") else self.show_card("plundergear"))
+        row.pack_end(self.pg_btn, False, False, 0)
+        return row
+
+    def _refresh_sister_card(self):
+        if getattr(self, "pg_card", None) is None or "plundergear" not in self.states:
+            return
+        here = self._installed("plundergear")
+        _ = self._
+        self.pg_sub.set_text(_("sw_pg_sub_installed") if here else _("sw_pg_sub"))
+        self.pg_btn.set_label((_("sw_open") if here else _("sw_pg_look")) + "  ›")
+
     def _refresh_tiles(self):
+        self._refresh_sister_card()
         for tiles in self.tiles.values():
             for tile in tiles:
                 tile.refresh()
@@ -1638,12 +1784,26 @@ class Shipwright:
         badge.set_visible(bool(text))
         return badge
 
-    def _refresh(self):
+    def system_changed(self, kinds: Set[str]):
+        """PlunderGear, a terminal or Discover installed or removed something
+        while this is open (user 12-10): the tiles, the inspection and the
+        Proton page read again, without blanking what is shown. Not while
+        a task of ours runs - its end reads everything anyway."""
+        if self.closed or self.busy:
+            return
+        if kinds & {"packages", "flatpak"}:
+            self._refresh(quiet=True)
+        if "proton" in kinds and not self.proton_page.data.status().get("busy"):
+            self.proton_page._render()
+
+    def _refresh(self, quiet: bool = False):
         """Asks what's installed (the package queries take a moment),
-        then whether updates wait; runs the Ship inspection alongside."""
-        self.states.clear()
-        self.updates = {}
-        self._refresh_tiles()
+        then whether updates wait; runs the Ship inspection alongside.
+        quiet: the tiles keep their state until the new one is in."""
+        if not quiet:
+            self.states.clear()
+            self.updates = {}
+            self._refresh_tiles()
         self._run_inspection()
 
         def work():
@@ -2275,6 +2435,8 @@ class Shipwright:
         if self.closed or self.busy:
             return
         self.closed = True
+        if getattr(self.app, "open_shipwright", None) is self:
+            self.app.open_shipwright = None
         # Destroyed by itself: held here, the dialog's destroy only takes
         # it out - and it kept listening to the Proton jobs (a failure
         # was told once by every Shipwright opened before).

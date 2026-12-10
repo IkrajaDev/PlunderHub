@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="07-game-menu.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 8 / 21 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 8 / 23 &nbsp;·&nbsp;
   <a href="21-loading-dock.md"><b>Next →</b></a>
 </p>
 

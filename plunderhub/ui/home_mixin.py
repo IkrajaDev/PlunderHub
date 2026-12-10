@@ -4006,10 +4006,13 @@ class HomeMixin:
         elif not playing:
             # the same colours as the game's no-cover card in the library
             _title_gradient(cr, game.title, w, h)
+        # dark only behind the text on the left; the picture's own colours
+        # from the middle on (user 12-10: it took too much of them)
         fade = cairo.LinearGradient(0, 0, w, 0)
-        fade.add_color_stop_rgba(0, 0, 0, 0, 0.92)
-        fade.add_color_stop_rgba(0.55, 0, 0, 0, 0.55)
-        fade.add_color_stop_rgba(1, 0, 0, 0, 0.1)
+        fade.add_color_stop_rgba(0, 0, 0, 0, 0.78)
+        fade.add_color_stop_rgba(0.4, 0, 0, 0, 0.42)
+        fade.add_color_stop_rgba(0.7, 0, 0, 0, 0.06)
+        fade.add_color_stop_rgba(1, 0, 0, 0, 0)
         cr.set_source(fade)
         cr.paint()
         cr.pop_group_to_source()

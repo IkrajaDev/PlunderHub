@@ -723,9 +723,14 @@ def _same(store_copy: Path, other: Path) -> bool:
         a, b = store_copy / MARKER, other / MARKER
         if os.stat(a).st_ino == os.stat(b).st_ino and os.stat(a).st_dev == os.stat(b).st_dev:
             return True
-        return a.read_bytes() == b.read_bytes()
+        if a.read_bytes() == b.read_bytes():
+            return True
     except OSError:
-        return False
+        pass
+    # the same release put there by another tool (an app with its own store, ProtonPlus): left as it is,
+    # else each would put its own copy back at every start
+    mine = (_read_marker(store_copy) or {}).get("tag", "")
+    return bool(mine) and _folder_tag(other) == mine and (other / "proton").is_file()
 
 
 def _tag_key(tag: str) -> Tuple[int, ...]:
@@ -755,13 +760,12 @@ def latest_tag(runner: Optional[str]) -> Optional[str]:
         if name not in runner:
             continue
         build = find(name)
-        if build is not None and build.tag:
-            return build.tag
-        # someone else's Latest (ProtonPlus, Faugus): its version file
-        for folder in [store_dir()] + targets():
-            tag = _folder_tag(folder / name)
-            if tag:
-                return tag
+        tags = [build.tag] if build is not None and build.tag else []
+        # someone else's Latest (the other app, ProtonPlus, Faugus): its version file - a newer one there
+        # is what the games get
+        tags += [t for t in (_folder_tag(folder / name) for folder in [store_dir()] + targets()) if t]
+        if tags:
+            return max(tags, key=_tag_key)
     return None
 
 
@@ -824,6 +828,8 @@ def reconcile() -> Dict[str, Dict[str, str]]:
     try:
         _finish_pending()
         _sweep()
+        for family in FAMILIES:
+            adopt_newer(family)
         return {build.name: link_everywhere(build.name) for build in installed()}
     finally:
         _BUSY.release()
@@ -856,9 +862,75 @@ def remove(name: str):
 
 # --- keeping a Latest up to date ---------------------------------------------------------------
 
+def _other_marker(folder: Path) -> Optional[Path]:
+    """Another tool's marker in folder (".<tool>-proton.json", the same scheme as ours)."""
+    try:
+        return next((p for p in folder.iterdir()
+                     if p.name.startswith(".") and p.name.endswith("-proton.json") and p.name != MARKER), None)
+    except OSError:
+        return None
+
+
+def _newer_elsewhere(family: str) -> Optional[Tuple[Path, str]]:
+    """A family's Latest that another tool put in place, newer than ours: (its folder, its release).
+    Taken when ours is older; when we have none, only one carrying another tool's marker."""
+    name = FAMILIES[family].latest_name
+    mine = latest_build(family)
+    mine_key = _tag_key(mine.tag) if mine is not None else ()
+    best = None
+    for folder in [t / name for t in targets()]:
+        try:
+            if _read_marker(folder) is not None or not (folder / "proton").is_file():
+                continue          # ours, or not a whole Proton
+        except OSError:
+            continue
+        if mine is None and _other_marker(folder) is None:
+            continue
+        tag = _folder_tag(folder)
+        if tag and _tag_key(tag) > mine_key and (best is None or _tag_key(tag) > _tag_key(best[1])):
+            best = (folder, tag)
+    return best
+
+
+def adopt_newer(family: str) -> Optional[str]:
+    """Another tool (ProtonPlus, another Proton manager) already put a newer Latest into the launchers:
+    it becomes ours too - hardlinked into the store, nothing downloaded again. Returns its release, or None."""
+    found = _newer_elsewhere(family)
+    if found is None:
+        return None
+    folder, tag = found
+    name = FAMILIES[family].latest_name
+    store = store_dir()
+    staging = store / f"{STAGING}{name}"
+    if (_read_marker(staging) or {}).get("tag") == tag:
+        return None               # already waiting for a game to end
+    try:
+        store.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(staging, ignore_errors=True)
+        _link_tree(folder, staging)
+        (staging / MARKER).unlink(missing_ok=True)      # markers are hardlinks: never written into
+        other = _other_marker(staging)
+        if other is not None:
+            other.unlink(missing_ok=True)
+        _rename_tool(staging, name)
+        _write_marker(staging, family, tag, True)
+        _swap_in(name)
+    except OSError as e:
+        logger.warning(f"Proton: couldn't take over {name} {tag} from {folder}: {e}")
+        shutil.rmtree(staging, ignore_errors=True)
+        return None
+    logger.info(f"Proton: {name} {tag} taken over from {folder} (no download)")
+    return tag
+
+
 def latest_outdated(family: str) -> Optional[Release]:
     """The newer release the family's Latest should hold, or None (up to
     date). Raises ProtonError when GitHub doesn't answer."""
+    if _BUSY.acquire(blocking=False):
+        try:
+            adopt_newer(family)
+        finally:
+            _BUSY.release()
     release = newest_release(family)
     if release is None:
         return None

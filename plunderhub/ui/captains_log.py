@@ -76,7 +76,9 @@ def mark_seen(app):
 
 def _drop_version_heading(blocks, version: str):
     """Without a first heading that only names the version ("PlunderHub
-    1.0.2") - the card says it already."""
+    1.0.2") - the card says it already. A leading Plunder wheel stays on top."""
+    if blocks and blocks[0].kind == "wheel":
+        return blocks[:1] + _drop_version_heading(blocks[1:], version)
     if blocks and blocks[0].kind == "h":
         text = re.sub(r"<[^>]+>", "", blocks[0].markup)
         if version.lstrip("v") in text and len(text) < 40:

@@ -1826,6 +1826,16 @@ button.sw-tick:hover {{ background-color: {tint(0.16)}; }}
 /* a tile's card (ToolCard) */
 .sw-card-desc {{ color: {fg}; font-size: 105%; }}
 .sw-card-caption {{ color: {fg_dim}; font-size: 75%; font-weight: 800; letter-spacing: 2px; }}
+/* PlunderGear's card (ToolCard._showcase): like PlunderGear's card of PlunderHub */
+.sw-pg-card {{ padding: 26px; border-radius: 19px; background-image: linear-gradient(110deg, transparent 35%, {tint(0.14)}); }}
+.sw-pg-tag {{
+    color: {accent}; font-size: 72%; font-weight: 800; letter-spacing: 1.5px;
+    padding: 3px 10px; border: 1px solid {tint(0.55)}; border-radius: 999px;
+}}
+.sw-pg-name {{ font-size: 240%; font-weight: 800; }}
+.sw-pg-line {{ font-size: 118%; font-weight: 700; }}
+.sw-pg-tick {{ color: {accent}; font-weight: 800; }}
+.sw-pg-point {{ color: {fg}; }}
 /* stood on with the keyboard or a controller: the tile's own border
    lights up - a ring round it as well drew double, cut at the bottom */
 button.sw-tile:focus {{ box-shadow: none; outline: none; border-color: alpha({fg}, 0.85); }}

@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="17-themes.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 21 / 21 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 23 / 23 &nbsp;·&nbsp;
   <a href="01-library-grid.md"><b>Next →</b></a>
 </p>
 

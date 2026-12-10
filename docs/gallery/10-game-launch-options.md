@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="21-loading-dock.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 10 / 21 &nbsp;·&nbsp;
-  <a href="22-dlc-tab.md"><b>Next →</b></a>
+  &nbsp;·&nbsp; 10 / 23 &nbsp;·&nbsp;
+  <a href="24-fleet-orders.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

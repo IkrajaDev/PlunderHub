@@ -1,8 +1,8 @@
 <h2 align="center">DLCs of a game</h2>
 
 <p align="center">
-  <a href="10-game-launch-options.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 11 / 21 &nbsp;·&nbsp;
+  <a href="24-fleet-orders.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 12 / 23 &nbsp;·&nbsp;
   <a href="19-bounty-board.md"><b>Next →</b></a>
 </p>
 

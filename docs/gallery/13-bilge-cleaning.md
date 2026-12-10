@@ -1,8 +1,8 @@
 <h2 align="center">Bilge cleaning</h2>
 
 <p align="center">
-  <a href="12-shipwright.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 16 / 21 &nbsp;·&nbsp;
+  <a href="23-plundergear.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 18 / 23 &nbsp;·&nbsp;
   <a href="14-captains-dashboard.md"><b>Next →</b></a>
 </p>
 

@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="14-captains-dashboard.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 18 / 21 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 20 / 23 &nbsp;·&nbsp;
   <a href="16-settings-appearance.md"><b>Next →</b></a>
 </p>
 

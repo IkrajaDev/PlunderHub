@@ -62,7 +62,10 @@ class ToolDef:
                `arch` (paru-bin: ready-made, no Rust build)
     also       other binaries that count as the tool being there (yay
                does paru's job)
-    families   offered only on these distribution families (empty: all)"""
+    families   offered only on these distribution families (empty: all)
+    desktops   ... and only on these desktops (XDG_CURRENT_DESKTOP; empty: all)
+    github     owner/repo: not in the repositories or the AUR - its GitHub
+               release is built with makepkg (PlunderGear)"""
     id: str
     name: str
     group: str
@@ -85,6 +88,8 @@ class ToolDef:
     aur: str = ""
     also: Tuple[str, ...] = ()
     families: Tuple[str, ...] = ()
+    desktops: Tuple[str, ...] = ()
+    github: str = ""
 
 
 def _same(*packages: str, **extra) -> Dict[str, NativeRecipe]:
@@ -173,6 +178,11 @@ TOOLS: List[ToolDef] = [
             extras={"arch": ("gpu-screen-recorder-ui",), "fedora": ("gpu-screen-recorder-ui",),
                     "suse": ("gpu-screen-recorder-gtk",)},
             opens=("gsr-ui", "gpu-screen-recorder-gtk")),
+    # PlunderGear, from the same makers (user 12-10): setup and upkeep of Arch
+    # with KDE Plasma - updates, snapshots, fixes, the look. Its GitHub
+    # release, built with makepkg, as its README says.
+    ToolDef("plundergear", "PlunderGear", "system", "settings-symbolic", "plundergear", "plundergear",
+            gui=True, families=("arch",), desktops=("KDE",), github="IkrajaDev/PlunderGear"),
 ]
 
 TOOLS_BY_ID: Dict[str, ToolDef] = {t.id: t for t in TOOLS}
@@ -185,6 +195,11 @@ _LAYER_DIRS = ("/usr/share/vulkan/implicit_layer.d", "/usr/share/vulkan/explicit
 def offered(tool: ToolDef, family: str) -> bool:
     """Whether the tool belongs on this distribution at all (paru: Arch, and
     not a read-only one - SteamOS is Arch underneath but takes no packages)."""
+    if tool.desktops:
+        import os
+        here = os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")
+        if not any(d.upper() in here for d in tool.desktops):
+            return False
     if not tool.families:
         return True
     if family not in tool.families:

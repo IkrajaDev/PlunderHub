@@ -417,6 +417,55 @@ def run_action(name: str, arg: Optional[str] = None) -> int:
 
 # --- the sudo stand-in ----------------------------------------------------------
 
+def _pacman_busy() -> bool:
+    """pacman's lock is held by something working (pacman itself - also
+    PlunderGear's or a terminal's -, Discover's PackageKit, Pamac). A lock
+    nothing holds is a stale one: pacman says so itself."""
+    if not os.path.exists("/var/lib/pacman/db.lck"):
+        return False
+    for name in ("pacman", "packagekitd", "pamac-daemon", "octopi-helper"):
+        try:
+            if subprocess.run(["pgrep", "-x", name], capture_output=True, timeout=5).returncode == 0:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            return True
+    return False
+
+
+def _wait_for_pacman(limit_s: int = 30 * 60):
+    """Another program is installing: pacman would stop at once ("unable
+    to lock database") - waited for instead (user 12-10: PlunderHub and
+    PlunderGear open together, both installing). The two apps also queue
+    up on one shared file (flock) - PlunderGear's installer takes the same
+    one - so they never start pacman in the same moment. Returns the held
+    lock (released when this process ends), or None."""
+    import fcntl
+    import time
+    told = False
+    held = None
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "plunder-pacman.lock")
+    end = time.monotonic() + limit_s
+    while time.monotonic() < end:
+        if held is None:
+            try:
+                f = open(path, "a")
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    held = f
+                except OSError:
+                    f.close()
+            except OSError:
+                held = False                 # no runtime folder: pacman's own lock alone
+        if held is not None and not _pacman_busy():
+            return held or None
+        if not told:
+            told = True
+            print("PlunderHub: another program is installing right now - waiting for it to finish...",
+                  file=sys.stderr, flush=True)
+        time.sleep(1)
+    return held or None
+
+
 def client(args: List[str]) -> int:
     # sudo's own flags first, if any - and a bare `sudo -v` (paru's
     # SudoLoop) only checks that root is still there.
@@ -424,6 +473,7 @@ def client(args: List[str]) -> int:
         args = args[1:]
     if not args:
         return 0
+    held = _wait_for_pacman() if os.path.basename(args[0]) == "pacman" else None   # noqa: F841 - held till exit
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         sock.connect(os.environ[_SOCKET_ENV])

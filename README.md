@@ -21,6 +21,7 @@
 <p align="center">
   <a href="#install"><b>Install</b></a> ·
   <a href="#screenshots"><b>Screenshots</b></a> ·
+  <a href="#the-plunder-family"><b>Plunder family</b></a> ·
   <a href="#support"><b>Support</b></a>
 </p>
 
@@ -94,28 +95,38 @@
   </tr>
   <tr>
     <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/24-fleet-orders.md"><img src="docs/screenshots/24-fleet-orders.png" alt="Fleet orders: options for many games" width="400"></a><br>
+      <sub>Fleet orders: options for many games</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
       <a href="docs/gallery/22-dlc-tab.md"><img src="docs/screenshots/22-dlc-tab.png" alt="DLCs of a game" width="400"></a><br>
       <sub>DLCs of a game</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/19-bounty-board.md"><img src="docs/screenshots/19-bounty-board.png" alt="Bounty Board: free games right now" width="400"></a><br>
       <sub>Bounty Board: free games right now</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/20-performance.md"><img src="docs/screenshots/20-performance.png" alt="Performance, session by session" width="400"></a><br>
       <sub>Performance, session by session</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/11-proton-versions.md"><img src="docs/screenshots/11-proton-versions.png" alt="Proton versions" width="400"></a><br>
       <sub>Proton versions</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/12-shipwright.md"><img src="docs/screenshots/12-shipwright.png" alt="Shipwright" width="400"></a><br>
       <sub>Shipwright</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/23-plundergear.md"><img src="docs/screenshots/23-plundergear.png" alt="PlunderGear, from Shipwright" width="400"></a><br>
+      <sub>PlunderGear, from Shipwright</sub>
     </td>
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/13-bilge-cleaning.md"><img src="docs/screenshots/13-bilge-cleaning.png" alt="Bilge cleaning" width="400"></a><br>
@@ -294,10 +305,10 @@
 
 #### Proton and fixing things
 
-- **Proton**: Proton-GE and Proton-CachyOS, downloaded once and used by every launcher, native or Flatpak. A new Proton-GE shows up at the bottom left and downloads when you press Download.
+- **Proton**: Proton-GE and Proton-CachyOS, downloaded once and used by every launcher, native or Flatpak - and shared with [PlunderGear](#the-plunder-family), so neither app downloads again what the other already has. A new Proton-GE shows up at the bottom left and downloads when you press Download.
 - **What changed?**: when a game doesn't start or crashes, PlunderHub shows what changed since it last ran fine (Proton, launch options, game version, GPU driver, kernel) and takes it back to the Proton it worked with, downloading it if it's gone.
 - **Ship inspection**: checks Vulkan drivers (AMD, NVIDIA, Intel, hybrid laptops), 32-bit libraries, the memory map limit, ntsync and fonts, and fixes them in one click.
-- **Shipwright**: installs launchers (native or Flathub) and tools like GameMode, MangoHud, gamescope, controller drivers and much more. On Arch-based systems also paru, for launchers that are only in the AUR.
+- **Shipwright**: installs launchers (native or Flathub) and tools like GameMode, MangoHud, gamescope, controller drivers and much more. On Arch-based systems also paru, for launchers that are only in the AUR, and on Arch with KDE Plasma [PlunderGear](#the-plunder-family).
 - **Bilge cleaning**: finds what removed games left behind - Wine prefixes, shader caches, unused Proton versions - with their size. You pick what goes, to the Trash or for good. Backs up the saves in them first and can put them back later.
 
 #### Each game
@@ -319,6 +330,7 @@
 - **Controllers**: Xbox, PlayStation, Switch Pro, 8BitDo and more, with matching button icons. Hold View + Start to switch between a game and PlunderHub. The arrows or the d-pad reach everything, the Treasure Map's tabs, the Bounty Board and the Loading Dock included.
 - **Next workspace**: games can open on the workspace next to PlunderHub's - one it added for a game is removed again when the game quits.
 - **Welcome tour**: a short guided tour on the first start - open it again from the logo in the sidebar.
+- **Always up to date**: a launcher or tool you install or remove outside PlunderHub - in a terminal, your software center or PlunderGear - shows up or goes away at once, no restart. An install waits while another program is using the package manager instead of failing.
 - **Backup**: settings, playtime and art in one file.
 - **Tray**: close to the tray, start hidden at login.
 - **Updates**: tells you about new versions and can install them.
@@ -477,7 +489,7 @@ PlunderHub collects no data. It only connects to:
 - Wargaming's update server, for the size of a game Wargaming Game Center is downloading - the same public list Game Center asks for, nothing about you
 - SteamGridDB, only with your key
 - ProtonDB, with a game's Steam ID, for its rating on the game page (a game not from Steam is first looked up by its title in Steam's store search; you can turn this off in Settings)
-- GitHub, for updates and Proton downloads
+- GitHub, for updates and Proton downloads, and PlunderGear's releases when you install it from Shipwright
 - LootScraper's feeds (feed.eikowagenknecht.com) every few hours, for the Bounty Board, and the stores' image servers for its pictures - nothing about you is sent (you can turn it off in Settings)
 - Your distro's repositories, the AUR, Flathub, Launchpad (Ubuntu PPAs) or RPM Fusion (Fedora), when you install something
 
@@ -495,6 +507,74 @@ Settings are stored in <code>~/.config/plunderhub</code>. The SteamGridDB key go
 
 Nothing personal is included.<br>
 No GitHub account? E-mail **PlunderHub@proton.me**
+
+## The Plunder family
+
+<p align="center">
+  <img src="docs/family/plunder-wheel.png" alt="" width="96"><br>
+  <sub>Two ships, one fleet - made by the same crew.</sub>
+</p>
+
+<div align="center">
+<table align="center">
+  <tr>
+    <td align="center">
+      <br>
+      <a href="https://github.com/IkrajaDev/PlunderGear"><img src="docs/family/PlunderGear_logo.svg" alt="" width="130"></a><br>
+      <a href="https://github.com/IkrajaDev/PlunderGear"><img src="docs/family/PlunderGear_title.svg" alt="PlunderGear" width="300"></a>
+      <p><strong>All the gear your ship needs.</strong><br>
+      Looks after your whole <b>Arch Linux KDE</b> system:<br>updates, repairs, programs, kernels, firmware and the whole look of your desktop.</p>
+      <table>
+        <tr>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/updates.svg" width="36" height="36" alt=""><br>
+            <b>Updates</b><br>
+            <sub>Arch,&nbsp;AUR&nbsp;and&nbsp;Flatpak</sub>
+          </td>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/news.svg" width="36" height="36" alt=""><br>
+            <b>Arch&nbsp;news</b><br>
+            <sub>Read&nbsp;before&nbsp;you&nbsp;update</sub>
+          </td>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/snapshots.svg" width="36" height="36" alt=""><br>
+            <b>Snapshots</b><br>
+            <sub>Undo&nbsp;a&nbsp;bad&nbsp;update</sub>
+          </td>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/fixit.svg" width="36" height="36" alt=""><br>
+            <b>Fix&nbsp;it</b><br>
+            <sub>One-click&nbsp;repairs</sub>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/programs.svg" width="36" height="36" alt=""><br>
+            <b>Programs</b><br>
+            <sub>Thousands&nbsp;to&nbsp;pick&nbsp;from</sub>
+          </td>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/cleanup.svg" width="36" height="36" alt=""><br>
+            <b>Clean-up</b><br>
+            <sub>Free&nbsp;up&nbsp;disk&nbsp;space</sub>
+          </td>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/plunderos.svg" width="36" height="36" alt=""><br>
+            <b>PlunderOS</b><br>
+            <sub>A&nbsp;full&nbsp;look&nbsp;for&nbsp;KDE</sub>
+          </td>
+          <td align="center" valign="top" width="25%">
+            <img src="docs/family/icons/tweaks.svg" width="36" height="36" alt=""><br>
+            <b>Tweaks</b><br>
+            <sub>Explained&nbsp;in&nbsp;one&nbsp;line</sub>
+          </td>
+        </tr>
+      </table>
+      <p><a href="https://github.com/IkrajaDev/PlunderGear"><img alt="Get PlunderGear" src="https://img.shields.io/badge/Get_PlunderGear-0d9488?style=for-the-badge&logo=github&logoColor=white"></a></p>
+    </td>
+  </tr>
+</table>
+</div>
 
 ## Support
 

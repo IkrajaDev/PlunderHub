@@ -5210,6 +5210,10 @@ msgstr "Játékfelvétel és streamelés."
 msgid "sw_desc_paru"
 msgstr "Launchereket telepít az AUR-ból (Bottles), és frissen tartja őket. A yay ugyanezt tudja - ha az megvan, nem kell más."
 
+#. English: From the makers of PlunderHub, for Arch Linux with KDE Plasma: updates, snapshots, fixes, programs and the look - all in one place.
+msgid "sw_desc_plundergear"
+msgstr "A PlunderHub készítőitől, Arch Linuxra, KDE Plasmával: frissítések, pillanatképek, javítások, programok és a kinézet - egy helyen."
+
 #. English: Downloads more Proton and Wine versions - GE-Proton and others - for every launcher.
 msgid "sw_desc_protonplus"
 msgstr "További Proton- és Wine-verziókat tölt le - GE-Protont és másokat - minden launcherhez."
@@ -5393,6 +5397,46 @@ msgstr "Áttekintés"
 #. English: Partly installed
 msgid "sw_partly"
 msgstr "Részben telepítve"
+
+#. English: From the makers of PlunderHub
+msgid "sw_pg_badge"
+msgstr "A PlunderHub készítőitől"
+
+#. English: View on GitHub
+msgid "sw_pg_github"
+msgstr "Megnézem a GitHubon"
+
+#. English: Take a look
+msgid "sw_pg_look"
+msgstr "Megnézem"
+
+#. English: Updates with snapshots - one click back if something breaks
+msgid "sw_pg_point1"
+msgstr "Frissítések pillanatképekkel - egy kattintással vissza, ha valami elromlik"
+
+#. English: Not just for games: any program, kernels, firmware and system tweaks
+msgid "sw_pg_point2"
+msgstr "Nem csak játékra: bármilyen program, kernelek, firmware és rendszer-finomhangolás"
+
+#. English: Fixes, clean-up and the look of your KDE desktop
+msgid "sw_pg_point3"
+msgstr "Javítások, takarítás és a KDE asztalod kinézete"
+
+#. English: Set up, update, fix and theme your Arch Linux KDE desktop
+msgid "sw_pg_sub"
+msgstr "Beállítja, frissíti, javítja és csinosítja az Arch Linux KDE rendszered"
+
+#. English: Installed - updates, snapshots and fixes for your system
+msgid "sw_pg_sub_installed"
+msgstr "Telepítve - frissítések, pillanatképek és javítások a rendszerednek"
+
+#. English: All the gear your ship needs.
+msgid "sw_pg_tagline"
+msgstr "Minden felszerelés, ami a hajódnak kell."
+
+#. English: PlunderGear · from the makers of PlunderHub
+msgid "sw_pg_title"
+msgstr "PlunderGear · a PlunderHub készítőitől"
 
 #. English: Pick missing
 msgid "sw_pick_missing"
@@ -5650,6 +5694,10 @@ msgstr "Elérhetőség ellenőrzése…"
 msgid "task_native_extras"
 msgstr "A 32 bites játékokhoz a(z) {packages} csomagot is telepíti."
 
+#. English: From GitHub - the newest release, built on this computer with {tool}, then installed with pacman. Keeps itself updated.
+msgid "task_native_github_desc"
+msgstr "GitHubról – a legújabb kiadás, ezen a gépen {tool} készíti el, majd a pacman telepíti. Magát frissíti."
+
 #. English: Steam is in the contrib and non-free components, which aren't switched on. Enable them in your APT sources - or install Steam as a Flatpak.
 msgid "task_native_hint_contrib"
 msgstr "A Steam a contrib és non-free tárolórészekben van, amik nincsenek bekapcsolva. Kapcsold be őket az APT forrásaidban – vagy telepítsd a Steamet Flatpakként."
@@ -5769,6 +5817,10 @@ msgstr "Flatpak · Flathub"
 #. English: System package · {tool}
 msgid "task_sub_native"
 msgstr "Rendszercsomag · {tool}"
+
+#. English: Another program is installing right now - waiting for it to finish…
+msgid "task_waiting_other"
+msgstr "Egy másik program épp telepít - megvárom, amíg végez…"
 
 #. English: Where should {name} come from?
 msgid "task_where_from"

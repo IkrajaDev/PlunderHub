@@ -3912,6 +3912,9 @@ msgstr "Record and stream your games."
 msgid "sw_desc_paru"
 msgstr "Installs launchers from the AUR (Bottles) and keeps them updated. yay does the same - with it there, nothing more is needed."
 
+msgid "sw_desc_plundergear"
+msgstr "From the makers of PlunderHub, for Arch Linux with KDE Plasma: updates, snapshots, fixes, programs and the look - all in one place."
+
 msgid "sw_desc_protonplus"
 msgstr "Downloads more Proton and Wine versions - GE-Proton and others - for every launcher."
 
@@ -4049,6 +4052,36 @@ msgstr "Overview"
 
 msgid "sw_partly"
 msgstr "Partly installed"
+
+msgid "sw_pg_badge"
+msgstr "From the makers of PlunderHub"
+
+msgid "sw_pg_github"
+msgstr "View on GitHub"
+
+msgid "sw_pg_look"
+msgstr "Take a look"
+
+msgid "sw_pg_point1"
+msgstr "Updates with snapshots - one click back if something breaks"
+
+msgid "sw_pg_point2"
+msgstr "Not just for games: any program, kernels, firmware and system tweaks"
+
+msgid "sw_pg_point3"
+msgstr "Fixes, clean-up and the look of your KDE desktop"
+
+msgid "sw_pg_sub"
+msgstr "Set up, update, fix and theme your Arch Linux KDE desktop"
+
+msgid "sw_pg_sub_installed"
+msgstr "Installed - updates, snapshots and fixes for your system"
+
+msgid "sw_pg_tagline"
+msgstr "All the gear your ship needs."
+
+msgid "sw_pg_title"
+msgstr "PlunderGear · from the makers of PlunderHub"
 
 msgid "sw_pick_missing"
 msgstr "Pick missing"
@@ -4242,6 +4275,9 @@ msgstr "Checking availability…"
 msgid "task_native_extras"
 msgstr "Also installs {packages}, for 32-bit games."
 
+msgid "task_native_github_desc"
+msgstr "From GitHub - the newest release, built on this computer with {tool}, then installed with pacman. Keeps itself updated."
+
 msgid "task_native_hint_contrib"
 msgstr "Steam is in the contrib and non-free components, which aren't switched on. Enable them in your APT sources - or install Steam as a Flatpak."
 
@@ -4331,6 +4367,9 @@ msgstr "Flatpak · Flathub"
 
 msgid "task_sub_native"
 msgstr "System package · {tool}"
+
+msgid "task_waiting_other"
+msgstr "Another program is installing right now - waiting for it to finish…"
 
 msgid "task_where_from"
 msgstr "Where should {name} come from?"

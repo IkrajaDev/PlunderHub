@@ -29,6 +29,7 @@ the sidebar's "Proton-GE updated" card).
 """
 
 import webbrowser
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 from plunderhub.core import release_notes as rn
@@ -50,6 +51,28 @@ def _hex(rgb) -> str:
 def _icon(name: str, px: int, colour: str) -> Gtk.Widget:
     pb = get_icon_pixbuf(name, px, colour)
     return Gtk.Image.new_from_pixbuf(pb) if pb is not None else Gtk.Label(label="")
+
+
+WHEEL_PNG = Path(__file__).resolve().parent.parent / "assets" / "plunder-wheel.png"
+
+
+def _wheel(px: int) -> Gtk.Widget:
+    """The Plunder wheel our release texts start with, centred, sharp on a scaled screen; an empty space of the
+    same size when the picture can't be read."""
+    from gi.repository import GdkPixbuf
+    image = Gtk.Image()
+    image.set_halign(Gtk.Align.CENTER)
+    image.set_size_request(px, px)
+
+    def paint(widget, *_a):
+        scale = max(1, widget.get_scale_factor())
+        try:
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(str(WHEEL_PNG), px * scale, px * scale)
+        except GLib.Error:
+            return
+        widget.set_from_surface(Gdk.cairo_surface_create_from_pixbuf(pixbuf, scale, None))
+    image.connect("realize", paint)
+    return image
 
 
 def open_link(_label, uri: str) -> bool:
@@ -121,7 +144,11 @@ class NotesView:
             if block.kind == "h":
                 widget = self.label(f'<span size="{self.SIZES.get(block.level, "medium")}" weight="bold" '
                                     f'foreground="{self.accent}">{block.markup}</span>')
-                widget.set_margin_top(4 if index == 0 else 18)
+                under_wheel = index > 0 and blocks[index - 1].kind == "wheel"
+                widget.set_margin_top(4 if index == 0 or under_wheel else 18)
+                if under_wheel:             # the title under the wheel, centred like it (user 12-10)
+                    widget.set_xalign(0.5)
+                    widget.set_justify(Gtk.Justification.CENTER)
                 widget.set_margin_bottom(4)
             elif block.kind == "li":
                 widget = Gtk.Box(spacing=10)
@@ -143,6 +170,10 @@ class NotesView:
                 code.set_line_wrap_mode(Pango.WrapMode.CHAR)
                 code.get_style_context().add_class("notes-code-text")
                 widget.pack_start(code, True, True, 0)
+            elif block.kind == "wheel":
+                widget = _wheel(96)
+                widget.set_margin_top(2)
+                widget.set_margin_bottom(6)
             elif block.kind == "hr":
                 widget = Gtk.Box()
                 widget.get_style_context().add_class("settings-row-sep")
@@ -152,6 +183,11 @@ class NotesView:
                 widget = self.label(block.markup)
                 widget.set_margin_top(2)
                 widget.set_margin_bottom(4)
+                if (block.kind == "p" and index > 1 and blocks[index - 1].kind == "h"
+                        and blocks[index - 2].kind == "wheel"):
+                    # the subtitle under the centred title, centred too (user 12-10)
+                    widget.set_xalign(0.5)
+                    widget.set_justify(Gtk.Justification.CENTER)
             for game in block.games:
                 self.first_mention.setdefault(game, widget)
             self.box.pack_start(widget, False, False, 0)

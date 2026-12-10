@@ -348,7 +348,7 @@ def launcher_state(name: str) -> LauncherState:
 
 @dataclass
 class Plan:
-    kind: str                     # pacman | aur_helper | aur_makepkg | apt | dnf | zypper | flatpak
+    kind: str                     # pacman | aur_helper | aur_makepkg | github_makepkg | apt | dnf | zypper | flatpak
     tool: str = ""
     package: str = ""
     helper: str = ""
@@ -357,6 +357,7 @@ class Plan:
     base_devel: bool = False      # makepkg without the tools it builds with
     extras: List[str] = field(default_factory=list)   # a tool's 32-bit build, installed alongside
     post: List[str] = field(default_factory=list)     # root_helper actions once it's installed
+    repo: str = ""                # github_makepkg: owner/repo
 
 
 @dataclass
@@ -557,6 +558,12 @@ def _native_plan(name: str):
             return Unavailable("task_native_unavailable")
         if not shutil.which("pkexec"):
             return Unavailable("task_native_no_pkexec")
+        tool = TOOLS_BY_NAME.get(name)
+        if tool is not None and tool.github:
+            if not shutil.which("makepkg"):
+                return Unavailable("task_native_unavailable")
+            return Plan("github_makepkg", tool="makepkg", package=pkg, repo=tool.github,
+                        base_devel=not shutil.which("fakeroot"))
         # lib32-* only when multilib is switched on - else just the 64-bit one.
         # Skips what's already there, also through another package's
         # "provides" - --needed only knows exact names (see _satisfied).
@@ -833,6 +840,9 @@ class TaskWindow:
                     if step != self.current:
                         self.step(step)
                     self.progress(fraction, creep=True)
+            if line.startswith("PlunderHub: another program is installing"):     # root_helper waits (user 12-10)
+                self.progress(fraction, self._("task_waiting_other"), creep=True)
+                continue
             self.progress(fraction, line.strip(": =>"), creep=True)
         code = self.proc.wait()
         self.proc = None
@@ -1248,6 +1258,72 @@ def _job_aur_makepkg(plan: Plan):
                     if plan.extras:
                         w.run_command(session.command(["pacman", "-S", "--needed", "--noconfirm"] + plan.extras),
                                       [], env=_root_env(session), check=False)
+                    _post(w, session, plan.post)
+                except Cancelled:
+                    _undo_native(w, session, "arch", before)
+                    raise
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+    return work
+
+
+def _job_github_makepkg(plan: Plan):
+    """A program from its own GitHub release (PlunderGear - not in the AUR):
+    the tarball attached to the newest release (its sha256 checked against
+    GitHub's), else GitHub's archive of the tag; its PKGBUILD built with
+    makepkg -si under the one password."""
+    def work(w: TaskWindow):
+        import hashlib
+        import json
+        workdir = Path(tempfile.mkdtemp(prefix="plunderhub-gh-"))
+        try:
+            with w.root_session() as session:
+                w.step("download", w._("update_status_preparing"))
+                before = _installed_packages("arch")
+                try:
+                    if plan.base_devel:
+                        w.run_command(session.command(["pacman", "-S", "--needed", "--noconfirm", "base-devel"]),
+                                      _PACMAN_INSTALL, env=_root_env(session))
+                    api = f"https://api.github.com/repos/{plan.repo}/releases/latest"
+                    w.log(f"GET {api}")
+                    try:
+                        req = urllib.request.Request(api, headers={"User-Agent": "PlunderHub",
+                                                                   "Accept": "application/vnd.github+json"})
+                        with urllib.request.urlopen(req, timeout=30) as resp:
+                            rel = json.load(resp)
+                        tag = str(rel["tag_name"])
+                    except (OSError, ValueError, KeyError) as e:
+                        raise TaskError(w._("task_err_network") + f"\n{e}")
+                    want = f"{plan.package}-{tag.lstrip('v')}.tar.gz"
+                    asset = next((a for a in rel.get("assets") or [] if a.get("name") == want), None)
+                    url = (asset or {}).get("browser_download_url") or \
+                        f"https://github.com/{plan.repo}/archive/refs/tags/{tag}.tar.gz"
+                    digest = str((asset or {}).get("digest") or "")
+                    archive = workdir / "source.tar.gz"
+                    w.log(f"GET {url}")
+                    try:
+                        req = urllib.request.Request(url, headers={"User-Agent": "PlunderHub"})
+                        with urllib.request.urlopen(req, timeout=60) as resp, open(archive, "wb") as out:
+                            shutil.copyfileobj(resp, out)
+                    except OSError as e:
+                        raise TaskError(w._("task_err_network") + f"\n{e}")
+                    if digest.startswith("sha256:"):
+                        got = hashlib.sha256(archive.read_bytes()).hexdigest()
+                        if got != digest[7:].lower():
+                            raise TaskError(w._("pm_err_checksum") + f"\n{got} != {digest[7:]}")
+                        w.log("sha256 OK")
+                    w.check_cancelled()
+                    src = workdir / "src"
+                    src.mkdir()
+                    with tarfile.open(archive) as tar:
+                        tar.extractall(src, filter="data")
+                    tops = [p for p in src.iterdir() if p.is_dir()]
+                    if len(tops) != 1 or not (tops[0] / "PKGBUILD").is_file():
+                        raise TaskError(w._("pm_err_checksum") + "\nno PKGBUILD")
+                    conf = workdir / "makepkg.conf"
+                    conf.write_text(f"source /etc/makepkg.conf\nPACMAN_AUTH=({session.sudo})\n")
+                    w.run_command(["makepkg", "-si", "--noconfirm", "--needed", "--config", str(conf)],
+                                  _aur_build(plan.package), env=_root_env(session), cwd=str(tops[0]))
                     _post(w, session, plan.post)
                 except Cancelled:
                     _undo_native(w, session, "arch", before)
@@ -2119,7 +2195,9 @@ def _choice(app, choices: List[Gtk.ToggleButton], icon: str, title: str, desc: s
 
 
 def _native_desc(app, plan: Plan) -> str:
-    if plan.kind in ("aur_helper", "aur_makepkg"):
+    if plan.kind == "github_makepkg":
+        text = app._("task_native_github_desc").format(tool=plan.tool)
+    elif plan.kind in ("aur_helper", "aur_makepkg"):
         text = app._("task_native_aur_desc").format(tool=plan.tool)
     else:
         text = app._("task_native_repo_desc").format(tool=plan.tool)
@@ -2233,6 +2311,9 @@ def install_work(app, plan: Plan) -> Tuple[Callable, List[str], str]:
     if plan.kind == "aur_makepkg":
         return _job_aur_makepkg(plan), ["auth", "download", "build", "install"], \
             _("task_sub_native").format(tool="AUR · makepkg")
+    if plan.kind == "github_makepkg":
+        return _job_github_makepkg(plan), ["auth", "download", "build", "install"], \
+            _("task_sub_native").format(tool="GitHub · makepkg")
     if plan.kind == "apt":
         return _job_apt(plan), native_steps, _("task_sub_native").format(tool=plan.tool)
     if plan.kind == "dnf":

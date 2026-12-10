@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="22-dlc-tab.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 12 / 21 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 13 / 23 &nbsp;·&nbsp;
   <a href="20-performance.md"><b>Next →</b></a>
 </p>
 

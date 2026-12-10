@@ -5210,6 +5210,10 @@ msgstr "Spiele aufnehmen und streamen."
 msgid "sw_desc_paru"
 msgstr "Installiert Launcher aus dem AUR (Bottles) und hält sie aktuell. yay kann dasselbe - ist es da, braucht es nichts weiter."
 
+#. English: From the makers of PlunderHub, for Arch Linux with KDE Plasma: updates, snapshots, fixes, programs and the look - all in one place.
+msgid "sw_desc_plundergear"
+msgstr "Von den Machern von PlunderHub, für Arch Linux mit KDE Plasma: Updates, Snapshots, Reparaturen, Programme und das Aussehen - alles an einem Ort."
+
 #. English: Downloads more Proton and Wine versions - GE-Proton and others - for every launcher.
 msgid "sw_desc_protonplus"
 msgstr "Lädt weitere Proton- und Wine-Versionen herunter - GE-Proton und andere - für jeden Launcher."
@@ -5393,6 +5397,46 @@ msgstr "Übersicht"
 #. English: Partly installed
 msgid "sw_partly"
 msgstr "Teilweise installiert"
+
+#. English: From the makers of PlunderHub
+msgid "sw_pg_badge"
+msgstr "Von den Machern von PlunderHub"
+
+#. English: View on GitHub
+msgid "sw_pg_github"
+msgstr "Auf GitHub ansehen"
+
+#. English: Take a look
+msgid "sw_pg_look"
+msgstr "Ansehen"
+
+#. English: Updates with snapshots - one click back if something breaks
+msgid "sw_pg_point1"
+msgstr "Updates mit Snapshots - ein Klick zurück, wenn etwas kaputtgeht"
+
+#. English: Not just for games: any program, kernels, firmware and system tweaks
+msgid "sw_pg_point2"
+msgstr "Nicht nur zum Spielen: jedes Programm, Kernel, Firmware und System-Feinschliff"
+
+#. English: Fixes, clean-up and the look of your KDE desktop
+msgid "sw_pg_point3"
+msgstr "Reparaturen, Aufräumen und das Aussehen deines KDE-Desktops"
+
+#. English: Set up, update, fix and theme your Arch Linux KDE desktop
+msgid "sw_pg_sub"
+msgstr "Einrichten, aktualisieren, reparieren und gestalten: dein Arch Linux mit KDE"
+
+#. English: Installed - updates, snapshots and fixes for your system
+msgid "sw_pg_sub_installed"
+msgstr "Installiert - Updates, Snapshots und Reparaturen für dein System"
+
+#. English: All the gear your ship needs.
+msgid "sw_pg_tagline"
+msgstr "Die ganze Ausrüstung, die dein Schiff braucht."
+
+#. English: PlunderGear · from the makers of PlunderHub
+msgid "sw_pg_title"
+msgstr "PlunderGear · von den Machern von PlunderHub"
 
 #. English: Pick missing
 msgid "sw_pick_missing"
@@ -5650,6 +5694,10 @@ msgstr "Verfügbarkeit wird geprüft…"
 msgid "task_native_extras"
 msgstr "Installiert auch {packages} für 32-Bit-Spiele."
 
+#. English: From GitHub - the newest release, built on this computer with {tool}, then installed with pacman. Keeps itself updated.
+msgid "task_native_github_desc"
+msgstr "Von GitHub - die neueste Version, auf diesem Rechner mit {tool} gebaut und mit pacman installiert. Aktualisiert sich selbst."
+
 #. English: Steam is in the contrib and non-free components, which aren't switched on. Enable them in your APT sources - or install Steam as a Flatpak.
 msgid "task_native_hint_contrib"
 msgstr "Steam liegt in den Bereichen contrib und non-free, die nicht aktiviert sind. Aktiviere sie in deinen APT-Quellen – oder installiere Steam als Flatpak."
@@ -5769,6 +5817,10 @@ msgstr "Flatpak · Flathub"
 #. English: System package · {tool}
 msgid "task_sub_native"
 msgstr "Systempaket · {tool}"
+
+#. English: Another program is installing right now - waiting for it to finish…
+msgid "task_waiting_other"
+msgstr "Ein anderes Programm installiert gerade - es wird gewartet, bis es fertig ist…"
 
 #. English: Where should {name} come from?
 msgid "task_where_from"
