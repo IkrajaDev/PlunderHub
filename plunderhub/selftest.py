@@ -367,6 +367,18 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
             assert not window.scroller.get_visible(), "the library still shows under the Bounty Board"
             assert window.home_nav == nav, "the Bounty Board changed the page the app starts on"
             perf_guard.assert_calm(window, "Bounty Board", idle=False)
+            # a click on a poster: the landscape poster window, never bigger than the screen
+            from plunderhub.gi_setup import screen_room
+            poster = bounty_board.PosterWindow(window, view.offers[0], None)
+            try:
+                perf_guard.settle(poster.dialog, frames=2)
+                room = screen_room(window)
+                alloc = poster.dialog.get_allocation()
+                assert room is None or (alloc.width <= room[0] and alloc.height <= room[1]), \
+                    f"the poster window ({alloc.width} x {alloc.height}) is bigger than the screen ({room})"
+                perf_guard.assert_calm(poster.dialog, "the Bounty Board's poster window")
+            finally:
+                poster.close()
             window._set_home_nav("map")
             assert bounty_board.shown(window) is None, "the Treasure Map left the Bounty Board open"
         finally:

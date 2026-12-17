@@ -378,6 +378,10 @@ msgstr "Procurando…"
 msgid "bb_claim"
 msgstr "Pegar no {store}"
 
+#. English: Claim it on {store}
+msgid "bb_claim_on"
+msgstr "Resgatar na {store}"
+
 #. English: {n} days left · till {until}
 msgid "bb_days_left"
 msgstr "faltam {n} dias · até {until}"
@@ -397,6 +401,18 @@ msgstr "faltam {n} h · até {until}"
 #. English: a moment
 msgid "bb_just_now"
 msgstr "um instante"
+
+#. English: {d} days {h} h left
+msgid "bb_left_days"
+msgstr "faltam {d} dias {h} h"
+
+#. English: {n} hours left
+msgid "bb_left_hours"
+msgstr "faltam {n} horas"
+
+#. English: less than an hour left
+msgid "bb_left_soon"
+msgstr "falta menos de uma hora"
 
 #. English: only {n} min left
 msgid "bb_minutes_left"
@@ -422,9 +438,29 @@ msgstr "Não foi possível obter a lista"
 msgid "bb_open_tip"
 msgstr "Abrir no {store}"
 
+#. English: Bounty
+msgid "bb_poster_heading"
+msgstr "Recompensa"
+
+#. English: Free for the taking
+msgid "bb_poster_tagline"
+msgstr "De graça para quem pegar"
+
+#. English: read the bounty ›
+msgid "bb_read"
+msgstr "ler o cartaz ›"
+
+#. English: Read the whole bounty
+msgid "bb_read_tip"
+msgstr "Ler o cartaz inteiro"
+
 #. English: Look again
 msgid "bb_refresh"
 msgstr "Verificar de novo"
+
+#. English: Reward
+msgid "bb_reward"
+msgstr "Valor"
 
 #. English: PC games free to keep right now on Steam, Epic Games, GOG and Humble, under the Treasure Map. Off: no row, and nothing is fetched.
 msgid "bb_setting_sub"
@@ -449,6 +485,10 @@ msgstr "Jogos de PC grátis para manter, agora · via <a href=\"https://eikowage
 #. English: Bounty Board
 msgid "bb_title"
 msgstr "Bounty Board"
+
+#. English: Until {when}
+msgid "bb_until"
+msgstr "Até {when}"
 
 #. English: Beta
 msgid "beta_badge"
@@ -5637,6 +5677,10 @@ msgstr "Seus repositórios não têm este pacote."
 #. English: Your repositories don't have this package - install it as a Flatpak instead.
 msgid "task_err_not_found_flatpak"
 msgstr "Seus repositórios não têm este pacote – instale como Flatpak."
+
+#. English: Your package lists are out of date - the version they name isn't on the servers any more. Update your system first with this command in a terminal, then try again:
+msgid "task_err_outdated"
+msgstr "Suas listas de pacotes estão desatualizadas – a versão indicada não está mais nos servidores. Atualize primeiro o sistema com este comando em um terminal e tente de novo:"
 
 #. English: The password window was closed, so nothing was changed.
 msgid "task_err_password"

@@ -22,12 +22,17 @@ Its sidebar row sits under the Treasure Map (under the Harbors when those
 show); Settings can take it away ("bounty_enabled"). Shown over the
 library like the Treasure Map: one of them at a time."""
 
+import datetime
 import math
 import threading
 import time
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import cairo
+import gi
+
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import PangoCairo  # noqa: E402
 
 from plunderhub.core import bounty
 from plunderhub.core.treasure import open_uri
@@ -37,13 +42,17 @@ from plunderhub.logging_setup import logger
 from plunderhub.perf_guard import allow_hover_relayout
 
 SETTING = "bounty_enabled"
-# 11-20: bigger (was 280 x 158) - the picture was small and the description
-# hardly started before it was cut off
-CARD_W = 380
-ART_H = 214         # the stores' wide art (16:9) at the card's width
-CHECK_EVERY_S = 30 * 60      # looks whether the cache got old while the app runs
+# 12-17: a wanted poster (user's pick of four designs) - 300 wide, the
+# store's picture whole; the description moved to the poster window a click opens
+CARD_W = 300
+CHECK_EVERY_S = 5 * 60       # looks whether the cache got old (or an offer ended) while the app runs
 STORE_COLOURS = {"epic": (0.16, 0.16, 0.18), "steam": (0.10, 0.27, 0.45), "gog": (0.45, 0.20, 0.62),
                  "humble": (0.80, 0.24, 0.20)}
+INK = (0.17, 0.09, 0.03)
+RED = (0.62, 0.09, 0.06)
+PAPER = (0.98, 0.93, 0.80)
+SERIF = "Serif"
+POSTER_W, POSTER_H = 1000, 600       # the poster window at most, logical px (x the text size)
 
 
 def enabled(app) -> bool:
@@ -60,84 +69,176 @@ def _rounded(cr, x, y, w, h, r):
     cr.close_path()
 
 
-class OfferCard(Gtk.Button):
-    """One offer: its picture on top (store and time left over it), the
-    game and its price under it. The picture is scaled once per width."""
+# --- drawing the poster -------------------------------------------------------------------
+
+def _layout(widget, s: str, scale: float, weight=None, italic=False, spacing=None, markup=False,
+            width=None, align="center", lines=None):
+    layout = widget.create_pango_layout("")
+    ctx = widget.get_style_context()
+    desc = ctx.get_font(ctx.get_state()).copy()
+    desc.set_size(int(desc.get_size() * scale))
+    desc.set_family(SERIF)
+    if weight:
+        desc.set_weight(weight)
+    if italic:
+        desc.set_style(Pango.Style.ITALIC)
+    layout.set_font_description(desc)
+    if spacing:
+        attrs = Pango.AttrList()
+        attrs.insert(Pango.attr_letter_spacing_new(int(spacing * Pango.SCALE)))
+        layout.set_attributes(attrs)
+    if markup:
+        layout.set_markup(s, -1)
+    else:
+        layout.set_text(s, -1)
+    if width is not None:
+        layout.set_width(int(width * Pango.SCALE))
+        layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+        layout.set_alignment(Pango.Alignment.CENTER if align == "center" else Pango.Alignment.LEFT)
+        if lines:
+            layout.set_height(-lines)
+            layout.set_ellipsize(Pango.EllipsizeMode.END)
+    return layout
+
+
+def _fit(widget, s: str, scale: float, max_w: float, **kw) -> float:
+    """The scale at which one line of s fits max_w (never above the asked one):
+    a bigger text size or a long translation shrinks the line, never cuts it."""
+    while scale > 0.5 and _layout(widget, s, scale, **kw).get_pixel_size()[0] > max_w:
+        scale *= 0.95
+    return scale
+
+
+def _title_scale(widget, s: str, scale: float, width: float, max_lines: int = 4, low: float = 0.95) -> float:
+    """A game's name as big as it can be within max_lines - shrunk to low,
+    only then cut with "...": a long name stays whole."""
+    while scale > low:
+        layout = _layout(widget, s, scale, Pango.Weight.HEAVY, width=width)
+        if layout.get_line_count() <= max_lines - (1 if scale > 1.4 else 0):
+            break
+        scale *= 0.93
+    return max(scale, low)
+
+
+def _show(cr, widget, layout, x, y, rgba, centre=False) -> Tuple[int, int]:
+    """Draws a layout at x, y (x its middle with centre); returns its size."""
+    tw, th = layout.get_pixel_size()
+    cr.set_source_rgba(*rgba)
+    cr.move_to(x - tw / 2 if centre else x, y)
+    PangoCairo.show_layout(cr, layout)
+    return tw, th
+
+
+def _art_ratio(pixbuf) -> float:
+    """height / width of the store's picture: shown whole, never cut."""
+    return pixbuf.get_height() / max(1, pixbuf.get_width()) if pixbuf is not None else 215 / 460
+
+
+def _parchment(cr, w, h, radius):
+    _rounded(cr, 1, 1, w - 2, h - 2, radius)
+    g = cairo.RadialGradient(w / 2, h / 2, 30, w / 2, h / 2, max(w, h) * 0.72)
+    g.add_color_stop_rgb(0, 0.97, 0.92, 0.78)
+    g.add_color_stop_rgb(0.72, 0.91, 0.82, 0.62)
+    g.add_color_stop_rgb(1, 0.68, 0.50, 0.29)
+    cr.set_source(g)
+    cr.fill_preserve()
+    cr.set_source_rgba(*INK, 0.55)
+    cr.set_line_width(1.2)
+    cr.stroke()
+
+
+def _nails(cr, w, h, inset, r):
+    for nx, ny in ((inset, inset), (w - inset, inset), (inset, h - inset), (w - inset, h - inset)):
+        cr.arc(nx, ny, r, 0, 2 * math.pi)
+        cr.set_source_rgb(0.30, 0.30, 0.32)
+        cr.fill()
+        cr.arc(nx - 1, ny - 1, r * 0.35, 0, 2 * math.pi)
+        cr.set_source_rgba(1, 1, 1, 0.5)
+        cr.fill()
+
+
+def _framed_art(cr, widget, offer, pixbuf, x, y, w, h, stamp_scale, free_text, have_text=""):
+    """The picture whole in a dark frame, warmed to the paper; the red FREE
+    stamp on its corner, "Already aboard" on the other when the player has it."""
+    cr.rectangle(x - 3, y - 3, w + 6, h + 6)
+    cr.set_source_rgb(*INK)
+    cr.fill()
+    scale = widget.get_scale_factor()
+    if pixbuf is not None:
+        sized = pixbuf.scale_simple(max(1, int(w * scale)), max(1, int(h * scale)), GdkPixbuf.InterpType.BILINEAR)
+        cr.save()
+        cr.translate(x, y)
+        cr.scale(1 / scale, 1 / scale)
+        Gdk.cairo_set_source_pixbuf(cr, sized, 0, 0)
+        cr.paint()
+        cr.restore()
+    else:
+        colour = STORE_COLOURS.get(offer.store, (0.2, 0.2, 0.25))
+        gradient = cairo.LinearGradient(x, y, x + w, y + h)
+        gradient.add_color_stop_rgb(0, *colour)
+        gradient.add_color_stop_rgb(1, *(c * 0.45 for c in colour))
+        cr.rectangle(x, y, w, h)
+        cr.set_source(gradient)
+        cr.fill()
+    cr.rectangle(x, y, w, h)
+    cr.set_source_rgba(0.55, 0.35, 0.10, 0.14)
+    cr.fill()
+    stamp = _layout(widget, free_text, stamp_scale, Pango.Weight.HEAVY)
+    sw, sh = stamp.get_pixel_size()
+    cr.save()
+    cr.translate(x + w - sw / 2 - 20, y + h - sh / 2 - 8)
+    cr.rotate(-0.22)
+    _rounded(cr, -sw / 2 - 12, -sh / 2 - 5, sw + 24, sh + 10, 5)
+    cr.set_source_rgba(0.80, 0.10, 0.08, 0.20)
+    cr.fill_preserve()
+    cr.set_source_rgba(0.80, 0.10, 0.08, 0.95)
+    cr.set_line_width(2.6)
+    cr.stroke()
+    _show(cr, widget, stamp, 0, -sh / 2, (0.80, 0.10, 0.08, 0.98), centre=True)
+    cr.restore()
+    if have_text:
+        pill = _layout(widget, "✓ " + have_text, 0.8, Pango.Weight.BOLD)
+        pw, ph = pill.get_pixel_size()
+        _rounded(cr, x + 8, y + 8, pw + 16, ph + 6, (ph + 6) / 2)
+        cr.set_source_rgba(0.37, 0.81, 0.54, 0.95)
+        cr.fill()
+        _show(cr, widget, pill, x + 16, y + 11, (0.05, 0.12, 0.08, 1))
+
+
+class PosterCard(Gtk.Button):
+    """One offer as a wanted poster: the picture whole, the game, what it
+    usually costs and the deadline on a red ribbon. A click opens the
+    poster window (the whole description, Claim). Drawn by hand; the
+    paper is cached per size, hovering only lightens it."""
 
     def __init__(self, board: "BountyBoard", offer: bounty.Offer, have: bool):
         super().__init__()
         self.board, self.offer, self.have = board, offer, have
-        app = board.app
-        _ = app._
         self.get_style_context().add_class("bb-card")
         self.set_relief(Gtk.ReliefStyle.NONE)
-        # room in its cell for the keyboard's ring (the cell clipped it at the edges)
+        self.set_halign(Gtk.Align.START)
+        self.set_valign(Gtk.Align.START)
         for side in ("top", "bottom", "start", "end"):
-            getattr(self, f"set_margin_{side}")(4)
-        self.set_tooltip_text(_("bb_open_tip").format(store=bounty.STORE_NAMES.get(offer.store, offer.store)))
+            getattr(self, f"set_margin_{side}")(4)       # room for the keyboard's ring
+        self.set_tooltip_text(board.app._("bb_read_tip"))
         self.pixbuf: Optional[GdkPixbuf.Pixbuf] = None
         self._surface = None
-        self._surface_for = (0, 0)
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self._surface_for = None
+        self.height = 470
+        # "art": the board's tick redraws it (the time left counts down)
         self.art = Gtk.DrawingArea()
-        self.art.set_size_request(-1, ART_H)
-        self.art.connect("draw", self._draw_art)
-        column.pack_start(self.art, False, False, 0)
+        self.art.set_size_request(CARD_W, self.height)
+        self.art.connect("draw", self._draw)
+        self.add(self.art)
+        self.connect("clicked", lambda *_a: PosterWindow(board.app, offer, self.pixbuf, have))
+        self.connect("state-flags-changed", self._on_state)
+        self._hover = False
 
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        body.get_style_context().add_class("bb-body")
-        title = Gtk.Label(label=offer.title, xalign=0)
-        # a long name on two lines rather than cut short
-        title.set_line_wrap(True)
-        title.set_lines(2)
-        title.set_max_width_chars(28)
-        title.set_ellipsize(Pango.EllipsizeMode.END)
-        title.get_style_context().add_class("bb-title")
-        body.pack_start(title, False, False, 0)
-        if offer.genres:
-            genres = Gtk.Label(label="  ·  ".join(offer.genres[:3]), xalign=0)
-            genres.get_style_context().add_class("bb-genres")
-            body.pack_start(genres, False, False, 0)
-        if offer.description:
-            text = Gtk.Label(label=offer.description, xalign=0)
-            text.set_line_wrap(True)
-            text.set_lines(5)
-            text.set_ellipsize(Pango.EllipsizeMode.END)
-            text.set_max_width_chars(42)
-            text.get_style_context().add_class("bb-desc")
-            body.pack_start(text, False, False, 0)
-        foot = Gtk.Box(spacing=10)
-        foot.set_margin_top(4)
-        if offer.price:
-            was = Gtk.Label()
-            was.set_markup(f"<s>{GLib.markup_escape_text(offer.price)}</s>")
-            was.get_style_context().add_class("bb-was")
-            foot.pack_start(was, False, False, 0)
-        free = Gtk.Label(label=_("bb_free"))
-        free.get_style_context().add_class("bb-free")
-        foot.pack_start(free, False, False, 0)
-        claim = Gtk.Box(spacing=6)
-        claim_text = Gtk.Label(label=_("bb_claim").format(store=bounty.STORE_NAMES.get(offer.store, "")), xalign=0)
-        claim_text.set_ellipsize(Pango.EllipsizeMode.END)      # a narrow card: shortened, not wider
-        claim.pack_start(claim_text, False, False, 0)
-        pb = get_icon_pixbuf("external-link-symbolic", 14, app._home_accent_hex())
-        if pb is not None:
-            claim.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
-        claim.get_style_context().add_class("bb-claim")
-        claim.set_halign(Gtk.Align.START)
-        body.pack_start(foot, False, False, 0)
-        # its own line under the price: beside it, a card's width left it "..."
-        body.pack_start(claim, False, False, 0)
-        column.pack_start(body, False, False, 0)
-        self.add(column)
-        self.connect("clicked", lambda *_a: open_uri(offer.url))
-
-    def do_get_preferred_width(self):
-        # its own width, whatever its lines would like: the footer's
-        # natural width (price, FREE, "Get it on ...") made every card
-        # wider than CARD_W (the "Get it on" line shortens instead)
-        minimum = min(CARD_W, Gtk.Button.do_get_preferred_width(self)[0])
-        return minimum, CARD_W
+    def _on_state(self, *_a):
+        hover = bool(self.get_state_flags() & Gtk.StateFlags.PRELIGHT)
+        if hover != self._hover:
+            self._hover = hover
+            self.art.queue_draw()
 
     def set_art(self, path):
         try:
@@ -148,77 +249,298 @@ class OfferCard(Gtk.Button):
         self._surface = None
         self.art.queue_draw()
 
-    def _art_surface(self, w: int, h: int, scale: int):
-        """The picture cropped to the card, rounded on top - drawn once per size."""
-        if self._surface is not None and self._surface_for == (w, h, scale):
-            return self._surface
-        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * scale, h * scale)
-        surface.set_device_scale(scale, scale)
-        cr = cairo.Context(surface)
-        _rounded(cr, 0, 0, w, h + 24, 18)
-        cr.clip()
-        colour = STORE_COLOURS.get(self.offer.store, (0.2, 0.2, 0.25))
-        if self.pixbuf is not None:
-            pw, ph = self.pixbuf.get_width(), self.pixbuf.get_height()
-            zoom = max(w * scale / pw, h * scale / ph)
-            scaled = self.pixbuf.scale_simple(max(1, int(pw * zoom)), max(1, int(ph * zoom)),
-                                              GdkPixbuf.InterpType.BILINEAR)
-            cr.save()
-            cr.scale(1 / scale, 1 / scale)
-            Gdk.cairo_set_source_pixbuf(cr, scaled, (w * scale - scaled.get_width()) / 2,
-                                        (h * scale - scaled.get_height()) / 2)
-            cr.paint()
-            cr.restore()
-        else:
-            gradient = cairo.LinearGradient(0, 0, w, h)
-            gradient.add_color_stop_rgb(0, *colour)
-            gradient.add_color_stop_rgb(1, *(c * 0.45 for c in colour))
-            cr.set_source(gradient)
-            cr.paint()
-        shade = cairo.LinearGradient(0, h * 0.45, 0, h)
-        shade.add_color_stop_rgba(0, 0, 0, 0, 0)
-        shade.add_color_stop_rgba(1, 0, 0, 0, 0.72)
-        cr.set_source(shade)
-        cr.paint()
-        self._surface, self._surface_for = surface, (w, h, scale)
-        return surface
-
-    def _pill(self, cr, widget, x, y, text: str, bg, fg=(1, 1, 1), right: bool = False, bold: bool = True):
-        layout = widget.create_pango_layout(text)
-        desc = widget.get_style_context().get_font(widget.get_style_context().get_state()).copy()
-        desc.set_size(int(desc.get_size() * 0.82))
-        if bold:
-            desc.set_weight(Pango.Weight.BOLD)
-        layout.set_font_description(desc)
-        tw, th = layout.get_pixel_size()
-        pw, ph = tw + 20, th + 8
-        if right:
-            x -= pw
-        _rounded(cr, x, y, pw, ph, ph / 2)
-        cr.set_source_rgba(*bg)
-        cr.fill()
-        cr.set_source_rgb(*fg)
-        cr.move_to(x + 10, y + 4)
-        from gi.repository import PangoCairo
-        PangoCairo.show_layout(cr, layout)
-        return pw, ph
-
-    def _draw_art(self, widget, cr) -> bool:
-        w, h = widget.get_allocated_width(), widget.get_allocated_height()
-        cr.set_source_surface(self._art_surface(w, h, widget.get_scale_factor()), 0, 0)
-        cr.paint()
+    def _paint(self, widget, cr, W):
+        """The whole poster; returns the height it needs."""
         _ = self.board.app._
-        colour = STORE_COLOURS.get(self.offer.store, (0.2, 0.2, 0.25))
-        self._pill(cr, widget, 14, 14, bounty.STORE_NAMES.get(self.offer.store, self.offer.store),
-                   (*colour, 0.92))
-        if self.have:
-            self._pill(cr, widget, w - 14, 14, "✓ " + _("bb_aboard"), (0.37, 0.81, 0.54, 0.92),
-                       (0.05, 0.12, 0.08), right=True)
-        left = self.board.time_left(self.offer)
-        if left:
-            text, urgent = left
-            self._pill(cr, widget, 14, h - 42, "⏳ " + text,
-                       (0.94, 0.42, 0.42, 0.95) if urgent else (0, 0, 0, 0.62))
+        H = widget.get_allocated_height()
+        _parchment(cr, W, H, 5)
+        _nails(cr, W, H, 12, 3.6)
+        pad = 20
+        aw = W - 2 * pad
+        y = 18
+        tag = _("bb_poster_tagline").upper()
+        _tw, th = _show(cr, widget, _layout(widget, tag, _fit(widget, tag, 0.78, aw, weight=Pango.Weight.BOLD,
+                                                              spacing=2.5), Pango.Weight.BOLD, spacing=2.5),
+                        W / 2, y, (*INK, 1), centre=True)
+        y += th
+        head = _("bb_poster_heading").upper()
+        _tw, th = _show(cr, widget, _layout(widget, head, _fit(widget, head, 2.15, aw, weight=Pango.Weight.HEAVY,
+                                                               spacing=3), Pango.Weight.HEAVY, spacing=3),
+                        W / 2, y, (*INK, 1), centre=True)
+        y += th + 6
+        ah = aw * _art_ratio(self.pixbuf)
+        _framed_art(cr, widget, self.offer, self.pixbuf, pad, y, aw, ah, 1.3, _("bb_free"),
+                    _("bb_aboard") if self.have else "")
+        y += ah + 12
+        title = self.offer.title.upper()
+        ts = _title_scale(widget, title, 1.6, aw)
+        _tw, th = _show(cr, widget, _layout(widget, title, ts, Pango.Weight.HEAVY, width=aw, lines=4,
+                                            spacing=1.5 if ts >= 1.6 else None), pad, y, (*INK, 1))
+        y += th + 1
+        if self.offer.genres:
+            genres = " · ".join(self.offer.genres[:3])
+            _tw, th = _show(cr, widget, _layout(widget, genres, _fit(widget, genres, 1.0, aw, weight=600,
+                                                                     italic=True), 600, italic=True),
+                            W / 2, y, (*INK, 0.92), centre=True)
+            y += th
+        y += 10
+        reward = _reward_markup(self.board.app, self.offer)
+        _tw, th = _show(cr, widget, _layout(widget, reward, _fit(widget, reward, 1.05, aw, weight=600, markup=True),
+                                            600, markup=True), W / 2, y, (*INK, 1), centre=True)
+        y += th + 10
+        y += _deadline_band(cr, widget, self.board.app, W / 2, y, aw - 10, self.offer) + 12
+        cr.move_to(pad + 10, y)
+        cr.line_to(W - pad - 10, y)
+        cr.set_source_rgba(*INK, 0.6)
+        cr.set_line_width(1)
+        cr.stroke()
+        foot = f"{bounty.STORE_NAMES.get(self.offer.store, self.offer.store)}  ·  {_('bb_read')}"
+        _tw, th = _show(cr, widget, _layout(widget, foot, _fit(widget, foot, 0.95, aw, weight=Pango.Weight.BOLD),
+                                            Pango.Weight.BOLD), W / 2, y + 7, (*INK, 1), centre=True)
+        return int(y + 7 + th + 22)
+
+    def _draw(self, widget, cr) -> bool:
+        W, H = widget.get_allocated_width(), widget.get_allocated_height()
+        scale = widget.get_scale_factor()
+        # the deadline's text changes by the hour at most: the poster is redrawn when it does
+        key = (W, H, scale, self.board.app._text_factor(), _left_text(self.board.app, self.offer))
+        if self._surface is None or self._surface_for != key:
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, W * scale, H * scale)
+            surface.set_device_scale(scale, scale)
+            need = self._paint(widget, cairo.Context(surface), W)
+            self._surface, self._surface_for = surface, key
+            if need != self.height:
+                self.height = need
+                self.art.set_size_request(CARD_W, need)
+        cr.set_source_surface(self._surface, 0, 0)
+        cr.paint()
+        if self._hover:
+            _rounded(cr, 1, 1, W - 2, H - 2, 5)
+            cr.set_source_rgba(1, 1, 1, 0.10)
+            cr.fill()
+        return False
+
+
+def _reward_markup(app, offer) -> str:
+    free = GLib.markup_escape_text(app._("bb_free"))
+    if offer.price:
+        return f"{GLib.markup_escape_text(app._('bb_reward').upper())} <s>{GLib.markup_escape_text(offer.price)}</s> → <b>{free}</b>"
+    return f"<b>{free}</b>"
+
+
+def _left_text(app, offer) -> str:
+    left = max(0.0, (offer.ends or 0) - time.time())
+    if offer.ends is None:
+        return ""
+    if left <= 0:
+        return app._("bb_ended")
+    days, hours = int(left // 86400), int(left % 86400 // 3600)
+    if days:
+        return app._("bb_left_days").format(d=days, h=hours)
+    if hours:
+        return app._("bb_left_hours").format(n=hours)
+    return app._("bb_left_soon")
+
+
+def _deadline_band(cr, widget, app, cx, y, max_w, offer, scale=1.0) -> float:
+    """The deadline on a dark red ribbon, paper-coloured text; returns its height."""
+    if offer.ends is None:
+        return 0
+    when = datetime.datetime.fromtimestamp(offer.ends)
+    day = app._format_day_label(when.strftime("%Y-%m-%d")) + when.strftime(" · %H:%M")
+    top = app._("bb_until").format(when=day).upper()
+    low = _left_text(app, offer)
+    l1 = _layout(widget, top, _fit(widget, top, 0.86 * scale, max_w - 28, weight=Pango.Weight.BOLD, spacing=1),
+                 Pango.Weight.BOLD, spacing=1)
+    l2 = _layout(widget, low, _fit(widget, low, 1.0 * scale, max_w - 28, weight=Pango.Weight.BOLD, italic=True),
+                 Pango.Weight.BOLD, italic=True)
+    (tw1, th1), (tw2, th2) = l1.get_pixel_size(), l2.get_pixel_size()
+    bw = min(max_w, max(tw1, tw2) + 28)
+    bh = th1 + th2 + 12
+    x, n = cx - bw / 2, 9
+    cr.move_to(x - n, y)
+    cr.line_to(x + bw + n, y)
+    cr.line_to(x + bw, y + bh / 2)
+    cr.line_to(x + bw + n, y + bh)
+    cr.line_to(x - n, y + bh)
+    cr.line_to(x, y + bh / 2)
+    cr.close_path()
+    cr.set_source_rgb(*RED)
+    cr.fill()
+    _show(cr, widget, l1, cx, y + 5, (*PAPER, 1), centre=True)
+    _show(cr, widget, l2, cx, y + 6 + th1, (*PAPER, 1), centre=True)
+    return bh
+
+
+class PosterWindow:
+    """A click on a poster: the same poster in landscape - the picture and
+    the deadline on the left, the game's whole description on the right
+    (it scrolls), Close and "Claim it on <store>" under it. As big as the
+    screen it opens on allows (logical px - scaled screens too); a low one
+    scrolls the title along with the text."""
+
+    def __init__(self, app, offer: bounty.Offer, pixbuf, have: bool = False):
+        from plunderhub.gi_setup import screen_room
+        self.app, self.offer, self.pixbuf, self.have = app, offer, pixbuf, have
+        _ = app._
+        self._surface = None
+        self._surface_for = None
+        parent = app._dialog_transient_parent() if hasattr(app, "_dialog_transient_parent") else app
+        room = screen_room(parent) or (1280, 720)
+        f = max(1.0, app._text_factor())
+        self.W = int(min(POSTER_W * f, room[0] - 40))
+        self.H = int(min(POSTER_H * f, room[1] - 40))
+        compact = self.W < 820
+        dlg = Gtk.Dialog(transient_for=parent, modal=True)
+        dlg.set_title(offer.title)
+        dlg.set_decorated(False)
+        dlg.set_resizable(False)
+        screen = dlg.get_screen()
+        self.round = screen.is_composited() and screen.get_rgba_visual() is not None
+        if self.round:
+            dlg.set_visual(screen.get_rgba_visual())
+        dlg.set_app_paintable(True)
+        dlg.get_style_context().add_class("bb-poster")
+        dlg.set_size_request(self.W, self.H)
+        dlg.connect("draw", self._draw_paper)
+        dlg.connect("response", lambda *_a: dlg.destroy())
+        action_area = dlg.get_action_area()
+        if action_area is not None:
+            action_area.set_no_show_all(True)
+            action_area.hide()
+        self.dialog = dlg
+
+        pad = 34 if not compact else 24
+        outer = Gtk.Box(spacing=pad)
+        outer.set_border_width(pad)
+        self.left_w = int(min(self.W * (0.44 if not compact else 0.40), 460 * f))
+        self.left = Gtk.DrawingArea()
+        self.left.set_size_request(self.left_w, -1)
+        self.left.connect("draw", self._draw_left)
+        outer.pack_start(self.left, False, False, 0)
+
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        low = self.H < 520
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        title = Gtk.Label(label=offer.title.upper(), xalign=0)
+        title.set_line_wrap(True)
+        # a wrapping label asks for its whole text on one line: capped, the window keeps its size
+        title.set_max_width_chars(16)
+        title.get_style_context().add_class("bb-poster-title")
+        if len(offer.title) > 28 or low:
+            title.get_style_context().add_class("bb-poster-title-long")
+        words.pack_start(title, False, False, 0)
+        if offer.genres:
+            genres = Gtk.Label(label="  ·  ".join(offer.genres[:4]), xalign=0)
+            genres.set_line_wrap(True)
+            genres.set_max_width_chars(16)
+            genres.get_style_context().add_class("bb-poster-genres")
+            words.pack_start(genres, False, False, 0)
+        rule = Gtk.DrawingArea()
+        rule.set_size_request(-1, 14)
+        rule.connect("draw", self._draw_rule)
+        words.pack_start(rule, False, False, 0)
+        desc = Gtk.Label(label=offer.description or "", xalign=0, yalign=0)
+        desc.set_line_wrap(True)
+        desc.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        desc.set_selectable(True)
+        desc.set_can_focus(False)
+        desc.set_max_width_chars(30)
+        desc.get_style_context().add_class("bb-poster-desc")
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_overlay_scrolling(False)
+        scroller.get_style_context().add_class("settings-scroll")
+        if low:
+            words.pack_start(desc, False, False, 0)
+            words.set_margin_end(10)
+            scroller.add(words)
+            right.pack_start(scroller, True, True, 0)
+        else:
+            desc.set_margin_end(10)
+            scroller.add(desc)
+            right.pack_start(words, False, False, 0)
+            right.pack_start(scroller, True, True, 0)
+        buttons = Gtk.Box(spacing=12)
+        buttons.set_margin_top(14)
+        store = bounty.STORE_NAMES.get(offer.store, offer.store)
+        claim = Gtk.Button(label=_("bb_claim_on").format(store=store) + "  ↗")
+        claim.get_style_context().add_class("bb-poster-claim")
+        claim.connect("clicked", lambda *_a: (open_uri(offer.url), dlg.destroy()))
+        close = Gtk.Button(label=_("close_btn"))
+        close.get_style_context().add_class("bb-poster-close")
+        close.connect("clicked", lambda *_a: dlg.destroy())
+        buttons.pack_end(claim, False, False, 0)
+        buttons.pack_end(close, False, False, 0)
+        right.pack_start(buttons, False, False, 0)
+        outer.pack_start(right, True, True, 0)
+        dlg.get_content_area().set_border_width(0)
+        dlg.get_content_area().pack_start(outer, True, True, 0)
+        dlg.get_content_area().show_all()
+        dlg.show()
+        dlg.set_focus(None)
+
+    def close(self):
+        self.dialog.destroy()
+
+    def _corner(self) -> float:
+        if not self.round:
+            return 0.0      # no compositor: square, no black corners
+        return float(getattr(self.app, "dialog_corner_radius", None) or 8)
+
+    def _draw_paper(self, widget, cr) -> bool:
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        scale = widget.get_scale_factor()
+        if self._surface is None or self._surface_for != (w, h, scale):
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * scale, h * scale)
+            surface.set_device_scale(scale, scale)
+            c = cairo.Context(surface)
+            _parchment(c, w, h, self._corner())
+            _nails(c, w, h, 15, 4.6)
+            self._surface, self._surface_for = surface, (w, h, scale)
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_surface(self._surface, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        return False
+
+    def _draw_rule(self, widget, cr) -> bool:
+        cr.move_to(0, 7)
+        cr.line_to(widget.get_allocated_width(), 7)
+        cr.set_source_rgba(*INK, 0.55)
+        cr.set_line_width(1)
+        cr.stroke()
+        return False
+
+    def _draw_left(self, widget, cr) -> bool:
+        _ = self.app._
+        W, H = widget.get_allocated_width(), widget.get_allocated_height()
+        y = 0
+        tag = _("bb_poster_tagline").upper()
+        _tw, th = _show(cr, widget, _layout(widget, tag, _fit(widget, tag, 0.9, W, weight=Pango.Weight.BOLD,
+                                                              spacing=3), Pango.Weight.BOLD, spacing=3),
+                        W / 2, y, (*INK, 1), centre=True)
+        y += th
+        head = _("bb_poster_heading").upper()
+        size = 2.9 if self.H >= 520 else 2.0
+        _tw, th = _show(cr, widget, _layout(widget, head, _fit(widget, head, size, W, weight=Pango.Weight.HEAVY,
+                                                               spacing=4), Pango.Weight.HEAVY, spacing=4),
+                        W / 2, y, (*INK, 1), centre=True)
+        y += th + 8
+        reward = _reward_markup(self.app, self.offer)
+        rl = _layout(widget, reward, _fit(widget, reward, 1.15, W, weight=600, markup=True), 600, markup=True)
+        band = (_layout(widget, "X", 0.95, Pango.Weight.BOLD).get_pixel_size()[1]
+                + _layout(widget, "X", 1.1, Pango.Weight.BOLD).get_pixel_size()[1] + 12)
+        below = 14 + rl.get_pixel_size()[1] + 12 + band + 4
+        ratio = _art_ratio(self.pixbuf)
+        ah = max(40.0, min(W * ratio, H - y - below))
+        aw = ah / ratio
+        _framed_art(cr, widget, self.offer, self.pixbuf, (W - aw) / 2, y + 3, aw, ah, 1.9 * aw / 420,
+                    _("bb_free"), _("bb_aboard") if self.have else "")
+        y += ah + 3 + 14
+        _tw, th = _show(cr, widget, rl, W / 2, y, (*INK, 1), centre=True)
+        y += th + 12
+        _deadline_band(cr, widget, self.app, W / 2, y, W - 20, self.offer, scale=1.1)
         return False
 
 
@@ -232,7 +554,7 @@ class BountyBoard(Gtk.Box):
         self.query = ""
         self.loading = False
         self.failed = False
-        self.cards: Dict[str, OfferCard] = {}
+        self.cards: Dict[str, PosterCard] = {}
         self.get_style_context().add_class("bb-page")
 
         scroller = Gtk.ScrolledWindow()
@@ -250,7 +572,7 @@ class BountyBoard(Gtk.Box):
         self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
         self.flow.set_homogeneous(True)
         self.flow.set_min_children_per_line(1)
-        self.flow.set_max_children_per_line(4)
+        self.flow.set_max_children_per_line(8)
         self.flow.set_column_spacing(18)
         self.flow.set_row_spacing(18)
         self.flow.set_valign(Gtk.Align.START)
@@ -342,19 +664,6 @@ class BountyBoard(Gtk.Box):
 
     # the offers -------------------------------------------------------------------------------
 
-    def time_left(self, offer: bounty.Offer):
-        if offer.ends is None:
-            return None
-        left = offer.ends - time.time()
-        if left <= 0:
-            return self._("bb_ended"), True
-        until = time.strftime("%m-%d %H:%M", time.localtime(offer.ends))
-        if left >= 2 * 86400:
-            return self._("bb_days_left").format(n=int(left // 86400), until=until), False
-        if left >= 3600:
-            return self._("bb_hours_left").format(n=int(left // 3600), until=until), left < 86400
-        return self._("bb_minutes_left").format(n=max(1, int(left // 60))), True
-
     def _owned_titles(self) -> List[str]:
         titles = [g.title for g in self.app.game_index.values()]
         view = getattr(self.app, "_tm_view", None)
@@ -369,8 +678,7 @@ class BountyBoard(Gtk.Box):
         self.offers = [o for o in self.offers if o.running()]
         have = bounty.owned(self.offers, self._owned_titles())
         for offer in self.offers:
-            card = OfferCard(self, offer, have.get(offer.id, False))
-            card.set_size_request(CARD_W, -1)
+            card = PosterCard(self, offer, have.get(offer.id, False))
             self.flow.add(card)
             self.cards[offer.id] = card
         self.flow.show_all()
@@ -472,7 +780,7 @@ class BountyBoard(Gtk.Box):
     def _tick(self) -> bool:
         if not enabled(self.app):
             return True
-        if time.time() - bounty.fetched_at() >= bounty.REFRESH_S:
+        if bounty.stale():
             self.refresh()
         else:
             # an offer that ran out goes; the time left counts down
@@ -531,7 +839,7 @@ def show_board(app, on: bool):
         view.set_no_show_all(False)
         view.show_all()
         import sys
-        if time.time() - bounty.fetched_at() >= bounty.REFRESH_S and "--self-test" not in sys.argv:
+        if bounty.stale() and "--self-test" not in sys.argv:
             view.refresh()
     else:
         view.set_query("")

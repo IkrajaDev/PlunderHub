@@ -378,6 +378,10 @@ msgstr "Buscando…"
 msgid "bb_claim"
 msgstr "Conseguir en {store}"
 
+#. English: Claim it on {store}
+msgid "bb_claim_on"
+msgstr "Consíguelo en {store}"
+
 #. English: {n} days left · till {until}
 msgid "bb_days_left"
 msgstr "quedan {n} días · hasta {until}"
@@ -397,6 +401,18 @@ msgstr "quedan {n} h · hasta {until}"
 #. English: a moment
 msgid "bb_just_now"
 msgstr "un momento"
+
+#. English: {d} days {h} h left
+msgid "bb_left_days"
+msgstr "quedan {d} días {h} h"
+
+#. English: {n} hours left
+msgid "bb_left_hours"
+msgstr "quedan {n} horas"
+
+#. English: less than an hour left
+msgid "bb_left_soon"
+msgstr "queda menos de una hora"
 
 #. English: only {n} min left
 msgid "bb_minutes_left"
@@ -422,9 +438,29 @@ msgstr "No se pudo obtener la lista"
 msgid "bb_open_tip"
 msgstr "Abrir en {store}"
 
+#. English: Bounty
+msgid "bb_poster_heading"
+msgstr "Recompensa"
+
+#. English: Free for the taking
+msgid "bb_poster_tagline"
+msgstr "Gratis para quien lo tome"
+
+#. English: read the bounty ›
+msgid "bb_read"
+msgstr "leer el cartel ›"
+
+#. English: Read the whole bounty
+msgid "bb_read_tip"
+msgstr "Leer el cartel completo"
+
 #. English: Look again
 msgid "bb_refresh"
 msgstr "Volver a mirar"
+
+#. English: Reward
+msgid "bb_reward"
+msgstr "Precio"
 
 #. English: PC games free to keep right now on Steam, Epic Games, GOG and Humble, under the Treasure Map. Off: no row, and nothing is fetched.
 msgid "bb_setting_sub"
@@ -449,6 +485,10 @@ msgstr "Juegos de PC gratis para quedártelos, ahora · vía <a href=\"https://e
 #. English: Bounty Board
 msgid "bb_title"
 msgstr "Bounty Board"
+
+#. English: Until {when}
+msgid "bb_until"
+msgstr "Hasta {when}"
 
 #. English: Beta
 msgid "beta_badge"
@@ -5637,6 +5677,10 @@ msgstr "Tus repositorios no tienen este paquete."
 #. English: Your repositories don't have this package - install it as a Flatpak instead.
 msgid "task_err_not_found_flatpak"
 msgstr "Tus repositorios no tienen este paquete: instálalo como Flatpak."
+
+#. English: Your package lists are out of date - the version they name isn't on the servers any more. Update your system first with this command in a terminal, then try again:
+msgid "task_err_outdated"
+msgstr "Tus listas de paquetes están desactualizadas: la versión que indican ya no está en los servidores. Actualiza primero el sistema con este comando en una terminal y vuelve a intentarlo:"
 
 #. English: The password window was closed, so nothing was changed.
 msgid "task_err_password"

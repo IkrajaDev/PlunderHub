@@ -43,6 +43,13 @@ FEED = "https://feed.eikowagenknecht.com/lootscraper_{store}_game.xml"
 STORES = ("epic", "steam", "gog", "humble")
 STORE_NAMES = {"epic": "Epic Games", "steam": "Steam", "gog": "GOG", "humble": "Humble"}
 REFRESH_S = 6 * 3600
+# an offer ended since the last fetch: its store has put up the next one
+# (Epic: Thursdays 17:00 CET, in December one a day) - fetched again once
+# the feed has had a little time, and again a while after if it still showed
+# the old one. Nothing running at all: looked at every hour.
+AFTER_CHANGE_S = 3 * 60
+RECHECK_S = 15 * 60
+EMPTY_REFRESH_S = 3600
 CACHE_FILE = CACHE_DIR / "bounty.json"
 ART_DIR = CACHE_DIR / "bounty_art"
 USER_AGENT = "PlunderHub (https://github.com/IkrajaDev/PlunderHub)"
@@ -151,6 +158,33 @@ def fetched_at() -> float:
     return float(_load_cache().get("at") or 0)
 
 
+def stale(cache: Optional[Dict] = None, now: Optional[float] = None) -> bool:
+    """Whether the cached list should be fetched again: old (REFRESH_S), an
+    offer in it ended since (12-17: the 16:00 fetch kept Skull and Bones,
+    which ended at 17:00 - the board stayed empty for hours while Epic's
+    next one was already up), or nothing running."""
+    cache = _load_cache() if cache is None else cache
+    now = time.time() if now is None else now
+    at = float(cache.get("at") or 0)
+    if "offers" not in cache or now - at >= REFRESH_S:
+        return True
+    offers = []
+    for item in cache.get("offers") or []:
+        try:
+            offers.append(Offer(**item))
+        except TypeError:
+            pass
+    if not any(o.running(now) for o in offers) and now - at >= EMPTY_REFRESH_S:
+        return True
+    for o in offers:
+        for change in (o.ends, o.starts):
+            # a change after (or just before) the fetch, a few minutes past by now
+            if change and at - RECHECK_S < change <= now - AFTER_CHANGE_S and now - at >= AFTER_CHANGE_S:
+                if change > at or now - at >= RECHECK_S:
+                    return True
+    return False
+
+
 def _sorted(offers: List[Offer]) -> List[Offer]:
     # the one ending soonest first; no end date last
     return sorted(offers, key=lambda o: (o.ends is None, o.ends or 0, o.title.lower()))
@@ -161,7 +195,7 @@ def refresh(force: bool = False) -> Optional[List[Offer]]:
     thread). None when nothing could be read and there is no cache."""
     with _LOCK:
         cache = _load_cache()
-        if not force and time.time() - float(cache.get("at") or 0) < REFRESH_S and "offers" in cache:
+        if not force and not stale(cache):
             return cached()
         found: List[Offer] = []
         failed = []

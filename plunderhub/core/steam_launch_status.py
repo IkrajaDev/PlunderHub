@@ -268,9 +268,10 @@ def _eula_ids(appid: str) -> List[str]:
         return _EULA_IDS[appid]
     ids: List[str] = []
     try:
+        from plunderhub.core import steam_appinfo
         from plunderhub.core.treasure import _app_infos
         for root in steam_roots():
-            if (root / "appcache" / "appinfo.vdf").is_file():
+            if steam_appinfo.available(root):
                 info = _app_infos(root, {int(appid)}).get(int(appid)) or {}
                 eulas = (info.get("common") or {}).get("eulas") or {}
                 ids = [str(e.get("id")) for e in eulas.values() if isinstance(e, dict) and e.get("id")]

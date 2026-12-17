@@ -754,89 +754,36 @@ def _compat_tools_in(directory: Path) -> List[ProtonChoice]:
     return choices
 
 
-_APPINFO_MAGICS = {0x07564427: 27, 0x07564428: 28, 0x07564429: 29}
-_APPINFO_CACHE: Dict[str, Tuple[Tuple[int, int], Dict[str, str]]] = {}
+_APPINFO_CACHE: Dict[str, Tuple[Tuple, Dict[str, str]]] = {}
 
 
 def read_appinfo_oslists(path: Path, appids) -> Dict[str, str]:
     """appinfo/common/oslist ("windows,linux", ...) of the given apps, from
-    Steam's binary appcache/appinfo.vdf (formats 27-29; 29 keeps keys in a
-    string table). Other apps are skipped by their size field unparsed."""
+    Steam's app cache (path = <root>/appcache/appinfo.vdf; the shard files
+    Steam writes since 2026-11 next to it are read too)."""
+    from plunderhub.core import steam_appinfo
+    root = path.parents[1]
     wanted = {int(a) for a in appids}
-    try:
-        st = path.stat()
-        stamp = (st.st_mtime_ns, st.st_size)
-    except OSError:
+    stamp = []
+    for p in steam_appinfo.stamp_paths(root):
+        try:
+            st = p.stat()
+            stamp.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            stamp.append(None)
+    stamp = tuple(stamp)
+    if not steam_appinfo.available(root):
         return {}
-    cached = _APPINFO_CACHE.get(str(path))
+    cached = _APPINFO_CACHE.get(str(root))
     if cached and cached[0] == stamp and all(str(a) in cached[1] for a in wanted):
         return {str(a): cached[1][str(a)] for a in wanted}
-    data = path.read_bytes()
-    magic, _universe = struct.unpack_from("<II", data, 0)
-    version = _APPINFO_MAGICS.get(magic)
-    if version is None:
-        raise ValueError(f"unknown appinfo.vdf format {magic:#x}")
-    pos, strings = 8, None
-    if version >= 29:
-        (table_at,) = struct.unpack_from("<q", data, 8)
-        pos = 16
-        (count,) = struct.unpack_from("<I", data, table_at)
-        p, strings = table_at + 4, []
-        for _ in range(count):
-            end = data.index(b"\0", p)
-            strings.append(data[p:end].decode("utf-8", "replace"))
-            p = end + 1
-
-    def cstr(p: int) -> Tuple[str, int]:
-        end = data.index(b"\0", p)
-        return data[p:end].decode("utf-8", "replace"), end + 1
-
-    def read_kv(p: int, limit: int) -> Tuple[Dict, int]:
-        out: Dict = {}
-        while p < limit:
-            kind = data[p]
-            p += 1
-            if kind == 0x08:
-                return out, p
-            if strings is not None:
-                (idx,) = struct.unpack_from("<I", data, p)
-                p += 4
-                key = strings[idx]
-            else:
-                key, p = cstr(p)
-            if kind == 0x00:
-                value, p = read_kv(p, limit)
-            elif kind == 0x01:
-                value, p = cstr(p)
-            elif kind in (0x02, 0x04, 0x06):
-                (value,) = struct.unpack_from("<i", data, p)
-                p += 4
-            elif kind == 0x03:
-                (value,) = struct.unpack_from("<f", data, p)
-                p += 4
-            elif kind in (0x07, 0x0A):
-                (value,) = struct.unpack_from("<Q", data, p)
-                p += 8
-            else:
-                raise ValueError(f"unknown appinfo value type {kind:#x}")
-            out[key] = value
-        return out, p
-
-    header = 60 if version >= 28 else 40     # state, times, token, sha1, change, (binary sha1)
     found: Dict[str, str] = dict(cached[1]) if cached and cached[0] == stamp else {}
-    while pos + 8 <= len(data):
-        appid, size = struct.unpack_from("<II", data, pos)
-        if appid == 0:
-            break
-        start, end = pos + 8, pos + 8 + size
-        if appid in wanted:
-            info, _ = read_kv(start + header, end)
-            common = info.get("appinfo", {}).get("common", {}) if isinstance(info.get("appinfo"), dict) else {}
-            found[str(appid)] = str(common.get("oslist", "")) if isinstance(common, dict) else ""
-        pos = end
+    for appid, info in steam_appinfo.read(root, wanted).items():
+        common = info.get("common", {}) if isinstance(info, dict) else {}
+        found[str(appid)] = str(common.get("oslist", "")) if isinstance(common, dict) else ""
     for appid in wanted:
         found.setdefault(str(appid), "")
-    _APPINFO_CACHE[str(path)] = (stamp, found)
+    _APPINFO_CACHE[str(root)] = (stamp, found)
     return {str(a): found[str(a)] for a in wanted}
 
 

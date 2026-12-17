@@ -1681,31 +1681,41 @@ button.notes-close:hover {{ background-color: {tint(0.12)}; }}
 .wc-chip-add {{ background-color: rgba(47,169,104,0.16); color: #2fa968; }}
 .wc-chip-gone {{ background-color: rgba(224,82,82,0.14); color: #e05252; }}
 .wc-line {{ color: {fg_dim}; font-family: monospace; font-size: 90%; }}
-/* the Bounty Board (ui/bounty_board.py): only the background changes on hover */
-button.bb-card {{
-    padding: 0;
-    border-radius: 20px;
-    border: 1px solid {tint(0.16)};
-    background-color: {raised};
-    background-image: linear-gradient({tint(0.06)}, {tint(0.06)});
-    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+/* the Bounty Board (ui/bounty_board.py): wanted posters drawn by hand - the button
+   itself shows nothing (hover lightens the drawing), only the keyboard's ring */
+button.bb-card, button.bb-card:hover, button.bb-card:active, button.bb-card:focus {{
+    padding: 0; border: none; border-radius: 6px; background: none; background-image: none;
+    box-shadow: none; outline: none; min-height: 0; min-width: 0;
 }}
-button.bb-card:hover {{ background-image: linear-gradient({tint(0.13)}, {tint(0.13)}); border-color: {tint(0.45)}; }}
-/* stood on by the keyboard / a pad: an accent ring round the card's own rounding, its shadow kept */
 button.bb-card.kb-focus, button.bb-card.kb-focus:hover, button.bb-card.kb-focus:focus {{
-    border-color: {accent};
-    box-shadow: 0 0 0 3px {accent}, 0 6px 18px rgba(0,0,0,0.22);
+    box-shadow: 0 0 0 3px {accent};
 }}
-.bb-body {{ padding: 14px 18px 16px 18px; }}
-.bb-title {{ font-size: 122%; font-weight: 800; }}
-.bb-genres {{ font-size: 85%; font-weight: 700; color: {accent}; }}
-.bb-desc {{ color: {fg_dim}; }}
-.bb-was {{ color: {fg_dim}; }}
-.bb-free {{
-    background-color: {accent}; color: {on_accent}; font-weight: 900; letter-spacing: 1px;
-    border-radius: 999px; padding: 2px 12px;
+/* the poster window (bounty_board.PosterWindow): ink on parchment, whatever the theme */
+dialog.bb-poster, dialog.bb-poster > box {{ background: transparent; background-image: none; box-shadow: none; }}
+.bb-poster .bb-poster-title {{ font-family: Serif; font-weight: 900; font-size: 210%; color: #2b1708; letter-spacing: 1px; }}
+.bb-poster .bb-poster-title-long {{ font-size: 150%; letter-spacing: 0; }}
+.bb-poster .bb-poster-genres {{ font-family: Serif; font-style: italic; font-weight: 600; font-size: 108%; color: #3a220d; }}
+.bb-poster .bb-poster-desc {{ font-family: Serif; font-size: 108%; color: #2b1708; }}
+.bb-poster .bb-poster-desc selection {{ background-color: rgba(168, 23, 15, 0.25); color: #2b1708; }}
+.bb-poster scrolledwindow, .bb-poster viewport {{ background: transparent; background-color: transparent; }}
+.bb-poster scrolledwindow.settings-scroll scrollbar {{ background: transparent; border: none; }}
+.bb-poster scrolledwindow.settings-scroll scrollbar slider {{ background-color: rgba(43, 23, 8, 0.55); min-width: 6px; }}
+.bb-poster scrolledwindow.settings-scroll scrollbar slider:hover {{ background-color: rgba(43, 23, 8, 0.75); }}
+.bb-poster button.bb-poster-claim, .bb-poster button.bb-poster-close {{
+    background-image: none; border-radius: 999px; box-shadow: none; font-family: Serif;
 }}
-.bb-claim {{ color: {accent}; font-weight: 700; }}
+.bb-poster button.bb-poster-claim {{
+    background-color: #2b1708; border: none; padding: 10px 26px; font-weight: 800; font-size: 112%;
+}}
+.bb-poster button.bb-poster-claim:hover {{ background-color: #4a2a10; }}
+.bb-poster button.bb-poster-claim label {{ color: #f8eccc; }}
+.bb-poster button.bb-poster-close {{
+    background-color: transparent; border: 1.5px solid rgba(43, 23, 8, 0.6); padding: 10px 22px;
+    font-weight: 700; font-size: 104%;
+}}
+.bb-poster button.bb-poster-close:hover {{ background-color: rgba(43, 23, 8, 0.10); }}
+.bb-poster button.bb-poster-close label {{ color: #2b1708; }}
+.bb-poster button.kb-focus, .bb-poster button.controller-focus-ring {{ box-shadow: 0 0 0 3px #a8170f; }}
 .bb-empty {{ padding: 60px 12px; }}
 /* the game page's Performance tab (ui/perf_tab.py) */
 .pf-record-title {{ font-size: 112%; font-weight: 800; }}

@@ -50,6 +50,7 @@ import cairo
 from plunderhub.logging_setup import logger
 from plunderhub.perf_guard import allow_hover_relayout
 from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, logical_size, pixbuf_surface, ui_scale
+from plunderhub.core import steam_appinfo
 from plunderhub.theme import THEME_PALETTES
 from plunderhub.ui.home_mixin import _accent_rgb, _on_accent_rgb, _pango_layout, _pango_text, _rounded, _title_gradient
 
@@ -2610,8 +2611,8 @@ class TreasureMap(Gtk.Box):
         for r in hold_data.steam_roots():
             # appinfo too: after a sign-in Steam writes packageinfo first and
             # appinfo a moment later - read in between, it looked unreadable
-            paths += [r / "appcache" / "packageinfo.vdf", r / "appcache" / "appinfo.vdf",
-                      r / "config" / "loginusers.vdf", r / "steamapps"]
+            paths += [r / "appcache" / "packageinfo.vdf", r / "config" / "loginusers.vdf", r / "steamapps"]
+            paths += steam_appinfo.stamp_paths(r)
         sig = []
         for p in paths:
             try:

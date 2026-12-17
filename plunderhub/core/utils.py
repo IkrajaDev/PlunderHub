@@ -380,6 +380,40 @@ def family_from_tools() -> str:
     return "unknown"
 
 
+def system_update_command() -> str:
+    """The command that brings this system fully up to date, to show the
+    person (copyable) when the package lists are out of date: a package
+    the lists still name is gone from the mirrors (404)."""
+    try:
+        text = Path("/etc/os-release").read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        text = ""
+    info: Dict[str, str] = {}
+    for line in text.splitlines():
+        k, _, v = line.partition("=")
+        info[k.strip()] = v.strip().strip('"').lower()
+    ident = info.get("ID", "")
+    if Path("/run/ostree-booted").exists():
+        return "ujust update" if shutil.which("ujust") else "rpm-ostree upgrade"
+    family = detect_linux_distro_family()
+    if family == "unknown":
+        family = family_from_tools()
+    if family == "arch":
+        return "sudo pacman -Syu"
+    if family == "debian":
+        return "sudo apt update && sudo apt full-upgrade"
+    if family == "fedora":
+        return "sudo dnf upgrade --refresh"
+    if family == "suse":
+        rolling = "tumbleweed" in ident or "slowroll" in ident or "microos" in ident
+        return "sudo zypper refresh && sudo zypper dup" if rolling else "sudo zypper refresh && sudo zypper update"
+    if family == "alpine":
+        return "sudo apk upgrade -U"
+    if family == "void":
+        return "sudo xbps-install -Su"
+    return ""
+
+
 def detect_linux_distro_family() -> str:
     try:
         text = Path("/etc/os-release").read_text(encoding="utf-8", errors="ignore")

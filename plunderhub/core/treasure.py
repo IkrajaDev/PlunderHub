@@ -21,7 +21,7 @@
 launchers' own files. Nothing is logged in to, no key, no web API:
 
   Steam   appcache/packageinfo.vdf (the account's licenses) x
-          appcache/appinfo.vdf (what each app is) - rules in
+          appcache/appinfo.vdf or appinfo/appinfo_XX.vdf (what each app is) - rules in
           PlunderHubNotes/steam-owned-games.md; installed = appmanifest_*.acf;
           covers from appcache/librarycache (already on disk)
   Heroic  store_cache/{legendary,gog,nile}_library.json; signed in =
@@ -127,53 +127,10 @@ def _licensed_apps(root: Path) -> set:
 
 
 def _app_infos(root: Path, wanted: set) -> Dict[int, Dict]:
-    """appinfo.vdf v29 (2024 on): names and kinds of the wanted apps."""
-    b = (root / "appcache" / "appinfo.vdf").read_bytes()
-    magic, _universe, stoff = struct.unpack_from("<IIq", b, 0)
-    if magic != 0x07564429:
-        raise ValueError(f"appinfo magic {magic:#x}")
-    n = struct.unpack_from("<I", b, stoff)[0]
-    strs, p = [], stoff + 4
-    for _ in range(n):
-        e = b.index(b"\0", p)
-        strs.append(b[p:e].decode("utf-8", "replace"))
-        p = e + 1
-
-    def kv(p):
-        d = {}
-        while True:
-            t = b[p]
-            p += 1
-            if t == 8:
-                return d, p
-            k = strs[struct.unpack_from("<I", b, p)[0]]
-            p += 4
-            if t == 0:
-                v, p = kv(p)
-            elif t == 1:
-                e = b.index(b"\0", p)
-                v = b[p:e].decode("utf-8", "replace")
-                p = e + 1
-            elif t == 2:
-                v = struct.unpack_from("<i", b, p)[0]
-                p += 4
-            elif t == 7:
-                v = struct.unpack_from("<Q", b, p)[0]
-                p += 8
-            else:
-                raise ValueError(f"kv type {t}")
-            d[k] = v
-    out, p = {}, 16
-    while p < stoff:
-        appid, size = struct.unpack_from("<II", b, p)
-        if appid == 0:
-            break
-        body = p + 8
-        if appid in wanted:
-            d, _ = kv(body + 4 + 4 + 8 + 20 + 4 + 20)
-            out[appid] = d.get("appinfo", d)
-        p = body + size
-    return out
+    """Names and kinds of the wanted apps, from Steam's app cache - the old
+    appinfo.vdf or the shard files Steam writes since 2026-11."""
+    from plunderhub.core import steam_appinfo
+    return steam_appinfo.read(root, wanted)
 
 
 def _steam_installed() -> Dict[int, Tuple[str, int]]:

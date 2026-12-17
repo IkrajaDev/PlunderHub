@@ -633,6 +633,17 @@ def flatpak_plan(name: str) -> Optional[Plan]:
 
 # --- the progress window -----------------------------------------------------------
 
+def _repos_outdated(low: str) -> bool:
+    """A download that failed because the package lists are older than
+    the mirrors: the version they name is gone (404) - pacman, apt, dnf,
+    zypper. Updating the system first fixes it; the internet is fine."""
+    if "404" in low and ("failed retrieving file" in low or "failed to fetch" in low
+                         or "unable to fetch some archives" in low or "status code: 404" in low
+                         or "cannot download" in low or "failed to download" in low):
+        return True
+    return ("maybe run apt-get update" in low or "not found on medium" in low)
+
+
 class TaskError(Exception):
     pass
 
@@ -661,6 +672,8 @@ class TaskWindow:
         self.launch_argv = launch_argv
         # Offered when the task fails - installing the Flatpak instead.
         self.alternative = alternative
+        # the failure was out-of-date package lists: show the update command
+        self.outdated_repos = False
         self.cancellable = Gio.Cancellable()
         self.can_cancel = True
         # False while a step runs that must not be cut short (apt's or
@@ -707,6 +720,8 @@ class TaskWindow:
         column.pack_start(self.stepper, False, False, 0)
         self.status = status_label(self._("update_status_preparing"))
         column.pack_start(self.status, False, False, 0)
+        self.update_box = self._update_command_box()
+        column.pack_start(self.update_box, False, False, 0)
         self.batch = BatchList(batch) if batch else None
         if self.batch is not None:
             column.pack_start(self.batch.widget, False, False, 0)
@@ -872,6 +887,9 @@ class TaskWindow:
             return self._("task_err_locked")
         if "could not resolve all dependencies" in low or "failed to install missing dependencies" in low:
             return self._("task_err_deps")
+        if _repos_outdated(low):
+            self.outdated_repos = True
+            return self._("task_err_outdated")
         if ("failed retrieving file" in low or "could not resolve host" in low or "temporary failure" in low
                 or "unable to connect" in low):
             return self._("task_err_network")
@@ -1000,6 +1018,8 @@ class TaskWindow:
         if self.alternative is not None and message == self._("task_err_not_found"):
             message = self._("task_err_not_found_flatpak")
         show_final(self.status, message, error=True)
+        if self.outdated_repos and self.update_cmd.get_text():
+            self.update_box.show()
         self.ring.finish("failed")
         self.log_panel.set_open(True)       # the log says what went wrong
         self.cancel_btn.hide()
@@ -1010,6 +1030,32 @@ class TaskWindow:
         else:
             self.close_btn.grab_focus()
         return False
+
+    def _update_command_box(self) -> Gtk.Box:
+        """Hidden until a failure says the package lists are out of date:
+        this system's own update command, selectable, with a Copy button."""
+        from plunderhub.core.utils import system_update_command
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        box.get_style_context().add_class("notes-code")
+        box.set_margin_top(6)
+        self.update_cmd = Gtk.Label(label=system_update_command())
+        self.update_cmd.get_style_context().add_class("notes-code-text")
+        self.update_cmd.set_selectable(True)
+        self.update_cmd.set_line_wrap(True)
+        self.update_cmd.set_xalign(0)
+        box.pack_start(self.update_cmd, True, True, 0)
+        copy_btn = self.app._dialog_button(self._("bug_copy_info"), "ghost")
+
+        def copy(_btn):
+            Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(self.update_cmd.get_text(), -1)
+            copy_btn.get_child().get_children()[0].set_text(self._("bug_copied"))
+        copy_btn.connect("clicked", copy)
+        copy_btn.set_valign(Gtk.Align.CENTER)
+        box.pack_end(copy_btn, False, False, 0)
+        box.show_all()
+        box.set_no_show_all(True)
+        box.hide()
+        return box
 
     def _try_alternative(self):
         alternative = self.alternative

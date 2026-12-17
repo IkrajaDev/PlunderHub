@@ -378,6 +378,10 @@ msgstr "Перевірка…"
 msgid "bb_claim"
 msgstr "Забрати в {store}"
 
+#. English: Claim it on {store}
+msgid "bb_claim_on"
+msgstr "Забрати в {store}"
+
 #. English: {n} days left · till {until}
 msgid "bb_days_left"
 msgstr "ще {n} дн. · до {until}"
@@ -397,6 +401,18 @@ msgstr "ще {n} год · до {until}"
 #. English: a moment
 msgid "bb_just_now"
 msgstr "щойно"
+
+#. English: {d} days {h} h left
+msgid "bb_left_days"
+msgstr "лишилося {d} дн. {h} год"
+
+#. English: {n} hours left
+msgid "bb_left_hours"
+msgstr "лишилося {n} год"
+
+#. English: less than an hour left
+msgid "bb_left_soon"
+msgstr "менше години"
 
 #. English: only {n} min left
 msgid "bb_minutes_left"
@@ -422,9 +438,29 @@ msgstr "Не вдалося завантажити список"
 msgid "bb_open_tip"
 msgstr "Відкрити в {store}"
 
+#. English: Bounty
+msgid "bb_poster_heading"
+msgstr "Нагорода"
+
+#. English: Free for the taking
+msgid "bb_poster_tagline"
+msgstr "Бери задарма"
+
+#. English: read the bounty ›
+msgid "bb_read"
+msgstr "читати оголошення ›"
+
+#. English: Read the whole bounty
+msgid "bb_read_tip"
+msgstr "Прочитати оголошення повністю"
+
 #. English: Look again
 msgid "bb_refresh"
 msgstr "Перевірити знову"
+
+#. English: Reward
+msgid "bb_reward"
+msgstr "Ціна"
 
 #. English: PC games free to keep right now on Steam, Epic Games, GOG and Humble, under the Treasure Map. Off: no row, and nothing is fetched.
 msgid "bb_setting_sub"
@@ -449,6 +485,10 @@ msgstr "Безкоштовні ігри для ПК назавжди, прост
 #. English: Bounty Board
 msgid "bb_title"
 msgstr "Bounty Board"
+
+#. English: Until {when}
+msgid "bb_until"
+msgstr "До {when}"
 
 #. English: Beta
 msgid "beta_badge"
@@ -5637,6 +5677,10 @@ msgstr "У ваших репозиторіях немає цього пакет�
 #. English: Your repositories don't have this package - install it as a Flatpak instead.
 msgid "task_err_not_found_flatpak"
 msgstr "У ваших репозиторіях немає цього пакета – встановіть його як Flatpak."
+
+#. English: Your package lists are out of date - the version they name isn't on the servers any more. Update your system first with this command in a terminal, then try again:
+msgid "task_err_outdated"
+msgstr "Списки пакетів застаріли — вказаної версії вже немає на серверах. Спочатку оновіть систему цією командою в терміналі, потім спробуйте знову:"
 
 #. English: The password window was closed, so nothing was changed.
 msgid "task_err_password"

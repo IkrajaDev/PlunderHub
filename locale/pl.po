@@ -378,6 +378,10 @@ msgstr "Sprawdzam…"
 msgid "bb_claim"
 msgstr "Odbierz w {store}"
 
+#. English: Claim it on {store}
+msgid "bb_claim_on"
+msgstr "Odbierz w {store}"
+
 #. English: {n} days left · till {until}
 msgid "bb_days_left"
 msgstr "jeszcze {n} dni · do {until}"
@@ -397,6 +401,18 @@ msgstr "jeszcze {n} godz. · do {until}"
 #. English: a moment
 msgid "bb_just_now"
 msgstr "chwilę"
+
+#. English: {d} days {h} h left
+msgid "bb_left_days"
+msgstr "zostało {d} dni {h} godz."
+
+#. English: {n} hours left
+msgid "bb_left_hours"
+msgstr "zostało {n} godz."
+
+#. English: less than an hour left
+msgid "bb_left_soon"
+msgstr "zostało mniej niż godzinę"
 
 #. English: only {n} min left
 msgid "bb_minutes_left"
@@ -422,9 +438,29 @@ msgstr "Nie udało się pobrać listy"
 msgid "bb_open_tip"
 msgstr "Otwórz w {store}"
 
+#. English: Bounty
+msgid "bb_poster_heading"
+msgstr "Nagroda"
+
+#. English: Free for the taking
+msgid "bb_poster_tagline"
+msgstr "Za darmo dla chętnych"
+
+#. English: read the bounty ›
+msgid "bb_read"
+msgstr "czytaj list gończy ›"
+
+#. English: Read the whole bounty
+msgid "bb_read_tip"
+msgstr "Przeczytaj cały list gończy"
+
 #. English: Look again
 msgid "bb_refresh"
 msgstr "Sprawdź ponownie"
+
+#. English: Reward
+msgid "bb_reward"
+msgstr "Wartość"
 
 #. English: PC games free to keep right now on Steam, Epic Games, GOG and Humble, under the Treasure Map. Off: no row, and nothing is fetched.
 msgid "bb_setting_sub"
@@ -449,6 +485,10 @@ msgstr "Darmowe gry na PC do zatrzymania, teraz · przez <a href=\"https://eikow
 #. English: Bounty Board
 msgid "bb_title"
 msgstr "Bounty Board"
+
+#. English: Until {when}
+msgid "bb_until"
+msgstr "Do {when}"
 
 #. English: Beta
 msgid "beta_badge"
@@ -5637,6 +5677,10 @@ msgstr "Twoje repozytoria nie mają tego pakietu."
 #. English: Your repositories don't have this package - install it as a Flatpak instead.
 msgid "task_err_not_found_flatpak"
 msgstr "Twoje repozytoria nie mają tego pakietu – zainstaluj go jako Flatpak."
+
+#. English: Your package lists are out of date - the version they name isn't on the servers any more. Update your system first with this command in a terminal, then try again:
+msgid "task_err_outdated"
+msgstr "Twoje listy pakietów są nieaktualne – wskazanej wersji nie ma już na serwerach. Najpierw zaktualizuj system tym poleceniem w terminalu, potem spróbuj ponownie:"
 
 #. English: The password window was closed, so nothing was changed.
 msgid "task_err_password"

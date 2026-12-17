@@ -288,6 +288,9 @@ msgstr "Looking…"
 msgid "bb_claim"
 msgstr "Get it on {store}"
 
+msgid "bb_claim_on"
+msgstr "Claim it on {store}"
+
 msgid "bb_days_left"
 msgstr "{n} days left · till {until}"
 
@@ -302,6 +305,15 @@ msgstr "{n} h left · till {until}"
 
 msgid "bb_just_now"
 msgstr "a moment"
+
+msgid "bb_left_days"
+msgstr "{d} days {h} h left"
+
+msgid "bb_left_hours"
+msgstr "{n} hours left"
+
+msgid "bb_left_soon"
+msgstr "less than an hour left"
 
 msgid "bb_minutes_left"
 msgstr "only {n} min left"
@@ -321,8 +333,23 @@ msgstr "The list couldn't be fetched"
 msgid "bb_open_tip"
 msgstr "Open it on {store}"
 
+msgid "bb_poster_heading"
+msgstr "Bounty"
+
+msgid "bb_poster_tagline"
+msgstr "Free for the taking"
+
+msgid "bb_read"
+msgstr "read the bounty ›"
+
+msgid "bb_read_tip"
+msgstr "Read the whole bounty"
+
 msgid "bb_refresh"
 msgstr "Look again"
+
+msgid "bb_reward"
+msgstr "Reward"
 
 msgid "bb_setting_sub"
 msgstr "PC games free to keep right now on Steam, Epic Games, GOG and Humble, under the Treasure Map. Off: no row, and nothing is fetched."
@@ -341,6 +368,9 @@ msgstr "Free PC games to keep, right now · via <a href=\"https://eikowagenknech
 
 msgid "bb_title"
 msgstr "Bounty Board"
+
+msgid "bb_until"
+msgstr "Until {when}"
 
 msgid "beta_badge"
 msgstr "Beta"
@@ -4232,6 +4262,9 @@ msgstr "Your repositories don't have this package."
 
 msgid "task_err_not_found_flatpak"
 msgstr "Your repositories don't have this package - install it as a Flatpak instead."
+
+msgid "task_err_outdated"
+msgstr "Your package lists are out of date - the version they name isn't on the servers any more. Update your system first with this command in a terminal, then try again:"
 
 msgid "task_err_password"
 msgstr "The password window was closed, so nothing was changed."
