@@ -42,6 +42,7 @@ from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, image_surface
 from plunderhub.logging_setup import logger
 from plunderhub.ui.animated_hero import argb_surface
 from plunderhub.theme import THEME_PALETTES, _app_icon_file, logo_accent, logo_pixbuf
+from plunderhub.ui import card_marks
 from plunderhub.ui.home_mixin import (
     _accent_rgb, _draw_hero_glyph, _on_accent_rgb, _paint_name_plate, _pango_text, _rounded,
     _title_gradient, _title_hue,
@@ -943,16 +944,42 @@ class ConsoleView(Gtk.DrawingArea):
             iw, _ = self._measure(cr, item, msize, False)
             _pango_text(cr, self, item, mx, my, iw + 4, msize, False, (1, 1, 1, 0.86))
             mx += iw
-        by = my + mh + 28 * s
+        bottom = my + mh
+        marks = card_marks.of_game(app, game.uid)
+        bh = 50 * s
+        shelf_y = self._shelf_top(H, s)
+        if marks:
+            # as on its card: the first sign under the launcher's logo, its words under the
+            # name - in the same line on a screen too short for one more
+            row = card_marks.Row(cr, self, marks, app._("tm_native"), msize, True, column=(22 * s, 30 * s))
+            if bottom + 9 * s + row.height + 28 * s + bh + 12 * s <= shelf_y:
+                row.draw(cr, x, bottom + 9 * s, accent)
+                bottom += 9 * s + row.height
+            else:
+                row = card_marks.Row(cr, self, marks, app._("tm_native"), msize, True)
+                row.draw(cr, mx + 26 * s, my + (mh - row.height) / 2, accent)
+        by = bottom + 28 * s
+        clock_w = 0.0
         if phase == "running":
             # the session's clock, big in the accent, and plainly what it is
             started = app.running_since.get(game.uid)
             clock = app._format_elapsed_time(time.monotonic() - started) if started is not None else "00:00"
             tw, _ = self._measure(cr, clock, 34 * s, True)
-            _pango_text(cr, self, clock, x, by - 16 * s, tw + 8, 34 * s, True, (*accent, 1))
-            _pango_text(cr, self, app._("home_hero_session"), x + tw + 14 * s, by + 2 * s, 400, 14 * s,
-                        False, (1, 1, 1, 0.82))
-            by += 50 * s
+            # above the button, or beside it on a screen too short for that
+            above = by + 50 * s + bh + 12 * s <= shelf_y
+            session = app._("home_hero_session")
+            if above:
+                cx, cy = x, by - 16 * s
+                by += 50 * s
+            else:
+                clock_w = tw + 14 * s + self._measure(cr, session, 14 * s, False)[0] + 26 * s
+                cx, cy = None, by + bh / 2 - self._measure(cr, clock, 34 * s, True)[1] / 2
+
+            def draw_clock(cx):
+                _pango_text(cr, self, clock, cx, cy, tw + 8, 34 * s, True, (*accent, 1))
+                _pango_text(cr, self, session, cx + tw + 14 * s, cy + 18 * s, 400, 14 * s, False, (1, 1, 1, 0.82))
+            if above:
+                draw_clock(cx)
         label = (app._("stop_game_tooltip") if phase == "running" else
                  app._busy_badge(game.uid, phase) if phase in ("launching", "syncing") else app._("launch_label"))
         fill = DANGER if phase == "running" else accent
@@ -964,7 +991,9 @@ class ConsoleView(Gtk.DrawingArea):
         gw, gh = self._measure(cr, sym, gsize, True)
         if keycap:
             gw += 14 * s
-        bw, bh = lw + gw + 64 * s, 50 * s
+        bw = lw + gw + 64 * s
+        if clock_w:
+            draw_clock(x + bw + 26 * s)
         _rounded(cr, x, by, bw, bh, bh / 2)
         cr.set_source_rgba(*fill, 0.55 if phase in ("launching", "syncing") else 1)
         cr.fill()
@@ -995,7 +1024,7 @@ class ConsoleView(Gtk.DrawingArea):
             # game back here and back - seen before it's needed (under it,
             # it ran into the shelf's title on a 1080p screen)
             hy, size = by + bh / 2, 16 * s
-            hx = x + bw + 26 * s
+            hx = x + bw + 26 * s + clock_w
             hx += self._glyph(cr, "settings", hx, hy, size, pad_family) + 6 * s
             pw, ph = self._measure(cr, "+", 14 * s, True)
             _pango_text(cr, self, "+", hx, hy - ph / 2, pw + 4, 14 * s, True, (1, 1, 1, 0.6))
@@ -1005,17 +1034,24 @@ class ConsoleView(Gtk.DrawingArea):
             _, th2 = self._measure(cr, text, 14 * s, False)
             _pango_text(cr, self, text, hx, hy - th2 / 2, W - hx - pad, 14 * s, False, (1, 1, 1, 0.82))
 
+    def _card_size(self, H) -> Tuple[int, int]:
+        ch = int(min(H * 0.3, self.app.console_cover_size * 4 / 3 * 0.8))
+        if self.app.show_covers:
+            return int(ch * 3 / 4), ch           # the cards' 3:4, as in the library
+        # name plates: wide and low, as in the library
+        cw = int(ch * 1.05)
+        return cw, int(cw * 0.56)
+
+    def _shelf_top(self, H, s) -> float:
+        """Where the first shelf's title starts."""
+        return H * 0.50 - self._card_size(H)[1] * GROW - 40 * s
+
     def _draw_shelves(self, cr, W, H, pad, s, accent):
         """The shelves where their glides are now; where they're heading is
         noted for _tick, which moves them - drawing moved them too, so an
         animated hero's frames sped the glides up."""
         app = self.app
-        ch = int(min(H * 0.3, app.console_cover_size * 4 / 3 * 0.8))
-        cw = int(ch * 3 / 4)                     # the cards' 3:4, as in the library
-        if not app.show_covers:
-            # name plates: wide and low, as in the library
-            cw = int(ch * 1.05)
-            ch = int(cw * 0.56)
+        cw, ch = self._card_size(H)
         gap = 22 * s
         # the cards' own size against the one picked (a short screen makes
         # them smaller): their badge, star, glow and frame shrink with them

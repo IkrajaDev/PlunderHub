@@ -201,29 +201,61 @@ def _steam_native(appid: str) -> Optional[bool]:
     return bool(isinstance(platforms, dict) and platforms.get("linux"))
 
 
+def steam_appid(uid: str, title: str) -> Optional[str]:
+    """The game's Steam id: its own, or by its title (remembered). "" when
+    Steam has no such game, None when Steam didn't answer. Blocks."""
+    if uid.startswith("steam:") and uid.split(":", 1)[1].isdigit():
+        return uid.split(":", 1)[1]
+    key = normalize(title)
+    with _lock:
+        hit = _load()["match"].get(key)
+    if isinstance(hit, dict) and time.time() - hit.get("t", 0) < (_MATCH_TTL if hit.get("appid") else _MISS_TTL):
+        return hit.get("appid") or ""
+    appid = steam_appid_by_title(title)
+    if appid is not None:               # Steam didn't answer: not kept
+        with _lock:
+            cache = _load()
+            cache["match"][key] = {"appid": appid, "t": time.time()}
+            _save(cache)
+    return appid
+
+
+def known(games, keep: float = 7 * 86400) -> dict:
+    """uid -> (Rating or None, whether that's newer than keep seconds) of the
+    games there's an answer for, from memory: no request, an old one too."""
+    with _lock:
+        cache = _load()
+    now, found = time.time(), {}
+    for game in games:
+        own = game.uid.startswith("steam:") and game.uid.split(":", 1)[1].isdigit()
+        if own:
+            appid = game.uid.split(":", 1)[1]
+        else:
+            hit = cache["match"].get(normalize(game.title))
+            if not isinstance(hit, dict):
+                continue
+            appid = hit.get("appid") or ""
+            if not appid:
+                found[game.uid] = (None, now - hit.get("t", 0) < _MISS_TTL)
+                continue
+        got = cache["tier"].get(appid)
+        if isinstance(got, dict):
+            rated = Rating(got["tier"], int(got.get("total") or 0), appid, not own, str(got.get("proton") or "")) \
+                if got.get("tier") else None
+            found[game.uid] = (rated, now - got.get("t", 0) < keep)
+    return found
+
+
 def rating(uid: str, title: str) -> Optional[Rating]:
     """The game's ProtonDB rating, None when there's no sure Steam match
     or ProtonDB has no rating for it. Blocks: a worker thread."""
     now = time.time()
+    by_title = not (uid.startswith("steam:") and uid.split(":", 1)[1].isdigit())
+    appid = steam_appid(uid, title)
+    if not appid:
+        return None
     with _lock:
         cache = _load()
-    if uid.startswith("steam:") and uid.split(":", 1)[1].isdigit():
-        appid, by_title = uid.split(":", 1)[1], False
-    else:
-        by_title = True
-        key = normalize(title)
-        hit = cache["match"].get(key)
-        if isinstance(hit, dict) and now - hit.get("t", 0) < (_MATCH_TTL if hit.get("appid") else _MISS_TTL):
-            appid = hit.get("appid") or ""
-        else:
-            appid = steam_appid_by_title(title)
-            if appid is None:
-                return None             # Steam didn't answer: not kept
-            cache["match"][key] = {"appid": appid, "t": now}
-        if not appid:
-            with _lock:
-                _save(cache)
-            return None
     got = cache["tier"].get(appid)
     if not (isinstance(got, dict) and now - got.get("t", 0) < _TIER_TTL):
         got = _fetch_tier(appid)
@@ -241,7 +273,6 @@ def rating(uid: str, title: str) -> Optional[Rating]:
             cache["tier"][appid] = got
     with _lock:
         fresh = _load()
-        fresh["match"].update(cache["match"])
         fresh["tier"].update(cache["tier"])
         _save(fresh)
     if not got.get("tier"):

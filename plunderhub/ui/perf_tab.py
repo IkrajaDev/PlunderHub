@@ -38,6 +38,7 @@ gi.require_version("PangoCairo", "1.0")
 from gi.repository import PangoCairo  # noqa: E402
 from plunderhub.icons import get_icon_pixbuf
 from plunderhub.logging_setup import logger
+from plunderhub.ui.wrap_row import WrapRow
 
 BARS_SHOWN = 30
 CHART_H = 230
@@ -269,7 +270,7 @@ class PerformanceTab(Gtk.Box):
             self.content.pack_start(empty, False, False, 0)
             self.content.show_all()
             return
-        self.tiles = Gtk.Box(spacing=12, homogeneous=True)
+        self.tiles = WrapRow(spacing=12, even=True)
         self.content.pack_start(self.tiles, False, False, 0)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -282,6 +283,8 @@ class PerformanceTab(Gtk.Box):
         legend.set_markup(f'<span foreground="{self.accent}">■</span> {GLib.markup_escape_text(_("pf_avg"))}'
                           f'   <span foreground="#f0c060">▬</span> {GLib.markup_escape_text(_("pf_low1"))}'
                           f'   <span foreground="#9aa4b2">┆</span> {GLib.markup_escape_text(_("pf_marks"))}')
+        legend.set_line_wrap(True)
+        legend.set_justify(Gtk.Justification.RIGHT)
         legend.get_style_context().add_class("gp-note")
         head.pack_end(legend, False, False, 0)
         card.pack_start(head, False, False, 0)
@@ -308,6 +311,7 @@ class PerformanceTab(Gtk.Box):
         tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         tile.get_style_context().add_class("pf-tile")
         name = Gtk.Label(label=title.upper(), xalign=0)
+        name.set_line_wrap(True)
         name.get_style_context().add_class("pf-tile-name")
         tile.pack_start(name, False, False, 0)
         row = Gtk.Box(spacing=6)
@@ -324,10 +328,12 @@ class PerformanceTab(Gtk.Box):
             good = (delta > 0) == higher_better
             arrow = "▲" if delta > 0 else "▼"
             change = Gtk.Label(label=f"{arrow} {abs(delta):.0f}%  {self._('pf_vs_before')}", xalign=0)
+            change.set_line_wrap(True)
             change.get_style_context().add_class("pf-up" if good else "pf-down")
             tile.pack_start(change, False, False, 0)
         elif delta is not None:
             same = Gtk.Label(label=self._("pf_same_as_before"), xalign=0)
+            same.set_line_wrap(True)
             same.get_style_context().add_class("gp-note")
             tile.pack_start(same, False, False, 0)
         return tile
@@ -402,7 +408,7 @@ class PerformanceTab(Gtk.Box):
             v = Gtk.Label(label=value)
             v.set_justify(Gtk.Justification.CENTER)
             v.set_line_wrap(True)
-            v.set_line_wrap_mode(Pango.WrapMode.WORD)      # "Proton-GE Latest" / "(GE-Proton10-25)"
+            v.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)     # "Proton-GE Latest" / "(GE-Proton10-25)"
             v.set_lines(2)
             v.set_ellipsize(Pango.EllipsizeMode.END)
             v.set_max_width_chars(18)

@@ -46,6 +46,7 @@ from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, image_surface,
 from plunderhub.icons import get_icon_pixbuf  # noqa: E402
 from plunderhub.logging_setup import logger  # noqa: E402
 from plunderhub.theme import _app_icon_file, mark_logo  # noqa: E402
+from plunderhub.ui import card_marks  # noqa: E402
 
 DANGER_RGB = (0xe5 / 255, 0x53 / 255, 0x4b / 255)
 WARNING_RGB = (0xe8 / 255, 0xa3 / 255, 0x3d / 255)
@@ -827,9 +828,12 @@ class GameCard(Gtk.Box):
         self.banner_btn.trigger_tooltip_query()
         self._ensure_anim()
 
-    def _on_query_tooltip(self, _w, _x, _y, _keyboard, tooltip) -> bool:
+    def _on_query_tooltip(self, _w, x, y, _keyboard, tooltip) -> bool:
         if self._hot is None:
-            return False
+            text = self._mark_tooltip(x, y)
+            if text:
+                tooltip.set_text(text)
+            return bool(text)
         _ = self.app._
         running = self._phase() == "running"
         if self._hot == "play" and not running:
@@ -976,13 +980,29 @@ class GameCard(Gtk.Box):
         return False
 
 
+    def _card_marks(self):
+        """The marks this card shows: [(kind, Mark or protondb.Rating)]."""
+        return card_marks.of_game(self.app, self.game.uid)
+
+    def _top_x(self) -> float:
+        """Where the top left corner's tags start: after the selection check."""
+        return 48.0 if self.app.selection_mode else 11.0
+
+    def _mark_tooltip(self, x: float, y: float) -> Optional[str]:
+        """The words of the mark at a point of the card."""
+        coords = self.deco.translate_coordinates(self.banner_btn, 0, 0)
+        if coords is None:
+            return None
+        x, y = x - coords[0], y - coords[1] + self._lift_px()
+        return card_marks.word_at(self.app, getattr(self, "_mark_places", ()), x, y)
+
     def _proton_hint(self):
         hints = getattr(self.app, "proton_hints", None)
         return hints.get(self.game.uid) if hints is not None and self.app.show_covers else None
 
     def _proton_badge(self) -> Optional[Tuple[float, float, float, str]]:
-        """The Proton hint's badge: (x, y, width, its words) - beside the
-        launcher's, after the New tag when there is one, as wide as its
+        """The Proton hint's badge: (x, y, width, its words) - in the top
+        left corner, after the New tag when there is one, as wide as its
         words; None without a hint."""
         found = self._proton_hint()
         if found is None:
@@ -997,9 +1017,9 @@ class GameCard(Gtk.Box):
             layout.set_font_description(desc)
             cached = self._badge_width = (text, layout.get_pixel_size()[0])
         width = 10 + 14 + 6 + cached[1] + 12
-        x = 50.0
+        x = self._top_x()
         if self.app._is_new_game(self.game.uid):
-            x = 48 + 22 + 10.5 * len(self.app._("home_new_badge")) + 8
+            x += 22 + 10.5 * len(self.app._("home_new_badge")) + 8
         return x, 11.0, float(width), text
 
     def _proton_hint_x(self) -> Optional[float]:
@@ -1058,8 +1078,10 @@ class GameCard(Gtk.Box):
                  else app._home_playtime_text(self.game.uid)) or None) if app.show_playtime and app.show_covers else None
         selected = self.game.uid in app.selected_uids
         is_new = app._is_new_game(self.game.uid)
+        marks = self._card_marks()
         key = (w, h, phase == "launching", title, meta, app._text_factor(), app.selection_mode, selected,
-               is_new, is_new and app._("home_new_badge"), accent, self.game.launcher)
+               is_new, is_new and app._("home_new_badge"), accent, self.game.launcher, app.show_covers,
+               [(kind.text, mark) for kind, mark in marks], app._("tm_native"))
         cached = getattr(self, "_static_cache", None)
         if cached is None or cached[0] != key:
             window = widget.get_window()
@@ -1074,11 +1096,11 @@ class GameCard(Gtk.Box):
                 if options is not None:
                     scr.set_font_options(options)
                 scr.translate(0, -top)
-                fade_top = self._paint_static(widget, scr, w, h, phase, accent, title, meta)
+                fade_top = self._paint_static(widget, scr, w, h, phase, accent, title, meta, marks)
                 return surface, fade_top
             # the badge's strip on top, the fade's part at the bottom -
             # not the whole cover's worth of pixels
-            strip = 56
+            strip = 56 if app.show_covers else h        # a name plate is drawn whole
             top_surface, fade_top = render(0, strip)
             fade_top = max(strip, int(fade_top))
             parts = [(top_surface, 0)]
@@ -1089,8 +1111,21 @@ class GameCard(Gtk.Box):
             cr.set_source_surface(surface, 0, y)
             cr.paint()
 
+    def _paint_logo(self, cr, cx: float, cy: float, size: int):
+        """The launcher's logo round a point: no plate behind it, just a soft
+        shadow so it reads on light covers."""
+        badge = self.app._game_badge(self.game.launcher, self.game.store_icon, size)
+        if badge is None:
+            return
+        # on whole pixels, or it blurs
+        bx, by = round(cx - logical_size(badge)[0] / 2), round(cy - logical_size(badge)[1] / 2)
+        cr.set_source_rgba(0, 0, 0, 0.55)
+        cr.mask_surface(pixbuf_surface(badge), bx + 1, by + 1.5)
+        Gdk.cairo_set_source_pixbuf(cr, badge, bx, by)
+        cr.paint()
+
     def _paint_static(self, widget, cr, w: int, h: int, phase: Optional[str], accent,
-                      title: Optional[str], meta: Optional[str]) -> float:
+                      title: Optional[str], meta: Optional[str], marks: List) -> float:
         """Draws _paint_static_layer's parts; returns where the fade starts
         (h without one)."""
         app = self.app
@@ -1099,7 +1134,9 @@ class GameCard(Gtk.Box):
         # bring a switched-off title back, and the playtime doesn't wait
         # for the pointer.
         # Without covers the name plate draws its own name and playtime.
-        if (title or meta) and phase != "launching":
+        self._mark_places = []
+        native = app._("tm_native")
+        if app.show_covers and phase != "launching":
             # The text grows and shrinks with the covers - as designed at
             # 300 px wide, within limits that stay readable - and with the
             # font size picked in Settings; never past what the cover's
@@ -1109,47 +1146,80 @@ class GameCard(Gtk.Box):
             title_pt = min(max(12.5 * scale, 9.5), w / 13)
             meta_pt = min(max(10 * scale, 8.5), w / 16)
             pad = min(12 * scale, w * 0.06)
-            gap = 10 * scale
+            gap = 7 * scale
             inner = w - 2 * pad
-            meta_w = meta_h = 0
-            if meta:
-                meta_layout = _pango_layout(cr, widget, meta, inner, meta_pt, False)
-                meta_w, meta_h = meta_layout.get_pixel_size()
-            # The name bottom left, the playtime bottom right - side by side
-            # while the name keeps most of the row, else the name over it,
-            # so the two never run into each other.
-            beside = not meta or inner - meta_w - gap >= inner * 0.5
-            layout = None
-            if title:
-                title_w = inner - meta_w - gap if meta and beside else inner
-                layout = _pango_layout(cr, widget, title, title_w, title_pt, True, lines=3)
-            title_h = layout.get_pixel_size()[1] if layout is not None else 0
+            # The launcher's logo and the name in one line; under it the marks on
+            # the left and the playtime on the right - on a line of its own
+            # between the two when they don't fit beside each other.
+            # whole pixels and an even size: the logo's middle is the atom's under it
+            logo = 2 * round(min(max(22 * scale, 20), 36, w / 8) / 2)
+            logo_x = round(pad)
+            text_x = logo_x + logo + round(7 * scale)
+            layout = _pango_layout(cr, widget, title, w - pad - text_x, title_pt, True, lines=3) if title else None
+            # without the name the logo starts the line of the marks
+            row_x = logo_x if layout is not None else text_x
+
+            def second_line(size_pt: float):
+                meta_layout, meta_w, meta_h = None, 0, 0
+                if meta:
+                    meta_layout = _pango_layout(cr, widget, meta, inner if layout is not None else w - pad - text_x,
+                                                size_pt, False)
+                    meta_w, meta_h = meta_layout.get_pixel_size()
+                row, beside = card_marks.fit_row(cr, widget, marks, native, size_pt, w - pad - row_x,
+                                                 meta_w + gap if meta else 0,
+                                                 column=(logo, text_x - logo_x) if layout is not None else None)
+                return meta_layout, meta_w, meta_h, row, beside
+            # a little smaller rather than on two lines: the names and logos stay at one height
+            for shrink in (1.0, 0.96, 0.92, 0.88, 0.85, 1.0):
+                meta_layout, meta_w, meta_h, row, beside = second_line(meta_pt * shrink)
+                if beside:
+                    break
             bottom = h - 10 * scale
-            meta_y = bottom - meta_h
-            title_y = bottom - title_h if beside else meta_y - title_h - 2 * scale
-            text_top = min(title_y if layout is not None else meta_y, meta_y)
-            fade_top = min(h * 0.45, text_top - 40 * scale)
+            line_h = max(row.height, meta_h if beside else 0)
+            line_y = bottom - line_h
+            top = line_y
+            if meta and not beside:
+                meta_y = line_y - meta_h - 2 * scale
+                top = meta_y
+            else:
+                meta_y = line_y + (line_h - meta_h) / 2
+            if layout is not None:
+                title_h = layout.get_pixel_size()[1]
+                title_y = top - title_h - (4 * scale if line_h else 0)
+                # beside the name's last line: at the same height on every card, however long the name
+                last = layout.get_line_readonly(layout.get_line_count() - 1).get_pixel_extents()[1].height
+                logo_y = title_y + title_h - last / 2
+                top = min(title_y, logo_y - logo / 2)
+            else:
+                logo_y = min(line_y + line_h / 2, bottom - logo / 2)
+                top = min(top, logo_y - logo / 2)
+            fade_top = max(0.0, min(h * 0.45, top - 40 * scale))
             fade = cairo.LinearGradient(0, fade_top, 0, h)
             fade.add_color_stop_rgba(0, 0, 0, 0, 0)
-            fade.add_color_stop_rgba(1, 0, 0, 0, 0.88)
+            # dark enough behind the first line on a light cover too
+            fade.add_color_stop_rgba((top - fade_top) / (h - fade_top), 0, 0, 0, 0.5)
+            fade.add_color_stop_rgba(1, 0, 0, 0, 0.9)
             cr.set_source(fade)
             cr.paint()
+            self._paint_logo(cr, logo_x + logo / 2, logo_y, logo)
             if layout is not None:
                 cr.set_source_rgba(1, 1, 1, 1)
-                cr.move_to(pad, title_y)
+                cr.move_to(text_x, title_y)
                 PangoCairo.show_layout(cr, layout)
-            if meta:
-                # on the title's last line when beside it
-                if beside and layout is not None:
-                    last = layout.get_line_readonly(layout.get_line_count() - 1)
-                    _ink, logical = last.get_pixel_extents()
-                    meta_y = bottom - meta_h - max(0, (logical.height - meta_h) / 2)
+            if meta_layout is not None:
                 cr.set_source_rgba(1, 1, 1, 0.82)
-                cr.move_to(w - pad - meta_w, meta_y)
+                cr.move_to(w - pad - meta_w if beside else text_x, meta_y)
                 PangoCairo.show_layout(cr, meta_layout)
+            self._mark_places = row.draw(cr, row_x, line_y + (line_h - row.height) / 2, accent)
+        elif not app.show_covers and marks:
+            # beside the logo, over the plate's name; the star and the menu keep the corner
+            # (at their widest they reach under it, as there's no more room on a small card)
+            start = 48
+            row, fits = card_marks.fit_row(cr, widget, marks, native, 8.5 * min(1.3, app._text_factor()),
+                                           w - start - 34, 34)
+            self._mark_places = row.draw(cr, start, 26 - row.height / 2, accent)
 
-
-        # launcher badge, or the selection check in selection mode
+        # the selection check in selection mode; a name plate's logo
         if app.selection_mode:
             selected = self.game.uid in app.selected_uids
             cr.new_path()   # the title's text left a current point behind
@@ -1169,26 +1239,19 @@ class GameCard(Gtk.Box):
                 cr.set_source_rgba(1, 1, 1, 0.85)
                 cr.set_line_width(1.6)
                 cr.stroke()
-        else:
-            # No plate behind it - just a soft shadow so it reads on light covers.
-            badge = app._game_badge(self.game.launcher, self.game.store_icon, 32)
-            if badge is not None:
-                bx, by = 26 - logical_size(badge)[0] / 2, 26 - logical_size(badge)[1] / 2
-                shadow = pixbuf_surface(badge)
-                cr.set_source_rgba(0, 0, 0, 0.55)
-                cr.mask_surface(shadow, bx + 1, by + 1.5)
-                Gdk.cairo_set_source_pixbuf(cr, badge, bx, by)
-                cr.paint()
+        elif not app.show_covers:
+            self._paint_logo(cr, 26, 26, 32)
 
         if app._is_new_game(self.game.uid):
             label = app._("home_new_badge")
             cr.save()
-            # As tall as the 32 px launcher badge next to it.
             layout_w = 22 + 10.5 * len(label)
-            _rounded(cr, 48, 11, layout_w, 30, 15)
+            # a name plate has its logo and marks on top: at the foot, across from the playtime
+            x, y = (self._top_x(), 11) if app.show_covers else (w - layout_w - 8, h - 38)
+            _rounded(cr, x, y, layout_w, 30, 15)
             cr.set_source_rgba(*accent, 0.95)
             cr.fill()
-            _pango_text(cr, widget, label, 48, 16, layout_w, 11.5, True,
+            _pango_text(cr, widget, label, x, y + 5, layout_w, 11.5, True,
                         (*_on_accent_rgb(accent), 1), align_center=True)
             cr.restore()
         return fade_top
@@ -1440,6 +1503,11 @@ class HomeMixin:
         from plunderhub.ui import proton_page
         from plunderhub.ui.proton_hints import ProtonHints
         self.proton_hints = ProtonHints(self)
+        self.rating_marks = card_marks.RatingMarks(self)
+        self.fsr4_marks = card_marks.Fsr4Marks(self)
+        self.dlss_marks = card_marks.DlssMarks(self)
+        self.hdr_marks = card_marks.HdrMarks(self)
+        self.refresh_card_marks()       # the library may be in already
         self._proton_card = proton_page.HomeDownloadCard(
             self, proton_page.RealProtonData(self), lambda: self.show_proton_page())
         side.pack_start(self._proton_card, False, False, 0)
@@ -3509,6 +3577,23 @@ class HomeMixin:
 
     # --- rendering --------------------------------------------------------
 
+    def refresh_card_marks(self) -> bool:
+        """The ProtonDB, FSR 4, DLSS and HDR marks of the cards, read again."""
+        for name in card_marks.KINDS:
+            kind = getattr(self, name, None)
+            if kind is not None:
+                kind.refresh()
+        self.hero_marks_changed()       # one switched off in Settings
+        return False
+
+    def hero_marks_changed(self):
+        """The marks of the Continue playing banner and of Console Mode, shown again."""
+        area = getattr(self, "_home_hero_marks", None)
+        if area is not None:
+            area.update()
+        if getattr(self, "console_mode_active", False):
+            self.console_view.queue_draw()
+
     def _render_launchers(self, animate: bool = False):
         _treasure_map().follow_library_look(self)        # cover size / text size: the map's tiles too
         if getattr(self, "_library_dropped", False) and not self.get_visible():
@@ -3547,6 +3632,7 @@ class HomeMixin:
         hints = getattr(self, "proton_hints", None)
         if hints is not None:
             hints.library_changed()
+        self.refresh_card_marks()
         self._refresh_home_sidebar()
         self.info.set_text("")
 
@@ -3785,7 +3871,7 @@ class HomeMixin:
         # in proportion to the text, so a smaller font size keeps the
         # Large layout (the text filling the banner), only smaller
         k = min(1.0, self._text_factor())
-        area.set_size_request(-1, round(HERO_HEIGHT * k))
+        area.set_size_request(-1, round(HERO_HEIGHT * self._text_factor()))      # taller for a bigger text
         area.connect("draw", self._draw_home_hero, game)
         self._home_hero_area = area
         from plunderhub.ui.animated_hero import HeroAnimation
@@ -3852,6 +3938,12 @@ class HomeMixin:
             if last:
                 meta.pack_start(self._home_hero_meta_label(
                     self._("home_last_played").format(when=self._home_ago_text(last)), "calendar"), False, False, 0)
+        marks = self._home_hero_marks = self._home_hero_marks_area(game.uid, beside=phase == "running")
+        if phase == "running":
+            # the session's clock takes the room of a line of their own
+            marks.set_margin_start(14)
+            meta.pack_start(marks, False, False, 0)
+            marks = None
         play = self._home_play_button(game)
         play.set_halign(Gtk.Align.START)
         play.set_margin_top(10)
@@ -3901,7 +3993,7 @@ class HomeMixin:
                 return True
             update_status()
             GLib.timeout_add(500, update_status)
-        for widget in (kicker, title, meta, timer_box, play_row, status):
+        for widget in (kicker, title, meta, marks, timer_box, play_row, status):
             if widget is not None:
                 text.pack_start(widget, False, False, 0)
         overlay.add_overlay(text)
@@ -3948,6 +4040,46 @@ class HomeMixin:
                 cr.paint()
                 return False
             area.connect("draw", draw)
+        return area
+
+    def _home_hero_marks_area(self, uid: str, beside: bool) -> Gtk.Widget:
+        """The game's marks, as on its card: the first sign under the
+        launcher's logo, its words under the launcher's name - or beside
+        them, in the same line."""
+        area = _windowless_area()
+        area.get_style_context().add_class("home-hero-marks")
+        area.set_halign(Gtk.Align.START)
+        area.set_valign(Gtk.Align.CENTER)
+        area.set_no_show_all(True)
+        area.places = []
+
+        def row(cr):
+            return card_marks.Row(cr, area, card_marks.of_game(self, uid), self._("tm_native"), None, True,
+                                  column=None if beside else (20, 28))
+
+        def update():
+            found = row(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)))      # to measure
+            if not found.items and card_marks.pending(self):
+                # its room is kept till they're read: the banner's text doesn't jump
+                found.height = area.create_pango_layout("Ag").get_pixel_size()[1]
+            area.set_size_request(math.ceil(found.width) + 4, found.height)
+            area.set_visible(found.height > 0)
+            area.queue_draw()
+
+        def draw(widget, cr):
+            area.places = row(cr).draw(cr, 0, 0, _accent_rgb(widget))
+            return False
+
+        def tooltip(_widget, x, y, _keyboard, tip):
+            text = card_marks.word_at(self, area.places, x, y)
+            tip.set_text(text or "")
+            return bool(text)
+        area.update = update
+        area.connect("draw", draw)
+        area.connect("style-updated", lambda *_a: update())        # another text size
+        area.set_has_tooltip(True)
+        area.connect("query-tooltip", tooltip)
+        update()
         return area
 
     def _home_hero_meta_label(self, text: str, glyph: Optional[str] = None) -> Gtk.Widget:

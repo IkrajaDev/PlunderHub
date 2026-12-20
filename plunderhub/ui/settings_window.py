@@ -36,6 +36,7 @@ from plunderhub.constants import (
     APP_AUTHOR, APP_CHANNEL, APP_VERSION, CONFIG_DIR, KOFI_URL,
     FONT_SCALE_LABEL_KEYS, FONT_SCALE_ORDER, GAME_ICON_SIZE_LABEL_KEYS,
 )
+from plunderhub.core import dlss, fsr4, hdr_detect
 from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, pixbuf_at_size
 from plunderhub.i18n import LANGUAGE_NATIVE_NAMES, LANGUAGE_ORDER
 from plunderhub.icons import get_icon_pixbuf
@@ -629,6 +630,22 @@ class SettingsWindow:
         app.show_card_menu_check = self.switch(app.show_card_menu_button)
         self.row(card, self._("show_card_menu_check"), self._("show_card_menu_sub"), [app.show_card_menu_check],
                  icon="view-more-symbolic")
+        app.show_protondb_badge_check = self.switch(app.show_protondb_badge)
+        app.show_protondb_badge_check.set_sensitive(app.settings.get("protondb_enabled", True))
+        self.row(card, self._("show_protondb_badge_check"), self._("show_protondb_badge_sub"),
+                 [app.show_protondb_badge_check], icon="circle-dashed-check-symbolic")
+        app.show_fsr4_badge_check = self.switch(app.show_fsr4_badge)
+        if fsr4.card() is not None:     # nothing to show on any other card
+            self.row(card, self._("show_fsr4_badge_check"), self._("show_fsr4_badge_sub"),
+                     [app.show_fsr4_badge_check], icon="sparkles-symbolic")
+        app.show_dlss_badge_check = self.switch(app.show_dlss_badge)
+        if dlss.card():
+            self.row(card, self._("show_dlss_badge_check"), self._("show_dlss_badge_sub"),
+                     [app.show_dlss_badge_check], icon="sparkles-symbolic")
+        app.show_hdr_badge_check = self.switch(app.show_hdr_badge)
+        if hdr_detect.hdr_monitor():
+            self.row(card, self._("show_hdr_badge_check"), self._("show_fsr4_badge_sub"),
+                     [app.show_hdr_badge_check], icon="monitor-symbolic")
 
         card = self.group(col, self._("settings_console_group"))
         app.console_cover_size_adj = Gtk.Adjustment(value=app.console_cover_size, lower=200, upper=500,
@@ -739,6 +756,11 @@ class SettingsWindow:
             from plunderhub.core.persistence import save_settings
             self.app.settings["protondb_enabled"] = switch.get_active()
             save_settings(self.app.settings)
+            self.app.show_protondb_badge_check.set_sensitive(switch.get_active())   # nothing to show without
+            self.app.refresh_card_marks()
+            from plunderhub.ui.home_mixin import GameCard
+            for game_card in list(GameCard.live):
+                game_card.deco.queue_draw()
         protondb.connect("notify::active", protondb_toggled)
         self.row(card, self._("pdb_setting_title"), self._("pdb_setting_sub"), [protondb],
                  icon="starred-symbolic")

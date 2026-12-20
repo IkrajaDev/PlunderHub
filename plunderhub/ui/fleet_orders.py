@@ -30,8 +30,9 @@ import copy
 from typing import Dict, List, Optional, Set
 
 from plunderhub.gi_setup import GLib, Gtk, Pango
-from plunderhub.core import launch_options as lo
+from plunderhub.core import dlss, fsr4, hdr_games, launch_options as lo
 from plunderhub.logging_setup import logger
+from plunderhub.ui.wrap_row import WrapRow
 
 
 def _attr(name):
@@ -60,7 +61,10 @@ FIELDS = {
     "wayland": ("wayland",) + _attr("wayland"),
     "hdr": ("hdr",) + _attr("hdr"),
     "fsr": ("fsr",) + _attr("fsr"),
-    "nvapi": ("nvapi",) + _attr("nvapi"),
+    "fsr4": ("fsr4",) + _attr("fsr4"),
+    "fsr4_indicator": ("fsr4_indicator",) + _attr("fsr4_indicator"),
+    "dlss": ("dlss",) + _attr("dlss"),
+    "dlss_indicator": ("dlss_indicator",) + _attr("dlss_indicator"),
     "proton_log": ("proton_log",) + _attr("proton_log"),
     "battleye": ("battleye",) + _attr("battleye"),
     "eac": ("eac",) + _attr("eac"),
@@ -150,6 +154,8 @@ class FleetOrdersPage(Gtk.Box):
         self._queued = False
         self.undo: Optional[Dict[str, lo.LaunchOptions]] = None
         self.touched: Set[str] = set()      # the order: the fields the player changed
+        self._fsr4_recommended = False      # switched on by Recommended: only where it's recommended
+        self._hdr_recommended = False
         self._written: Set[str] = set()     # filled in by the form itself, not yet looked at
         self.shown: Dict[str, object] = {}
         self.available: Set[str] = set()
@@ -175,6 +181,13 @@ class FleetOrdersPage(Gtk.Box):
         g = self.template
         tab = game_page.LaunchOptionsTab(self.app, g, lo.backend_for(g), _PageStandIn(self.sw.dialog))
         self.tab = tab
+        tab.for_games = self.games
+        tab.offer_upscalers(self.games)
+        for kind in ("fsr4", "dlss"):
+            if any(getattr(o, kind) or getattr(o, f"{kind}_indicator") for o in self.opts.values()):
+                tab._show_upscaler(kind)        # on somewhere: it can be switched off here
+        if any(o.hdr or o.gamescope.hdr for o in self.opts.values()):
+            tab._show_hdr()
         tab.page = self.sw.dialog       # what its own dialogs (Recommended) open over
         tab.set_border_width(4)
         for child in list(tab.get_children()):
@@ -300,6 +313,10 @@ class FleetOrdersPage(Gtk.Box):
                 self._written.add(field)
             else:
                 self.touched.add(field)
+                if field == "fsr4":
+                    self._fsr4_recommended = False      # the player's own call
+                elif field in ("hdr", "gs_hdr"):
+                    self._hdr_recommended = False
         if not self._queued:
             self._queued = True
             GLib.idle_add(self._recompute)
@@ -359,6 +376,10 @@ class FleetOrdersPage(Gtk.Box):
             return False
         if self._written:
             now = self._now()
+            if "fsr4" in self._written:
+                self._fsr4_recommended = now.fsr4
+            if "hdr" in self._written:
+                self._hdr_recommended = now.hdr
             self.touched.update(f for f in self._written if FIELDS[f][1](now) != self.shown.get(f))
             self._written.clear()
         self._refresh()
@@ -375,6 +396,7 @@ class FleetOrdersPage(Gtk.Box):
         self.summary = Gtk.Label(xalign=0)
         self.summary.set_line_wrap(True)
         self.summary.set_lines(3)
+        self.summary.set_max_width_chars(24)        # the buttons' line first; it fills what's left
         self.summary.set_ellipsize(Pango.EllipsizeMode.END)
         self.summary.get_style_context().add_class("fo-strong")
         bar.pack_start(self.summary, True, True, 0)
@@ -389,11 +411,15 @@ class FleetOrdersPage(Gtk.Box):
         self.some_btn.connect("clicked", lambda *_a: self._apply_some())
         self.all_btn = self.app._dialog_button(_("fo_apply_all"), "accent")
         self.all_btn.connect("clicked", lambda *_a: self._apply_to(list(self.games)))
+        # on two lines in a narrow window (in one they held Shipwright wider than a 1366 px screen)
+        buttons = WrapRow(spacing=10, at_end=True)
         for b in (self.undo_btn, self.clear_btn, self.reset_btn, self.some_btn, self.all_btn):
             b.set_valign(Gtk.Align.CENTER)      # beside a summary of two or three lines
             b.get_child().show_all()
             b.set_focus_on_click(False)
-            bar.pack_start(b, False, False, 0)
+            buttons.pack_start(b)
+        buttons.set_valign(Gtk.Align.CENTER)
+        bar.pack_start(buttons, False, False, 0)
         self.undo_btn.set_no_show_all(True)
         return bar
 
@@ -450,7 +476,7 @@ class FleetOrdersPage(Gtk.Box):
         return out
 
     def _plan(self, g, now: lo.LaunchOptions, current: lo.LaunchOptions):
-        """(the game's new options, [(field, "change" | "same" | "cant")])."""
+        """(the game's new options, [(field, "change" | "same" | "cant" | "native" | "no_fsr4" | "no_dlss")])."""
         backend = lo.backend_for(g)
         unsupported = backend.unsupported(g) if backend is not None else frozenset()
         new = copy.deepcopy(current)
@@ -471,6 +497,21 @@ class FleetOrdersPage(Gtk.Box):
                 if value is False:
                     verdicts.append((field, "cant"))
                     continue
+            if field in ("fsr4", "fsr4_indicator") and value and not get(current):
+                if not fsr4.usable(g):
+                    verdicts.append((field, "no_fsr4"))     # the switch isn't on its own page either
+                    continue
+                if field == "fsr4" and self._fsr4_recommended and (
+                        not fsr4.recommended(g) or fsr4.proton_has_it(backend, g, new.proton) is False):
+                    continue
+            if field in ("dlss", "dlss_indicator") and value and not get(current) and not dlss.usable(g):
+                verdicts.append((field, "no_dlss"))
+                continue
+            if field in ("hdr", "gs_hdr") and value and self._hdr_recommended and not get(current) and (
+                    not hdr_games.has_it(g) or new.native
+                    # in gamescope only its own HDR output gets through: both or neither
+                    or new.gamescope.enabled and not (now.gamescope.hdr and "gs_hdr" not in unsupported)):
+                continue
             if field == "env" and not getattr(self, "clearing", False):
                 value = self._env_after(value, get(current))       # set these, the game's others kept
             if get(current) == value:
@@ -536,11 +577,14 @@ class FleetOrdersPage(Gtk.Box):
             if g.uid in app.running_procs or g.uid in app.detected_running:
                 head.pack_start(self._note(_("fo_running"), "fo-cant"), False, False, 0)
             card.pack_start(head, False, False, 0)
-            groups = {"change": [], "same": [], "cant": [], "native": []}
+            groups = {"change": [], "same": [], "cant": [], "native": [], "no_fsr4": [], "no_dlss": []}
             for field, verdict in verdicts[g.uid]:
                 groups[verdict].append(field)
             if groups["native"]:
                 card.pack_start(self._note(_("fo_native_line"), "fo-same"), False, False, 0)
+            for none in ("no_fsr4", "no_dlss"):
+                if groups[none]:
+                    card.pack_start(self._note(_(f"fo_{none}_line"), "fo-same"), False, False, 0)
             for verdict, key, css in (("change", "fo_changes_line", "fo-changed"),
                                       ("same", "fo_already_line", "fo-same"),
                                       ("cant", "fo_cant_line", "fo-cant")):
@@ -802,6 +846,7 @@ class FleetOrdersPage(Gtk.Box):
         hints = getattr(self.app, "proton_hints", None)
         if hints is not None:
             hints.refresh()
+        self.app.refresh_card_marks()
         if rescan and hasattr(self.app, "reload"):
             GLib.idle_add(lambda: self.app.reload() and False)
         return failed

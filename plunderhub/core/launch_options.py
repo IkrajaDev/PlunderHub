@@ -104,8 +104,12 @@ class LaunchOptions:
     fsync: bool = True
     wayland: bool = False
     hdr: bool = False
-    fsr: bool = False
-    nvapi: bool = False
+    fsr: bool = False               # FSR 1, Wine's own upscaling
+    fsr4: bool = False
+    fsr4_indicator: bool = False    # FSR 4 says on the screen that it runs
+    nvapi: bool = False             # DLSS - on by itself in Proton 9 and newer
+    dlss: bool = False              # the newest DLSS instead of the game's own
+    dlss_indicator: bool = False
     proton_log: bool = False
     battleye: bool = False
     eac: bool = False
@@ -127,7 +131,11 @@ _FLAG_ENV = {
     "PROTON_ENABLE_WAYLAND": "wayland",
     "PROTON_ENABLE_HDR": "hdr",
     "WINE_FULLSCREEN_FSR": "fsr",
+    "PROTON_FSR4_UPGRADE": "fsr4",
+    "PROTON_FSR4_INDICATOR": "fsr4_indicator",
     "PROTON_ENABLE_NVAPI": "nvapi",
+    "PROTON_DLSS_UPGRADE": "dlss",
+    "PROTON_DLSS_INDICATOR": "dlss_indicator",
     "PROTON_LOG": "proton_log",
     "ENABLE_VKBASALT": "vkbasalt",
 }
@@ -638,6 +646,9 @@ class LaunchOptionsBackend:
     anticheat_mode: Optional[str] = "toggles"
     # Upscaling methods the launcher can store for gamescope.
     upscale_methods: Tuple[str, ...] = UPSCALE_METHODS
+    # A DLSS (NVAPI) switch of the launcher's own: kept on, not shown (see
+    # upgrade_saved_options). Proton 9 and newer have DLSS on by itself.
+    nvapi_field = False
     # An i18n key shown as a notice in the dialog, if any.
     note_key: Optional[str] = None
     # PlunderHub builds this launcher's command itself, so a rescan picks
@@ -1090,11 +1101,14 @@ _HEROIC_FLAG_FIELDS = {
     "eac": "eacRuntime",
 }
 # Switches Heroic has no field of its own for - kept in its env list.
-_HEROIC_ENV_FLAGS = {"fsr": "WINE_FULLSCREEN_FSR", "proton_log": "PROTON_LOG", "vkbasalt": "ENABLE_VKBASALT"}
+_HEROIC_ENV_FLAGS = {"fsr": "WINE_FULLSCREEN_FSR", "fsr4": "PROTON_FSR4_UPGRADE",
+                     "fsr4_indicator": "PROTON_FSR4_INDICATOR", "dlss": "PROTON_DLSS_UPGRADE",
+                     "dlss_indicator": "PROTON_DLSS_INDICATOR", "proton_log": "PROTON_LOG", "vkbasalt": "ENABLE_VKBASALT"}
 
 
 class HeroicBackend(LaunchOptionsBackend):
     launcher = "Heroic"
+    nvapi_field = True
 
     @staticmethod
     def _app_name(game: GameItem) -> str:
@@ -1363,8 +1377,8 @@ def _proton_dirs() -> List[Path]:
             [lib / "steamapps" / "common" for lib in steam_libraries()])
 
 
-_WINE_KEYS = frozenset({"proton", "esync", "fsync", "wayland", "hdr", "fsr", "nvapi", "proton_log",
-                        "battleye", "eac"})
+_WINE_KEYS = frozenset({"proton", "esync", "fsync", "wayland", "hdr", "fsr", "fsr4", "fsr4_indicator",
+                        "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac"})
 
 
 def _dir_names(directory: Path, marker: Optional[str] = None) -> List[str]:
@@ -1423,7 +1437,9 @@ def _flag_env_only(opts: LaunchOptions, native: frozenset) -> Dict[str, str]:
 def _absorb_flag_env(opts: LaunchOptions, env: Dict[str, str]) -> None:
     """Folds VAR=1 switches found in a launcher's env back into the model."""
     parsed = parse_command_line(" ".join(f"{k}={shlex.quote(str(v))}" for k, v in env.items()) + " %command%")
-    for attr in ("esync", "fsync", "wayland", "hdr", "fsr", "nvapi", "proton_log", "mangohud", "vkbasalt"):
+    for attr in ("esync", "fsync", "wayland", "hdr", "fsr", "fsr4", "fsr4_indicator", "nvapi", "dlss",
+                 "dlss_indicator", "proton_log",
+                 "mangohud", "vkbasalt"):
         if getattr(parsed, attr) != getattr(LaunchOptions(), attr):
             setattr(opts, attr, getattr(parsed, attr))
     if parsed.fps_limit:
@@ -1450,6 +1466,7 @@ _GAMESCOPE_DEFAULT_SHARPNESS = "2"     # gamescope's own default
 
 class LutrisBackend(LaunchOptionsBackend):
     launcher = "Lutris"
+    nvapi_field = True
     # the game's file can change here (Launch options > Executable): the
     # running detector's targets follow it after a rescan
     needs_rescan = True
@@ -1685,12 +1702,15 @@ class FaugusBackend(LaunchOptionsBackend):
     # apply to it, and Faugus keeps Proton's Wayland driver off for most of them
     # (core/faugus_add.LAUNCHER_ENV) - greyed out, and kept so on every save.
     STORE_LAUNCHER_LOCKED = frozenset({"recommended", "wayland", "fps_check", "fps_entry", "win_fullscreen",
-                                       "win_borderless", "launcher_skip", "fsr", "hdr", "target_exe"})
+                                       "win_borderless", "launcher_skip", "fsr", "fsr4", "fsr4_indicator",
+                                       "dlss", "dlss_indicator",
+                                       "hdr", "target_exe"})
     # A game such a launcher starts: the launcher's program runs, the game is its
     # child and gets its environment. So the FPS cap and FSR (environment) reach
     # the game; Wayland / HDR would break the launcher's window, and window-mode
     # switches are arguments the launcher gets, not the game.
-    LAUNCHER_GAME_LOCKED = STORE_LAUNCHER_LOCKED - {"recommended", "fps_check", "fps_entry", "fsr"}
+    LAUNCHER_GAME_LOCKED = STORE_LAUNCHER_LOCKED - {"recommended", "fps_check", "fps_entry", "fsr", "fsr4",
+                                                    "fsr4_indicator", "dlss", "dlss_indicator"}
 
     def unsupported(self, game: GameItem) -> frozenset:
         base = super().unsupported(game)
@@ -1731,6 +1751,10 @@ class FaugusBackend(LaunchOptionsBackend):
             opts = replace(opts, wayland=False, hdr=False,
                            fps_limit=opts.fps_limit if game_of_launcher else "",
                            fsr=opts.fsr if game_of_launcher else False,
+                           fsr4=opts.fsr4 if game_of_launcher else False,
+                           fsr4_indicator=opts.fsr4_indicator if game_of_launcher else False,
+                           dlss=opts.dlss if game_of_launcher else False,
+                           dlss_indicator=opts.dlss_indicator if game_of_launcher else False,
                            args=" ".join(w for w in opts.args.split() if w not in words),
                            env={**{k: v for k, v in opts.env.items()
                                    if game_of_launcher or k != "DXVK_FRAME_RATE"},
@@ -1794,6 +1818,7 @@ class BottlesBackend(LaunchOptionsBackend):
     and NVAPI switches; everything else is a setting of the whole bottle,
     shared by every program in it - the dialog says so."""
     launcher = "Bottles"
+    nvapi_field = True
     anticheat_mode = None
     upscale_methods = ("", "integer")
     note_key = "lo_bottles_bottle_wide"
@@ -1949,12 +1974,15 @@ def upgrade_saved_options(games, skip=frozenset()) -> List[str]:
     - HDR saved before PROTON_FORCE_HDR=1 / gamescope's GS_FORCE_HDR were
       written, on a desktop that needs them (their HDR never worked there);
     - Record performance saved before log_duration=0 (a log_duration in the
-      user's MangoHud.conf ended the log early).
+      user's MangoHud.conf ended the log early);
+    - DLSS switched off in the launcher, with an RTX card and a game that has
+      it: Heroic then turns it off in Proton too. Whether a game uses DLSS is
+      picked in the game.
     Worker thread. A game whose launcher can't be written now (Steam open)
     is left for a later round. Returns the uids handled (upgraded, or
     nothing to do), so they aren't read again; `skip` are those already."""
     import sys
-    from plunderhub.core import perf_log
+    from plunderhub.core import dlss, perf_log
     if "--self-test" in sys.argv:
         return []
     force = needs_force_hdr()
@@ -1966,7 +1994,9 @@ def upgrade_saved_options(games, skip=frozenset()) -> List[str]:
         backend = backend_for(game)
         try:
             # only games that ever recorded can have an old recording setup
-            if backend is None or not (force or perf_log.raw_dir(game).is_dir()):
+            dlss_off = backend is not None and backend.nvapi_field and dlss.card() \
+                and bool(dlss.game_version(game, keep=dlss.KEEP_IN_LIBRARY))
+            if backend is None or not (force or dlss_off or perf_log.raw_dir(game).is_dir()):
                 handled.append(game.uid)
                 continue
             if blocked.setdefault(backend.launcher, backend.blocking_process_running()):
@@ -1978,11 +2008,16 @@ def upgrade_saved_options(games, skip=frozenset()) -> List[str]:
             perf_stale = perf_log.outdated(opts)
             if perf_stale:
                 perf_log.bring_up_to_date(opts)
-            if hdr_stale or perf_stale:
+            dlss_off = dlss_off and not opts.native and not opts.nvapi
+            if dlss_off:
+                opts.nvapi = True
+            if hdr_stale or perf_stale or dlss_off:
                 backend.save(game, opts)
                 if hdr_stale:
                     logger.info(f"HDR: {game.title} gets {FORCE_HDR_KEY}=1 / gamescope {GS_FORCE_HDR} "
                                 f"(this desktop switches to HDR only on request)")
+                if dlss_off:
+                    logger.info(f"DLSS: switched on for {game.title} in {backend.launcher}")
                 if perf_stale:
                     logger.info(f"Performance log: {game.title}'s recording logs the whole session now (log_duration=0)")
             handled.append(game.uid)

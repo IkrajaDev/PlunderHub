@@ -37,6 +37,7 @@ import hashlib
 import math
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -63,25 +64,42 @@ from plunderhub.core.persistence import save_settings  # noqa: E402
 from plunderhub.core.heroic_cloud import SYNC_MODES, cloud_saves  # noqa: E402
 from plunderhub.core.save_backup import backup_dir, list_backups  # noqa: E402
 from plunderhub.core.heroic_launch import runner_of, updates_before_launch  # noqa: E402
-from plunderhub.core import flatpak_layers, prefix_tools  # noqa: E402
+from plunderhub.core import dlss, flatpak_layers, fsr4, hdr_detect, hdr_games, prefix_tools  # noqa: E402
 from plunderhub.core.apng import open_animation  # noqa: E402
 from plunderhub.core.tools import TOOLS_BY_ID  # noqa: E402
 from plunderhub.core.utils import HEADERS, format_bytes  # noqa: E402
-from plunderhub.gi_setup import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, hidpi_pixbuf, logical_size, raw_set_source_pixbuf, ui_scale  # noqa: E402
+from plunderhub.gi_setup import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, hidpi_pixbuf, logical_size, raw_set_source_pixbuf, screen_room, ui_scale  # noqa: E402
 from plunderhub.icons import get_icon_pixbuf  # noqa: E402
 from plunderhub.launchers.registry import LAUNCHER_SEARCH_NAMES  # noqa: E402
 from plunderhub.logging_setup import logger  # noqa: E402
 from plunderhub.ui import keynav  # noqa: E402
 from plunderhub.ui.home_mixin import _accent_rgb, _on_accent_rgb, _rounded  # noqa: E402
 from plunderhub.ui.progress_card import card_dialog  # noqa: E402
+from plunderhub.ui.wrap_row import WrapRow  # noqa: E402
 
-HERO_H = 300
-COVER_W, COVER_H = 189, 252                      # the cards' 3:4
 ICON = 56
-COVER_X, COVER_Y = 28, HERO_H - 150
-TEXT_X = COVER_X + COVER_W + 24
-TABS_Y = HERO_H + 96
-HEADER_H = max(COVER_Y + COVER_H, TABS_Y + 42) + 18
+COVER_X = 28
+
+
+class _Header:
+    """The sizes of the page's header for a screen with room_h px of
+    height: as designed from 820 up, smaller below it - on a laptop at
+    200 % (460 px) the full one left only the banner and the tabs in
+    sight, none of the page."""
+
+    def __init__(self, room_h: Optional[int]):
+        k = 1.0 if room_h is None else max(0.0, min(1.0, (room_h - 460) / 360))
+
+        def between(low: int, full: int) -> int:
+            return round(low + (full - low) * k)
+        self.hero_h = between(96, 300)
+        self.cover_w = between(102, 189)
+        self.cover_h = self.cover_w * 4 // 3        # the cards' 3:4
+        self.cover_y = between(36, 150)
+        self.text_x = COVER_X + self.cover_w + 24
+        self.icon_y = self.hero_h + between(-38, 22)
+        self.tabs_y = self.hero_h + between(34, 96)
+        self.height = max(self.cover_y + self.cover_h, self.tabs_y + 42) + 18
 
 
 def _hex(rgb) -> str:
@@ -667,6 +685,8 @@ class GamePage(Gtk.Dialog):
         if action_area is not None:
             action_area.set_no_show_all(True)
             action_area.hide()
+        room = screen_room(app)
+        self.header = _Header(room[1] if room else None)
         self.hero_pb = self.cover_pb = self.icon_pb = None
         self.hero_for_width = 0
         self.hover: Optional[str] = None
@@ -681,7 +701,7 @@ class GamePage(Gtk.Dialog):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         head = Gtk.Overlay()
         self.banner = Gtk.DrawingArea()
-        self.banner.set_size_request(-1, HEADER_H)
+        self.banner.set_size_request(-1, self.header.height)
         self.banner.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK
                                | Gdk.EventMask.LEAVE_NOTIFY_MASK)
         self.banner.connect("draw", self._draw_banner)
@@ -695,16 +715,16 @@ class GamePage(Gtk.Dialog):
                      lambda w, _p: not w.is_active() and self._art_menu is not None and self._art_menu.popdown())
         # an animated hero or cover plays here too - each redraws its part
         from plunderhub.ui.animated_hero import HeroAnimation
-        self.hero_anim = HeroAnimation(app, self.banner, lambda: (0, 0, self.banner.get_allocated_width(), HERO_H))
-        self.cover_anim = HeroAnimation(app, self.banner, lambda: (COVER_X, COVER_Y, COVER_W, COVER_H))
+        self.hero_anim = HeroAnimation(app, self.banner, lambda: (0, 0, self.banner.get_allocated_width(), self.header.hero_h))
+        self.cover_anim = HeroAnimation(app, self.banner, lambda: self._areas()["cover"])
         head.add(self.banner)
 
         tabs = Gtk.Box(spacing=2)
         tabs.get_style_context().add_class("gp-tabs")
         tabs.set_halign(Gtk.Align.START)
         tabs.set_valign(Gtk.Align.START)
-        tabs.set_margin_start(TEXT_X)
-        tabs.set_margin_top(TABS_Y)
+        tabs.set_margin_start(self.header.text_x)
+        tabs.set_margin_top(self.header.tabs_y)
         self.pages = Gtk.Stack()
         self.pages.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.pages.set_vhomogeneous(False)
@@ -1022,7 +1042,7 @@ class GamePage(Gtk.Dialog):
     def _load_art(self):
         app, uid = self.app, self.game.uid
         cover = app._find_cached_artwork(app.covers_dir, uid)
-        self.cover_pb = _load_scaled(cover, COVER_W, COVER_H, crop=True)
+        self.cover_pb = _load_scaled(cover, self.header.cover_w, self.header.cover_h, crop=True)
         self.icon_pb = _load_scaled(app._find_cached_artwork(app.game_icons_dir, uid), ICON, ICON)
         self.hero_path = app.hero_path(uid)
         self.hero_pb = None
@@ -1036,9 +1056,9 @@ class GamePage(Gtk.Dialog):
         self._load_art()
 
     def _areas(self) -> Dict[str, tuple]:
-        w = self.banner.get_allocated_width()
-        return {"hero": (0, 0, w, HERO_H), "cover": (COVER_X, COVER_Y, COVER_W, COVER_H),
-                "icon": (TEXT_X, HERO_H + 22, ICON, ICON)}
+        w, size = self.banner.get_allocated_width(), self.header
+        return {"hero": (0, 0, w, size.hero_h), "cover": (COVER_X, size.cover_y, size.cover_w, size.cover_h),
+                "icon": (size.text_x, size.icon_y, ICON, ICON)}
 
     def _hit(self, x: float, y: float) -> Optional[str]:
         for kind in ("icon", "cover", "hero"):
@@ -1081,7 +1101,7 @@ class GamePage(Gtk.Dialog):
         self._text(cr, label, cx - lw / 2, cy - 9, 10, True, (1, 1, 1, 1), width=lw, center=True)
 
     def _draw_banner(self, widget, cr):
-        w = widget.get_allocated_width()
+        w, hero_h = widget.get_allocated_width(), self.header.hero_h
         ctx = self.get_style_context()
         # Asked for in the state it's in: a style looked up in another one
         # is restyled for it and back, which asked for another frame - the
@@ -1096,23 +1116,23 @@ class GamePage(Gtk.Dialog):
         # (one that can't be read is tried again only at a new width - not
         # at every redraw of the page)
         if self.hero_pb is None and self.hero_path is not None and w > 1 and self.hero_for_width != w:
-            self.hero_pb = _load_scaled(self.hero_path, w, HERO_H, crop=True)
+            self.hero_pb = _load_scaled(self.hero_path, w, hero_h, crop=True)
             self.hero_for_width = w
         elif self.hero_pb is not None and self.hero_for_width != w and self.hero_path is not None:
-            self.hero_pb = _load_scaled(self.hero_path, w, HERO_H, crop=True)
+            self.hero_pb = _load_scaled(self.hero_path, w, hero_h, crop=True)
             self.hero_for_width = w
-        self.hero_anim.set(self.hero_motion, w, HERO_H)
+        self.hero_anim.set(self.hero_motion, w, hero_h)
         cr.save()
-        cr.rectangle(0, 0, w, HERO_H)
+        cr.rectangle(0, 0, w, hero_h)
         cr.clip()
-        if self.hero_anim.paint(cr, w, HERO_H):
+        if self.hero_anim.paint(cr, w, hero_h):
             pass
         elif self.hero_pb is not None:
             Gdk.cairo_set_source_pixbuf(cr, self.hero_pb, 0, 0)
             cr.paint()
         else:
             # no hero yet: the cover's colours, blurred into the header
-            g = cairo.LinearGradient(0, 0, w, HERO_H)
+            g = cairo.LinearGradient(0, 0, w, hero_h)
             g.add_color_stop_rgba(0, *accent, 0.28)
             g.add_color_stop_rgba(1, *bg_rgb, 1)
             cr.set_source(g)
@@ -1120,18 +1140,18 @@ class GamePage(Gtk.Dialog):
         cr.restore()
         if self.hover == "hero":
             cr.set_source_rgba(0, 0, 0, 0.25)
-            cr.rectangle(0, 0, w, HERO_H)
+            cr.rectangle(0, 0, w, hero_h)
             cr.fill()
-        fade = cairo.LinearGradient(0, HERO_H * 0.35, 0, HERO_H)
+        fade = cairo.LinearGradient(0, hero_h * 0.35, 0, hero_h)
         fade.add_color_stop_rgba(0, *bg_rgb, 0)
         fade.add_color_stop_rgba(1, *bg_rgb, 1)
         cr.set_source(fade)
-        cr.rectangle(0, 0, w, HERO_H)
+        cr.rectangle(0, 0, w, hero_h)
         cr.fill()
         if self.hover == "hero":
-            self._pill(cr, self._("gp_change_hero"), w / 2, HERO_H / 2)
+            self._pill(cr, self._("gp_change_hero"), w / 2, hero_h / 2)
 
-        x, y, cw, ch = COVER_X, COVER_Y, COVER_W, COVER_H
+        x, y, cw, ch = self._areas()["cover"]
         _rounded(cr, x + 3, y + 8, cw, ch, 12)
         cr.set_source_rgba(0, 0, 0, 0.45)
         cr.fill()
@@ -1465,12 +1485,15 @@ class LaunchOptionsTab(Gtk.Box):
     sit in `ui` under the old keys, so the LaunchOptionsMixin reads, writes
     and saves them as before."""
 
+    for_games: Optional[List[GameItem]] = None      # the form of an order for several games (Fleet orders)
+
     def __init__(self, app, game: GameItem, backend, page: GamePage):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         self.app, self.game, self.backend, self.page = app, game, backend, page
         self._ = app._
         self.loaded = backend.load(game)
         self.opts = copy.deepcopy(self.loaded)
+        self.unsupported = backend.unsupported(game)
         self.ui: Dict[str, object] = {}
         self.flatpak = bool(game.launch_cmd) and game.launch_cmd[0] == "flatpak"
         self.missing = self._missing_tools()
@@ -1481,7 +1504,7 @@ class LaunchOptionsTab(Gtk.Box):
             notice = self._notice(text, icon_name, backend.launcher if closable else None)
             self.pack_start(notice, False, False, 0)
 
-        chips = Gtk.Box(spacing=8)
+        chips = WrapRow(spacing=8)
         self.stack = Gtk.Stack()
         self.stack.set_vhomogeneous(False)
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
@@ -1515,7 +1538,6 @@ class LaunchOptionsTab(Gtk.Box):
 
         app._lo_write_widgets(self.ui, self.loaded)
         self._rebuild_env_rows()
-        self.unsupported = backend.unsupported(game)
         # why: a store launcher in Faugus / a game it starts, or the launcher itself can't store it
         why = self._("lo_unsupported_store_launcher" if game.store_platform == "store-launcher" else
                      "lo_unsupported_launcher_game" if game.store_platform == "launcher-game" else
@@ -1529,6 +1551,7 @@ class LaunchOptionsTab(Gtk.Box):
         self._wire_gamescope_conflicts()
         if "native" in self.ui:
             self.ui["native"].connect("toggled", lambda s: app._lo_apply_native(self.ui, s.get_active()))
+        self.ui["proton"].connect("changed", self._check_upscaler_proton)
         self.footer = self._footer()
 
     # building blocks -----------------------------------------------------------
@@ -1756,8 +1779,11 @@ class LaunchOptionsTab(Gtk.Box):
         self.app.show_proton_page(parent=self.get_toplevel(), on_closed=closed)
 
     def _entry(self, key: str, chars: int = 6) -> Gtk.Entry:
+        """chars: how wide it would like to be - a long one makes do with
+        less in a narrow window."""
         e = Gtk.Entry()
-        e.set_width_chars(chars)
+        e.set_width_chars(min(chars, 12))
+        e.set_max_width_chars(chars)
         self.ui[key] = e
         return e
 
@@ -1791,6 +1817,8 @@ class LaunchOptionsTab(Gtk.Box):
         col.pack_start(fleet_card, False, False, 0)
 
         proton = Gtk.ComboBoxText()
+        for cell in proton.get_cells():
+            cell.set_property("ellipsize", Pango.EllipsizeMode.END)     # a long Proton name in a narrow window
         self._fill_proton(proton, self.loaded.proton or "")
         self.ui["proton"] = proton
         # ProtonPlus downloads more runners for the list
@@ -1855,10 +1883,17 @@ class LaunchOptionsTab(Gtk.Box):
         compat = [self._row(_(label_key), _(sub_key), self._toggle(key)) for key, label_key, sub_key in (
             ("esync", "lo_esync", "gp_lo_esync_sub"), ("fsync", "lo_fsync", "gp_lo_fsync_sub"),
             ("wayland", "lo_wayland", "gp_lo_wayland_sub"), ("hdr", "lo_hdr", "gp_lo_hdr_sub"),
-            ("fsr", "lo_fsr", "gp_lo_fsr_sub"), ("nvapi", "lo_nvapi", "gp_lo_nvapi_sub"),
+            ("fsr4", "lo_fsr4", "gp_lo_fsr4_sub"),
+            ("fsr4_indicator", "lo_fsr4_indicator", "gp_lo_fsr4_indicator_sub"), ("fsr", "lo_fsr", "gp_lo_fsr_sub"),
+            ("dlss", "lo_dlss", "gp_lo_dlss_sub"), ("dlss_indicator", "lo_dlss_indicator", "gp_lo_dlss_indicator_sub"),
             ("proton_log", "lo_proton_log", "gp_lo_proton_log_sub"))]
         compat_card = self._section("wind-symbolic", _("lo_section_compat"), compat)
         self.ui["compat_grid"] = compat_card
+        self._hide_upscalers(compat_card, compat)
+        self.offer_upscalers([game])
+        self._hdr_rows: List[Gtk.Widget] = []
+        self._hide_hdr(compat_card, "hdr")
+        self._offer_hdr(game)
         col.pack_start(compat_card, False, False, 0)
 
         if backend.anticheat_mode != "steam":
@@ -1885,13 +1920,100 @@ class LaunchOptionsTab(Gtk.Box):
         col.pack_start(self._launch_args_section(), False, False, 0)
         return col
 
+    # FSR 4 and the newest DLSS: the switch and its test display, and what knows of them
+    _UPSCALERS = {"fsr4": fsr4, "dlss": dlss}
+
+    def _hide_upscalers(self, card: Gtk.Box, rows: List[Gtk.Widget]):
+        """Their rows (with the line above each) start hidden: offer_upscalers()
+        shows them - as does one that's on, so that it can be switched off."""
+        self._up_rows: Dict[str, List[Gtk.Widget]] = {}
+        self._up_hints: Dict[str, Gtk.Label] = {}
+        inside = card.get_children()
+
+        def with_line(key):
+            row = next(r for r in rows if self.ui[key].is_ancestor(r))
+            return [inside[inside.index(row) - 1], row]
+        for kind in self._UPSCALERS:
+            self._up_rows[kind] = with_line(kind) + with_line(f"{kind}_indicator")
+            for key in (kind, f"{kind}_indicator"):
+                self.ui[key].connect("notify::active", lambda sw, _p, k=kind:
+                                     self._show_upscaler(k) if sw.get_active() else None)
+            # the Proton picked doesn't know the switch: said under it
+            hint = self._up_hints[kind] = Gtk.Label(label=self._("lo_fsr4_needs_proton"), xalign=0)
+            hint.set_line_wrap(True)
+            hint.get_style_context().add_class("fo-cant")
+            hint.set_no_show_all(True)
+            self._up_rows[kind][1].get_children()[0].pack_start(hint, False, False, 0)
+        hidden = [w for found in self._up_rows.values() for w in found]
+        for widget in hidden:
+            widget.set_no_show_all(True)
+        self.connect("destroy", lambda *_a: self._up_rows.clear())
+
+    def _show_upscaler(self, kind: str):
+        for widget in self._up_rows.get(kind, ()):
+            widget.set_no_show_all(False)
+            widget.show_all()
+        self._check_upscaler_proton()
+        return False
+
+    def _check_upscaler_proton(self, *_a):
+        # an order for several games has no Proton of its own
+        proton = self.ui["proton"].get_active_id() or self._proton_alias or None
+        for kind, rows in self._up_rows.items():
+            if not rows[0].get_no_show_all():       # shown
+                self._up_hints[kind].set_visible(not self.for_games and self._UPSCALERS[kind].proton_has_it(
+                    self.backend, self.game, proton) is False)
+
+    def offer_upscalers(self, games: List[GameItem]):
+        """Shows the switches the card can use if one of the games ships what
+        they need (their folders are looked through in a thread)."""
+        def found(kind, marks):
+            self._show_upscaler(kind)
+            if any(g.uid not in marks.marks and self._UPSCALERS[kind].usable(g) for g in games):
+                marks.refresh(library=True)     # an update brought it: its card says so too
+            return False
+        for kind, core in self._UPSCALERS.items():
+            core.when_usable(games, lambda k=kind: GLib.idle_add(found, k, getattr(self.app, f"{k}_marks")))
+
+    def _hide_hdr(self, card: Gtk.Box, key: str):
+        """An HDR row (with the line above it) is there only with an HDR capable
+        monitor - or while it's on, so that it can be switched off."""
+        inside = card.get_children()
+        row = next(r for r in inside if self.ui[key].is_ancestor(r))
+        rows = [inside[inside.index(row) - 1], row]
+        self._hdr_rows += rows
+        self.ui[key].connect("notify::active", lambda sw, _p: self._show_hdr() if sw.get_active() else None)
+        for widget in rows:
+            widget.set_no_show_all(True)
+        self.connect("destroy", lambda *_a: self._hdr_rows.clear())
+
+    def _show_hdr(self):
+        for widget in self._hdr_rows:
+            widget.set_no_show_all(False)
+            widget.show_all()
+        return False
+
+    def _offer_hdr(self, game: GameItem):
+        """Off the GTK thread: asks the desktop about the monitor too, and looks up
+        whether the game has HDR - for Recommended and the card's mark."""
+        def work():
+            if not hdr_detect.hdr_monitor(wait=True):
+                return
+            GLib.idle_add(self._show_hdr)
+            if game.store_platform != "store-launcher" and "--self-test" not in sys.argv:
+                before = hdr_games.has_it(game)
+                if hdr_games.look_up(game) not in (None, before):
+                    GLib.idle_add(self.app.refresh_card_marks)
+        threading.Thread(target=work, daemon=True, name="plunderhub-hdr").start()
+
     def _apply_recommended(self):
         """The recommended options in the dialog - after saying exactly
         what they change; stored with Save, as any other change."""
         from plunderhub.core import launch_defaults
         _, app = self._, self.app
         current = self._read()
-        after = launch_defaults.recommended(current, app._lo_context(), self.backend, self.game, self.missing)
+        after = launch_defaults.recommended(current, app._lo_context(), self.backend, self.game, self.missing,
+                                            games=self.for_games)
         found = launch_defaults.changes(current, after)
         if not found:
             app._show_info_dialog(_("lo_recommended_none"), Gtk.MessageType.INFO, transient_for=self._dialog_parent())
@@ -2139,6 +2261,9 @@ class LaunchOptionsTab(Gtk.Box):
             self._row(_("lo_gs_hdr"), None, hdr),
             self._row(_("lo_gs_additional").rstrip(":"), None, extra)])
         self.ui["gs_grid"] = options
+        self._hide_hdr(options, "gs_hdr")
+        if hdr_detect.hdr_monitor():
+            self._show_hdr()
         col.pack_start(options, False, False, 0)
         app._lo_wire_resolution_presets(self.ui, monitor)
         return col
@@ -2179,7 +2304,8 @@ class LaunchOptionsTab(Gtk.Box):
         k = Gtk.Entry()
         k.set_text(key)
         k.set_placeholder_text(self._("lo_env_key"))
-        k.set_width_chars(22)
+        k.set_width_chars(12)
+        k.set_max_width_chars(22)
         eq = Gtk.Label(label="=")
         eq.get_style_context().add_class("gp-note")
         v = Gtk.Entry()
@@ -2217,6 +2343,7 @@ class LaunchOptionsTab(Gtk.Box):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         top = Gtk.Box(spacing=8)
         hint = Gtk.Label(label=self._("gp_lo_text_sub"), xalign=0)
+        hint.set_line_wrap(True)
         hint.get_style_context().add_class("gp-note")
         top.pack_start(hint, True, True, 0)
         info = Gtk.Button()
@@ -2236,7 +2363,7 @@ class LaunchOptionsTab(Gtk.Box):
         long_text.show()
         info.connect("clicked", lambda *_: pop.popup())
         top.pack_end(info, False, False, 0)
-        order = Gtk.Box(spacing=6)
+        order = WrapRow(spacing=6)
         order.set_margin_top(8)
         order.set_margin_bottom(10)
         for part in ("VARIABLE=value", "wrappers", "%command%", "game arguments"):

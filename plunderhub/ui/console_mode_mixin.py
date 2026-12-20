@@ -158,6 +158,7 @@ class ConsoleModeMixin:
             self._console_reset_cursor_hide_timer()
         self._console_take_fullscreen_back()
         self._refresh_file_watchers()
+        self.refresh_card_marks()       # options changed in a launcher meanwhile
         return False
 
     def _console_take_fullscreen_back(self):

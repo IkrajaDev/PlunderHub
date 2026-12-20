@@ -1498,6 +1498,10 @@ msgstr "Подготовка…"
 msgid "dlc_working_gog"
 msgstr "Обновление DLC игры…"
 
+#. English: The game's DLSS: {version}
+msgid "dlss_own"
+msgstr "DLSS игры: {version}"
+
 #. English: Download covers & icons
 msgid "download_btn"
 msgstr "Скачать обложки и значки"
@@ -1641,6 +1645,14 @@ msgstr "Работает нативно – Proton не задаётся"
 #. English: Next
 msgid "fo_next"
 msgstr "Далее"
+
+#. English: Doesn't support DLSS
+msgid "fo_no_dlss_line"
+msgstr "Не поддерживает DLSS"
+
+#. English: Doesn't support FSR 4
+msgid "fo_no_fsr4_line"
+msgstr "Не поддерживает FSR 4"
 
 #. English: No installed games whose launch options PlunderHub can set.
 msgid "fo_no_games"
@@ -1898,6 +1910,14 @@ msgstr "Лаунчер"
 msgid "gp_lo_battleye_sub"
 msgstr "Для игр с защитой BattlEye"
 
+#. English: Shows on screen which DLSS is running. You can switch it off afterwards
+msgid "gp_lo_dlss_indicator_sub"
+msgstr "Показывает на экране, какой DLSS работает. Потом можно выключить"
+
+#. English: Uses the newest DLSS instead of the game's own. Multiplayer games may not allow it
+msgid "gp_lo_dlss_sub"
+msgstr "Использует новейший DLSS вместо игрового. Сетевые игры могут это запрещать"
+
 #. English: For games protected by Easy Anti-Cheat
 msgid "gp_lo_eac_sub"
 msgstr "Для игр с защитой Easy Anti-Cheat"
@@ -1913,6 +1933,14 @@ msgstr "Более быстрая синхронизация потоков иг
 #. English: Caps the frame rate inside the game
 msgid "gp_lo_fps_sub"
 msgstr "Ограничивает частоту кадров в игре"
+
+#. English: Shows on screen whether FSR 4 is working: load a save and look. You can switch it off afterwards
+msgid "gp_lo_fsr4_indicator_sub"
+msgstr "Показывает на экране, работает ли FSR 4: загрузите сохранение и посмотрите. Потом его можно выключить"
+
+#. English: Better-looking upscaling. Only works if the game supports FSR 4 too
+msgid "gp_lo_fsr4_sub"
+msgstr "Более чёткое масштабирование. Работает, только если игра тоже поддерживает FSR 4"
 
 #. English: AMD upscaling when the game runs below your monitor's resolution
 msgid "gp_lo_fsr_sub"
@@ -1953,10 +1981,6 @@ msgstr "Запускать нативно"
 #. English: Its Linux version, without Proton
 msgid "gp_lo_native_sub"
 msgstr "Его версия для Linux, без Proton"
-
-#. English: Lets NVIDIA cards use DLSS
-msgid "gp_lo_nvapi_sub"
-msgstr "Позволяет картам NVIDIA использовать DLSS"
 
 #. English: Writes a log for troubleshooting - only when something's wrong
 msgid "gp_lo_proton_log_sub"
@@ -2854,6 +2878,14 @@ msgstr "Закрыть {launcher}"
 msgid "lo_close_launcher_game_running"
 msgstr "Запущена игра из {launcher} – закрытие {launcher} может закрыть и игру. Всё равно закрыть?"
 
+#. English: Latest DLSS
+msgid "lo_dlss"
+msgstr "Новейший DLSS"
+
+#. English: DLSS test display
+msgid "lo_dlss_indicator"
+msgstr "Тестовый индикатор DLSS"
+
 #. English: EasyAntiCheat Runtime
 msgid "lo_eac"
 msgstr "EasyAntiCheat Runtime"
@@ -2898,9 +2930,21 @@ msgstr "{launcher} не видит эту папку"
 msgid "lo_fps_limit"
 msgstr "Ограничение FPS (DXVK)"
 
-#. English: FSR (WINE_FULLSCREEN_FSR)
+#. English: FSR 1
 msgid "lo_fsr"
-msgstr "FSR (WINE_FULLSCREEN_FSR)"
+msgstr "FSR 1"
+
+#. English: FSR 4
+msgid "lo_fsr4"
+msgstr "FSR 4"
+
+#. English: FSR 4 test display
+msgid "lo_fsr4_indicator"
+msgstr "Тестовый индикатор FSR 4"
+
+#. English: Needs Proton-GE or Proton-CachyOS
+msgid "lo_fsr4_needs_proton"
+msgstr "Нужен Proton-GE или Proton-CachyOS"
 
 #. English: Fsync
 msgid "lo_fsync"
@@ -3102,10 +3146,6 @@ msgstr "Новая игра: {title}"
 msgid "lo_no_wrappers"
 msgstr "Этот лаунчер не может хранить команды-обёртки, поэтому это нельзя сохранить: {words}"
 
-#. English: NVAPI (DLSS)
-msgid "lo_nvapi"
-msgstr "NVAPI (DLSS)"
-
 #. English: Default (the launcher's setting)
 msgid "lo_proton_default"
 msgstr "По умолчанию (настройка лаунчера)"
@@ -3114,9 +3154,9 @@ msgstr "По умолчанию (настройка лаунчера)"
 msgid "lo_proton_label"
 msgstr "Версия Proton / Wine:"
 
-#. English: Proton log (PROTON_LOG)
+#. English: Proton log
 msgid "lo_proton_log"
-msgstr "Журнал Proton (PROTON_LOG)"
+msgstr "Журнал Proton"
 
 #. English: Recommended
 msgid "lo_recommended"
@@ -3406,9 +3446,9 @@ msgstr "Отчётов: {n}"
 msgid "pdb_reports_steam"
 msgstr "Версия Steam\nОтчётов: {n}"
 
-#. English: Shows a game's rating on its page. Its Steam ID goes to ProtonDB; for a game not from Steam, its title goes to Steam's store search.
+#. English: Shows a game's rating on its page and card. Its Steam ID goes to ProtonDB; for a game not from Steam, its title goes to Steam's store search.
 msgid "pdb_setting_sub"
-msgstr "Показывает оценку игры на её странице. Её Steam ID уходит в ProtonDB; для игры не из Steam её название уходит в поиск магазина Steam."
+msgstr "Показывает оценку игры на её странице и карточке. Её Steam ID уходит в ProtonDB; для игры не из Steam её название уходит в поиск магазина Steam."
 
 #. English: ProtonDB ratings
 msgid "pdb_setting_title"
@@ -4830,13 +4870,41 @@ msgstr "Показывать обложки и значки"
 msgid "show_covers_desc"
 msgstr "Обложка, hero и значок, которые показывает ваш лаунчер. Щёлкните игру правой кнопкой, чтобы сменить их (и из SteamGridDB)."
 
+#. English: Show DLSS on cards
+msgid "show_dlss_badge_check"
+msgstr "Показывать DLSS на карточках"
+
+#. English: Grey: the game supports it. Coloured: the latest DLSS is switched on
+msgid "show_dlss_badge_sub"
+msgstr "Серый: игра поддерживает. Цветной: новейший DLSS включён"
+
+#. English: Show FSR 4 on cards
+msgid "show_fsr4_badge_check"
+msgstr "Показывать FSR 4 на карточках"
+
+#. English: Grey: the game supports it. Coloured: it's switched on too
+msgid "show_fsr4_badge_sub"
+msgstr "Серый: игра его поддерживает. Цветной: он ещё и включён"
+
 #. English: Show game titles under cards
 msgid "show_game_titles_check"
 msgstr "Показывать название игры под карточкой"
 
+#. English: Show HDR on cards
+msgid "show_hdr_badge_check"
+msgstr "Показывать HDR на карточках"
+
 #. English: Show playtime on cards
 msgid "show_playtime_check"
 msgstr "Показывать время игры на карточках"
+
+#. English: Show ProtonDB rating on cards
+msgid "show_protondb_badge_check"
+msgstr "Показывать оценку ProtonDB на карточках"
+
+#. English: How well the game runs on Linux
+msgid "show_protondb_badge_sub"
+msgstr "Насколько хорошо игра работает в Linux"
 
 #. English: Backed up - now you can sink it safely.
 msgid "sink_backed_up"

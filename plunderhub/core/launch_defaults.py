@@ -37,6 +37,7 @@ import os
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
+from plunderhub.core import fsr4, hdr_detect, hdr_games
 from plunderhub.core.launch_options import (
     LaunchOptions, LaunchOptionsBackend, backend_for, missing_tools, window_mode_in,
 )
@@ -53,18 +54,11 @@ AUTO_KEY = "auto_recommended_new_games"
 class Context:
     refresh: int        # the monitor's refresh rate in Hz, 0 when unknown
     wayland: bool       # a Wayland session
-    nvidia: bool        # an NVIDIA card in the computer
 
 
 def context(refresh: int) -> Context:
     wayland = bool(os.environ.get("WAYLAND_DISPLAY")) or os.environ.get("XDG_SESSION_TYPE") == "wayland"
-    try:
-        from plunderhub.core.inspection import gpus
-        nvidia = any(gpu.vendor == "nvidia" for gpu in gpus())
-    except Exception as e:
-        logger.debug(f"Couldn't list the graphics cards: {e}")
-        nvidia = False
-    return Context(refresh, wayland, nvidia)
+    return Context(refresh, wayland)
 
 
 def tools_missing(game: GameItem) -> Dict[str, bool]:
@@ -79,8 +73,10 @@ def tools_missing(game: GameItem) -> Dict[str, bool]:
 
 
 def recommended(opts: LaunchOptions, ctx: Context, backend: LaunchOptionsBackend, game: GameItem,
-                missing: Dict[str, bool]) -> LaunchOptions:
-    """opts with the recommended ones switched on."""
+                missing: Dict[str, bool], games: Optional[List[GameItem]] = None) -> LaunchOptions:
+    """opts with the recommended ones switched on. games: the ones an
+    order is for (Fleet orders) - FSR 4 on if any of them can use it, each
+    looked at again, with its Proton, when it's applied."""
     new = copy.deepcopy(opts)
     unsupported = backend.unsupported(game)
     gamescope = new.gamescope.enabled
@@ -91,8 +87,19 @@ def recommended(opts: LaunchOptions, ctx: Context, backend: LaunchOptionsBackend
     new.esync = new.fsync = True
     if ctx.wayland and not gamescope and "wayland" not in unsupported:
         new.wayland = True
-    if ctx.nvidia and "nvapi" not in unsupported:
-        new.nvapi = True
+    # only where the game brings what it needs; a version asked for by hand stays
+    if "fsr4" not in unsupported and not new.native and fsr4.UPGRADE_KEY not in new.env \
+            and (any(fsr4.recommended(g) for g in games) if games else
+                 fsr4.recommended(game) and fsr4.proton_has_it(backend, game, new.proton) is not False):
+        new.fsr4 = True
+    # only a game that has HDR, on a desktop that shows it now. Not inside gamescope it needs
+    # Proton's Wayland driver; inside, gamescope's own HDR output goes on with it
+    if not new.hdr and "hdr" not in unsupported and not new.native \
+            and ("gs_hdr" not in unsupported if gamescope else new.wayland) \
+            and any(hdr_games.has_it(g) for g in games or [game]) and hdr_detect.shows_hdr():
+        new.hdr = True
+        if gamescope:
+            new.gamescope.hdr = True
     if backend.anticheat_mode == "toggles":
         for key in ("battleye", "eac"):
             if key not in unsupported:
@@ -102,7 +109,8 @@ def recommended(opts: LaunchOptions, ctx: Context, backend: LaunchOptionsBackend
 
 # what changes() says of each switch: (field, i18n key of its name)
 _SWITCHES = (("gamemode", "lo_gamemode"), ("esync", "lo_esync"), ("fsync", "lo_fsync"),
-             ("wayland", "lo_wayland"), ("nvapi", "lo_nvapi"), ("battleye", "lo_battleye"), ("eac", "lo_eac"))
+             ("wayland", "lo_wayland"), ("hdr", "lo_hdr"), ("fsr4", "lo_fsr4"),
+             ("battleye", "lo_battleye"), ("eac", "lo_eac"))
 
 
 def changes(before: LaunchOptions, after: LaunchOptions) -> List[Tuple[str, str, str]]:
@@ -113,6 +121,8 @@ def changes(before: LaunchOptions, after: LaunchOptions) -> List[Tuple[str, str,
     for key, name in _SWITCHES:
         if getattr(before, key) != getattr(after, key):
             found.append((name, "on" if getattr(before, key) else "off", "on" if getattr(after, key) else "off"))
+    if before.gamescope.hdr != after.gamescope.hdr:
+        found.append(("lo_gs_hdr", "on" if before.gamescope.hdr else "off", "on" if after.gamescope.hdr else "off"))
     if before.fps_limit != after.fps_limit:
         found.append(("lo_fps_limit", before.fps_limit, after.fps_limit))
     mode_before, mode_after = window_mode_in(before.args), window_mode_in(after.args)
@@ -167,10 +177,13 @@ def apply_answer(game: GameItem, ctx: Context, use_recommended: bool, proton: Op
         if backend.blocking_process_running():
             return False
         before = backend.load(game)
-        after = recommended(before, ctx, backend, game, tools_missing(game)) if use_recommended \
-            else copy.deepcopy(before)
+        after = copy.deepcopy(before)
         if proton:
-            after.proton = proton
+            after.proton = proton       # first: some options depend on it
+        if use_recommended:
+            if hdr_detect.shows_hdr():
+                hdr_games.look_up(game)
+            after = recommended(after, ctx, backend, game, tools_missing(game))
         if after != before:
             backend.save(game, after)
             logger.info(f"New game {game.title!r}: the options picked for it saved ({backend.where(game)})")

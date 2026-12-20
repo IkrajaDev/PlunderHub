@@ -277,12 +277,22 @@
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" colspan="2">
+    <td align="center" valign="top" width="25%">
+      <img src="docs/icons/fsr4.svg" width="40" height="40" alt=""><br>
+      <b>FSR&nbsp;4</b><br>
+      <sub>One&nbsp;switch&nbsp;per&nbsp;game</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/icons/dlss.svg" width="40" height="40" alt=""><br>
+      <b>DLSS</b><br>
+      <sub>The&nbsp;latest&nbsp;on&nbsp;RTX&nbsp;cards</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
       <img src="docs/icons/achievements.svg" width="40" height="40" alt=""><br>
       <b>Achievements</b><br>
-      <sub>Steam&nbsp;and&nbsp;GOG,&nbsp;with&nbsp;rarity</sub>
+      <sub>Steam&nbsp;and&nbsp;GOG</sub>
     </td>
-    <td align="center" valign="top" colspan="2">
+    <td align="center" valign="top" width="25%">
       <img src="docs/icons/fleet.svg" width="40" height="40" alt=""><br>
       <b>Fleet&nbsp;orders</b><br>
       <sub>Launch&nbsp;options&nbsp;for&nbsp;many&nbsp;games</sub>
@@ -313,9 +323,12 @@
 
 #### Each game
 
+- **Game cards**: under each game's name you see its ProtonDB rating and marks for FSR 4 (AMD), DLSS (NVIDIA RTX) and HDR: a ring means the game supports it, a lit dot means it's switched on (for DLSS: the latest one). The Continue playing banner and Console Mode show the same. Each mark can be turned off in Settings > Appearance.
 - **Game page**: the game's ProtonDB rating for every launcher, store, ProtonDB and news links. Launch options with a Recommended preset and gamescope; winecfg, winetricks and running an .exe in the game's prefix.
 - **Fleet orders**: set launch options once - every option, gamescope and Proton included - and apply them to all your games or the ones you pick. Only what you touch is changed, you see game by game what changes before anything is saved, and Undo puts each game back. **Reset all options** clears them all in one go. In Shipwright, or from a game's Launch options.
-- **HDR**: one switch, in the game's own Wayland window or through gamescope. Hyprland and KDE switch the screen to HDR only once a game asks, so games saw no HDR and greyed it out - PlunderHub adds what Proton-GE and gamescope need there by itself, also to games set up with an older version.
+- **FSR 4**: one switch, shown only when both your AMD card and the game support it. If the game's Proton can't do it, PlunderHub tells you which ones can. A second switch shows on screen whether it's working.
+- **DLSS**: with an RTX card it's available in every game that has DLSS 2 or newer - turn it on in the game's own settings. **Latest DLSS** is one switch to use the newest version instead of the game's own. Multiplayer games may not allow it. A second switch shows on screen which DLSS is running.
+- **HDR**: one switch, shown only with an HDR monitor, in the game's own Wayland window or through gamescope. Hyprland and KDE switch the screen to HDR only once a game asks, so games saw no HDR and greyed it out - PlunderHub adds what Proton-GE and gamescope need there by itself, also to games set up with an older version.
 - **Achievements**: how many you've unlocked, on the game page. A click lists them - unlocked (newest first) and still locked, each with how rare it is among all players and when you got it. Sort by newest, rarest or most common. Hidden ones stay covered until you click. Steam games, and GOG games through Heroic.
 - **DLCs**: a game's DLC tab shows which DLCs it has and which are installed - install or uninstall the ones you tick (Steam, Epic, GOG).
 - **Game EXE**: start another .exe for a Heroic game, or swap a Faugus or Lutris game's file, in Launch options.
@@ -444,6 +457,8 @@ Other distros (in the PlunderHub folder):
 - **GOG games with GOG Galaxy closed** start straight from their own files (much faster than waiting for Galaxy) - Galaxy's cloud saves sync only for a game started while Galaxy is open.
 - **Read-only systems** (Bazzite, Silverblue): Shipwright installs launchers and tools as Flatpaks. System packages come through your system's own tools.
 - **Installing with Steam**: with Steam's window open, Steam's own install window asks. If you press Cancel there, PlunderHub lets the install go after a minute - Steam doesn't tell. With Steam closed or in the tray, Steam is closed for a moment and started again the way it was. On GNOME PlunderHub can't see whether Steam shows a window, so Steam's own install window always asks there.
+- **FSR 4** needs an RX 6000, 7000 or 9000 card, a Ryzen AI 9 or AI Max, or a Z2 Extreme or Z2 A handheld, and Proton-GE or Proton-CachyOS. It has only been tried on an RX 9070 so far. A few games hide the file PlunderHub looks for: add `PROTON_FSR4_UPGRADE=1` as an environment variable there.
+- **Latest DLSS** needs an RTX card with NVIDIA's own driver, and Proton-GE or Proton-CachyOS. It hasn't been tried on a real RTX card yet.
 - **HDR inside gamescope**: a game in its own exclusive fullscreen mode can start black or as a small picture in a corner. Pick borderless (windowed) in the game's settings - gamescope fills the screen itself.
 - **HDR with an HDR and an SDR monitor**: on Hyprland and KDE PlunderHub sets HDR up for the monitor that's active (KDE: the primary one) when you save. A game opening on the other monitor may then look washed out.
 - **Achievements** come from Steam and from GOG through Heroic. Epic and Amazon games don't show them yet.
@@ -488,7 +503,8 @@ PlunderHub collects no data. It only connects to:
 - Steam's store search, with a game's title, for a picture of a game a store launcher (Battle.net, GOG Galaxy...) is downloading
 - Wargaming's update server, for the size of a game Wargaming Game Center is downloading - the same public list Game Center asks for, nothing about you
 - SteamGridDB, only with your key
-- ProtonDB, with a game's Steam ID, for its rating on the game page (a game not from Steam is first looked up by its title in Steam's store search; you can turn this off in Settings)
+- ProtonDB, with a game's Steam ID, for its rating on the game page and the cards (a game not from Steam is first looked up by its title in Steam's store search; you can turn this off in Settings)
+- Steam's store and PCGamingWiki, with a game's title or Steam ID, for whether it supports HDR - only with an HDR monitor, for the HDR mark on the cards (you can turn that off in Settings) and when you open a game's launch options
 - GitHub, for updates and Proton downloads, and PlunderGear's releases when you install it from Shipwright
 - LootScraper's feeds (feed.eikowagenknecht.com) every few hours, for the Bounty Board, and the stores' image servers for its pictures - nothing about you is sent (you can turn it off in Settings)
 - Your distro's repositories, the AUR, Flathub, Launchpad (Ubuntu PPAs) or RPM Fusion (Fedora), when you install something

@@ -261,6 +261,7 @@ class LaunchOptionsMixin:
                 if game.launcher not in left_running:
                     launch_defaults.apply_answer(game, ctx, use_recommended,
                                                  targets.get(game.uid) if use_proton else None)
+            GLib.idle_add(self.refresh_card_marks)
             for command in commands:
                 try:
                     subprocess.Popen(command, start_new_session=True, stdout=subprocess.DEVNULL,
@@ -351,8 +352,8 @@ class LaunchOptionsMixin:
         ui["proton"].set_active_id(opts.proton or "")
         if ui["proton"].get_active_id() is None:
             ui["proton"].set_active(0)
-        for key in ("gamemode", "mangohud", "vkbasalt", "esync", "fsync", "wayland", "hdr", "fsr", "nvapi",
-                    "proton_log", "battleye", "eac"):
+        for key in ("gamemode", "mangohud", "vkbasalt", "esync", "fsync", "wayland", "hdr", "fsr", "fsr4",
+                    "fsr4_indicator", "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac"):
             if key in ui:
                 ui[key].set_active(getattr(opts, key))
         ui["fps_check"].set_active(bool(opts.fps_limit))
@@ -387,8 +388,8 @@ class LaunchOptionsMixin:
         opts = LaunchOptions(wrappers=list(previous.wrappers))
         opts.native = ui["native"].get_active() if "native" in ui else previous.native
         opts.proton = ui["proton"].get_active_id() or None
-        for key in ("gamemode", "mangohud", "vkbasalt", "esync", "fsync", "wayland", "hdr", "fsr", "nvapi",
-                    "proton_log", "battleye", "eac"):
+        for key in ("gamemode", "mangohud", "vkbasalt", "esync", "fsync", "wayland", "hdr", "fsr", "fsr4",
+                    "fsr4_indicator", "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac"):
             if key in ui:
                 setattr(opts, key, ui[key].get_active())
             else:
@@ -456,6 +457,7 @@ class LaunchOptionsMixin:
         hints = getattr(self, "proton_hints", None)
         if hints is not None:
             hints.refresh()
+        self.refresh_card_marks()
         return True
 
     def launcher_windowed(self, launcher: str) -> Optional[bool]:
