@@ -1,13 +1,13 @@
-<h2 align="center">Bounty Board: free games right now</h2>
+<h2 align="center">Bounty Board: free games</h2>
 
 <p align="center">
-  <a href="22-dlc-tab.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 13 / 23 &nbsp;·&nbsp;
-  <a href="20-performance.md"><b>Next →</b></a>
+  <a href="21-loading-dock.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 18 / 23 &nbsp;·&nbsp;
+  <a href="05-library-list.md"><b>Next →</b></a>
 </p>
 
 <p align="center">
-  <img src="../screenshots/19-bounty-board.png" alt="Bounty Board: free games right now">
+  <img src="../screenshots/19-bounty-board.png" alt="Bounty Board: free games">
 </p>
 
 <p align="center">

@@ -1,9 +1,9 @@
 <h2 align="center">Proton versions</h2>
 
 <p align="center">
-  <a href="20-performance.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 15 / 23 &nbsp;·&nbsp;
-  <a href="12-shipwright.md"><b>Next →</b></a>
+  <a href="26-ship-inspection.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 9 / 23 &nbsp;·&nbsp;
+  <a href="24-fleet-orders.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

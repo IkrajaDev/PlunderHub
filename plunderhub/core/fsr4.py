@@ -242,10 +242,12 @@ def _proton_script(proton: str) -> Optional[str]:
 
 
 def proton_has_it(backend, game, proton: Optional[str], key: str = UPGRADE_KEY,
-                  names: Tuple[str, ...] = _KNOW_IT) -> Optional[bool]:
+                  names: Tuple[str, ...] = _KNOW_IT,
+                  look: Optional[Callable[[str], bool]] = None) -> Optional[bool]:
     """Whether the Proton the game runs with knows key, PROTON_FSR4_UPGRADE:
     Proton-GE, Proton-CachyOS and Proton-EM do, Valve's own and plain Wine
     don't. proton: as in LaunchOptions, None = the launcher's default.
+    look: asked of its start script instead of searching that for key.
     None when there's no telling."""
     try:
         if not proton and backend.launcher == "Steam":
@@ -257,7 +259,7 @@ def proton_has_it(backend, game, proton: Optional[str], key: str = UPGRADE_KEY,
             return None
         script = _proton_script(proton)
         if script:
-            return key in _read(script)
+            return look(script) if look is not None else key in _read(script)
     except Exception as e:
         logger.debug(f"{key}: {game.title!r}'s Proton not looked at: {e}")
         return None

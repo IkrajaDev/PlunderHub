@@ -1,9 +1,9 @@
 <h2 align="center">Fleet orders: options for many games</h2>
 
 <p align="center">
-  <a href="10-game-launch-options.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 11 / 23 &nbsp;·&nbsp;
-  <a href="22-dlc-tab.md"><b>Next →</b></a>
+  <a href="11-proton-versions.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 10 / 23 &nbsp;·&nbsp;
+  <a href="13-bilge-cleaning.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

@@ -16,983 +16,1204 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-"""The welcome window, a short guided tour: the logo rising from the sea
-with who PlunderHub is, then five pages, each a group of features (a
-picture and one sentence), then Ready to sail with the keys worth knowing.
+"""The welcome window, a voyage: one camera round the ship, a card at every
+stop. She comes out of the fog, the logo rises out of the water and the
+boards come down on their ropes (ui/welcome_boards.py); at the end land is
+sighted at dawn, with GitHub, Ko-fi and Report bug on boards of their own,
+and Set sail! takes her into the sun. The language is picked on the first
+page and the whole program follows at once.
 
-The first time (forced) there is no Close, only a quiet Skip; Set sail!
-or Skip marks it seen. Opened again from the sidebar's logo it is free:
-the dots jump, Esc and Close leave.
+The first time (forced) there is no Close, only a quiet Skip; Set sail! or
+Skip marks it seen. Opened again from the sidebar's logo Esc closes it too.
 
-Nothing repaints once a page has settled: the logo, the splash and the
-Next fill run on tick callbacks that stop."""
+Performance: the way is made of small ready pictures (assets/voyage), read
+and scaled on a thread of their own (libwebp and cairo let go of Python's
+lock there); the window only copies them. Late ones are left out, never
+waited for. What moves at a stop (lamps, fog, the boards, the wheel) repaints
+its own place alone, and rests when nobody is there (Tour.REST).
+How the pictures are made: PlunderHubDemos/welcome-voyage."""
 
+import json
 import math
 import random
+import threading
+import time
 import webbrowser
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
 
 import cairo
+from gi.repository import PangoCairo
 
 from plunderhub.constants import APP_VERSION, KOFI_URL
-from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango
-from plunderhub.icons import get_icon_pixbuf
+from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, screen_room
+from plunderhub.i18n import LANGUAGE_NATIVE_NAMES, LANGUAGE_ORDER
 from plunderhub.logging_setup import logger
-from plunderhub.theme import logo_pixbuf
+from plunderhub.ui.animated_hero import _webp_frames, _webp_lib, argb_surface
 from plunderhub.ui.home_mixin import _accent_rgb, _rounded
-from plunderhub.ui.progress_card import card_dialog
+from plunderhub.ui.welcome_boards import Hanger, Plank, SmallBoard
 
 GITHUB_URL = "https://github.com/IkrajaDev/PlunderHub"
 LICENSE_URL = "https://github.com/IkrajaDev/PlunderHub/blob/main/LICENSE"
-WIDTH = 900                        # the card's column
+ASSETS = Path(__file__).resolve().parent.parent / "assets" / "voyage"
+LOGO = ASSETS.parent / "PlunderHub_ikon.svg"
+FPS = 30
+BACK = 1.7              # the way back is quicker
+W, WIDEST = 1280, 1600  # the window every length is meant for; how wide it gets on a large screen
+CARD = 568              # a card's picture
+TURNS = 4.2             # seconds a card shows one picture
+CORNER = 18
 
-# (title key, text key, picture in assets/tour/ - made by PlunderHubDemos/tour_pictures.py)
-PAGES = [
-    ("wt_games_t", "wt_games_s", "games"),        # library, Set sail, Harbors
-    ("wt_get_t", "wt_get_s", "get"),              # Treasure Map, Bounty Board
-    ("wt_fix_t", "wt_fix_s", "fix"),              # Launch options, What changed?, Performance
-    ("wt_ship_t", "wt_ship_s", "ship"),           # Shipwright, Ship inspection, Bilge cleaning
-    ("wt_couch_t", "wt_couch_s", "couch"),        # Console Mode, themes - and the keys
-]
-PICTURES = Path(__file__).resolve().parent.parent / "assets" / "tour"
+# (title, words, the pictures it shows by turns, the card's side; "ropes": boards over the whole window)
+STOPS = [("wt_ahoy", "wt_tagline", None, "ropes"), ("wt_games_t", "wt_games_s", ("library", "overview"), "left"), ("wt_get_t", "wt_get_s", ("map", "mapcard", "bounty"), "left"),
+         ("wt_fix_t", "wt_fix_s", ("tune", "perf"), "left"), ("wt_ship_t", "wt_ship_s", ("ship", "protons", "bilge"), "right"), ("wt_couch_t", "wt_couch_s", ("console", "horizon", "themes", "gruvbox"), "right"),
+         ("wt_land", "wt_helm", None, "ropes")]
+LAST = len(STOPS) - 1
+OPENING, LEAVING = 0, 7     # the legs that lead to no other stop
+CSS = """
+button.vy-sign { background: none; border: none; box-shadow: none; padding: 0; min-width: 0; min-height: 0; font-weight: 700; font-size: %(g)d%%; outline: none; }
+.vy-card { background-color: rgba(3,16,18,0.80); border: 1px solid alpha(%(a)s,0.30); border-radius: 18px; padding: %(p)dpx; }
+.vy-title { color: #fff; font-weight: 800; font-size: %(t)d%%; }
+.vy-text { color: rgba(255,255,255,0.80); font-size: %(s)d%%; }
+button.vy-btn { background-image: none; background-color: rgba(3,16,18,0.62); border: 1px solid rgba(255,255,255,0.16); box-shadow: none; border-radius: 999px;
+  color: #fff; font-weight: 700; padding: %(y)dpx %(x)dpx; font-size: %(s)d%%; }
+button.vy-btn:hover, button.vy-btn:focus { background-color: rgba(30,70,68,0.85); border-color: %(a)s; outline: none; }
+button.vy-main { background-color: %(a)s; border-color: transparent; color: #04211d; } button.vy-main label { color: #04211d; }
+button.vy-main:hover, button.vy-main:focus { background-color: shade(%(a)s,1.12); border-color: #fff; }
+button.vy-quiet { background-color: transparent; border-color: transparent; color: rgba(255,255,255,0.72); }
+"""
 
-def show(app, forced: bool = False):
-    """The tour as a modal card over the main window; returns once closed.
-    forced: the first start's (Set sail! or Skip marks it seen)."""
-    Tour(app, forced).run()
+
+def eased(x):
+    """0..1, slow at both ends."""
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def webp_size(path):
+    """(width, height), from the first bytes of the file."""
+    with open(path, "rb") as f:
+        b = f.read(30)
+    if b[12:16] == b"VP8X":
+        return 1 + int.from_bytes(b[24:27], "little"), 1 + int.from_bytes(b[27:30], "little")
+    if b[12:16] == b"VP8L":
+        v = int.from_bytes(b[21:25], "little")
+        return 1 + (v & 0x3FFF), 1 + (v >> 14 & 0x3FFF)
+    return int.from_bytes(b[26:28], "little") & 0x3FFF, int.from_bytes(b[28:30], "little") & 0x3FFF
+
+
+def read(name):
+    """A picture of the voyage as a surface; None if it can't be read."""
+    path = ASSETS / f"{name}.webp"
+    try:
+        if _webp_lib() is not None:
+            return next(_webp_frames(path, *webp_size(path), False, lambda: False, once=True))[0]
+        return argb_surface(GdkPixbuf.Pixbuf.new_from_file(str(path)))
+    except Exception as e:
+        logger.warning(f"Welcome tour, {name}: {e}")
+        return None
+
+
+def scaled(pic, w, h, good=False):
+    """pic made w x h real pixels, ready to be copied."""
+    out = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    cr = cairo.Context(out)
+    if pic is None:             # can't be read: the night, not a hole in the window
+        cr.set_source_rgb(0.01, 0.12, 0.13)
+        cr.paint()
+        return out
+    cr.scale(w / pic.get_width(), h / pic.get_height())
+    cr.set_operator(cairo.OPERATOR_SOURCE)
+    cr.set_source_surface(pic, 0, 0)
+    cr.get_source().set_filter(cairo.FILTER_GOOD if good else cairo.FILTER_BILINEAR)
+    cr.get_source().set_extend(cairo.EXTEND_PAD)
+    cr.paint()
+    return out
+
+
+class Way:
+    """One leg being sailed: its pictures made ready ahead on a thread, in step with the clock."""
+    AHEAD = 5
+
+    def __init__(self, leg, back, size):
+        n = len(list(ASSETS.glob(f"leg{leg}-*.webp")))
+        self.names = [f"leg{leg}-{i:03d}" for i in range(1, n + 1)]
+        if back:
+            self.names.reverse()
+        self.fps = FPS * (BACK if back else 1)
+        self.size, self.ready, self.lock = size, {}, threading.Condition()
+        self.began = None
+        self.now, self.stopped, self.shown, self.missed = -1, False, 0, 0
+        threading.Thread(target=self._make, daemon=True).start()
+
+    def _make(self):
+        i = 0
+        while i < len(self.names):
+            with self.lock:
+                while not self.stopped and i > self.now + self.AHEAD:
+                    self.lock.wait(0.5)
+                if self.stopped:
+                    return
+                i = max(i, self.now)            # those whose time is over aren't made any more
+            pic = scaled(read(self.names[i]), *self.size)
+            with self.lock:
+                self.ready[i] = pic
+            i += 1
+
+    def at(self):
+        """The picture for this moment (None: nothing newer), and whether the leg is over."""
+        if self.began is None:
+            if 0 not in self.ready and self.names:
+                return None, False              # sails once the first is there
+            self.began = time.monotonic()
+        due = int((time.monotonic() - self.began) * self.fps)
+        with self.lock:
+            have = [i for i in self.ready if i <= due]
+            pic = None
+            if have and max(have) > self.now:
+                last = max(have)
+                self.missed += last - self.now - 1
+                self.shown += 1
+                self.now, pic = last, self.ready[last]
+            for i in have:
+                del self.ready[i]
+            self.lock.notify()
+        return pic, due >= len(self.names)
+
+    def stop(self):
+        with self.lock:
+            self.stopped = True
+            self.ready.clear()
+            self.lock.notify()
+
+
+class Stage(Gtk.DrawingArea):
+    """The sea, filling the window."""
+    RISES = (1.05, 2.95)        # the opening: when the logo starts to come up, and is up (s)
+    BOARDS = 2.85               # and when the boards come down
+    WATER = 0.80                # the line the logo rises from, down the window
+    LAMPS = ((0.651, 0.618, 1.0), (0.699, 0.618, 1.0), (0.660, 0.688, 0.55), (0.690, 0.725, 0.6))        # at the first stop: x, y, size
+
+    def __init__(self, voyage):
+        super().__init__()
+        self.v, self.way, self.pic, self.old, self.fade = voyage, None, None, None, None
+        self.stills, self.wheel, self.turn, self._tick, self._sway = {}, None, 0.0, 0, 0       # turn: in degrees
+        self.spot = json.loads((ASSETS / "wheel.json").read_text())
+        self.paints, self.cost = 0, 0.0
+        self.waits = None       # a melt whose picture isn't read yet
+        self.opening, self.up, self.logo, self.comes = False, 1.0, None, False      # up: how far the logo is; comes: it melts in with the stop
+        self.leaving, self.light = False, 0.0
+        self._life, self.alive, self.wisps = 0, 0.0, None
+        rnd = random.Random(3)
+        self.drops = [(rnd.uniform(0.02, 0.98), rnd.uniform(1.5, 3.4), rnd.random()) for _ in range(46)]
+        self.connect("draw", self._draw)
+        self.connect("unmap", lambda *_: self.let_go())
+        self.connect("destroy", lambda *_: self.let_go())
+
+    def px(self):
+        k = self.get_scale_factor()
+        return self.v.w * k, self.v.h * k
+
+    def still(self, i):
+        """A stop's own picture in the window's size; the neighbours are made ready on a thread."""
+        key = (i, self.px())
+        if key not in self.stills:
+            self.stills[key] = scaled(read(f"stop{i}"), *self.px(), good=True)
+        return self.stills[key]
+
+    def make_ready(self, page, only=False):
+        only = only or self.opening             # the neighbours can wait till she has come
+        size, near = self.px(), (page, page + 1, page - 1)
+        want = near[:1] if only else near
+        self.stills = {k: v for k, v in self.stills.items() if k[0] in near}
+
+        def work():
+            for i in want:
+                if 0 <= i < len(STOPS) and (i, size) not in self.stills:
+                    self.stills[(i, size)] = scaled(read(f"stop{i}"), *size, good=True)
+            if page >= len(STOPS) - 2 and self.wheel is None and not only:
+                self.wheel = [read(f"wheel-{n:02d}") for n in range(self.spot["steps"])]
+        threading.Thread(target=work, daemon=True).start()
+
+    def let_go(self):
+        if self.way:
+            self.way.stop()
+            self.way = None
+        if self._tick:
+            self.remove_tick_callback(self._tick)
+            self._tick = 0
+        if self._sway:
+            GLib.source_remove(self._sway)
+            self._sway = 0
+        if self._life:
+            GLib.source_remove(self._life)
+            self._life = 0
+
+    # --- the opening: out of the fog
+
+    def open(self):
+        self.opening, self.up, self.goal, self.done = True, 0.0, 0, self.v._show_card
+        self.pic = scaled(read("leg0-001"), *self.px())
+        self._make_logo()
+        self.way = Way(OPENING, False, self.px())
+        self._tick = self.add_tick_callback(self._open_step)
+
+    def _open_step(self, *_):
+        pic, over = self.way.at()
+        if pic is not None:
+            self.pic = pic
+        t = time.monotonic() - self.way.began if self.way.began else 0
+        self.up = eased((t - self.RISES[0]) / (self.RISES[1] - self.RISES[0]))
+        self.queue_draw()
+        if (t >= self.BOARDS or over) and not self.v.landed:
+            self.done()
+        if over:
+            self.v.tally.append((self.way.shown, self.way.missed))
+            self._opened(0.12)
+            return False
+        return True
+
+    def _opened(self, takes):
+        self.way.stop()
+        self.way, self.opening = None, False
+
+        def neighbours():       # not under the boards' coming
+            if self.v.page == 0 and not self.v.finished:
+                self.make_ready(0)
+                self.v.make_pictures(0)
+            return False
+        GLib.timeout_add(700, neighbours)
+        self._melt(takes)
+        self._tick = self.add_tick_callback(self._step)
+
+    def skip_open(self):
+        """A click or a key: all of it at once."""
+        if not self.opening:
+            return
+        self.remove_tick_callback(self._tick)
+        self._tick = 0
+        first, began = self.up, time.monotonic()
+
+        def rise(*_):
+            p = min(1.0, (time.monotonic() - began) / 0.35)
+            self.up = first + (1 - first) * (1 - (1 - p) ** 3)
+            self.queue_draw()
+            return p < 1
+        self.add_tick_callback(rise)
+        self._opened(0.35)
+        if not self.v.landed:
+            self.done()
+
+    # --- from stop to stop
+
+    def sail(self, a, b, arrived):
+        """From stop a to stop b: along the way when it's the next one, else one picture melts into the other."""
+        self.let_go()
+        self.done, self.goal, self.turn, self.waits, self.comes = arrived, b, 0.0, None, True
+        if abs(a - b) == 1 and self.v.moves:
+            self.old, self.fade = None, None
+            self.way = Way(max(a, b), b < a, self.px())
+        else:
+            self._melt(0.45 if self.v.moves else 0.0)
+        self._tick = self.add_tick_callback(self._step)
+
+    def _melt(self, takes):
+        """Into the stop's own picture - as soon as it is ready: never read here, the window would stand still for it."""
+        if self.pic is not None and (self.goal, self.px()) not in self.stills:
+            self.waits = takes
+            return
+        self.waits = None
+        self.old, self.pic = self.pic, self.still(self.goal)
+        self.fade = (time.monotonic(), max(0.001, takes))
+
+    def _step(self, *_):
+        if self.way:
+            pic, over = self.way.at()
+            if pic is not None:
+                self.pic = pic
+                self.queue_draw()
+            if over:
+                logger.debug(f"Welcome tour: {self.way.shown} pictures shown, {self.way.missed} left out")
+                self.v.tally.append((self.way.shown, self.way.missed))
+                self.way.stop()
+                self.way = None
+                self._melt(0.16)
+                self.done()
+            return True
+        if self.waits is not None:
+            self._melt(self.waits)
+            return True
+        if self.fade:
+            self.queue_draw()
+            if time.monotonic() - self.fade[0] < self.fade[1]:
+                return True
+            self.fade = self.old = None
+            if self.done and not self.v.landed:
+                self.done()
+        self._tick = 0
+        if self.goal == LAST:
+            self._sway = self._sway or GLib.timeout_add(80, self._swing)
+        elif self.goal == 0:
+            self.alive = time.monotonic()
+            self._life = self._life or GLib.timeout_add(66, self._live)
+        return False
+
+    def _swing(self):
+        """The helm at rest: a slow sway, the wheel's own square alone, while the window is used."""
+        t = time.monotonic()
+        if self.v.moves and self.v.dlg.is_active() and t - self.v.stirred < self.v.REST:
+            self.turn = 4.0 * math.sin(t * 0.8) + 1.4 * math.sin(t * 1.9)
+            self._touch_wheel()
+        return True
+
+    def _touch_wheel(self):
+        x, y, w, h = (v * side for v, side in zip(self.spot["box"], (self.v.w, self.v.h) * 2))
+        self.queue_draw_area(int(x) - 4, int(y) - 4, int(w) + 8, int(h) + 8)
+
+    def _live(self):
+        """At anchor: her lamps flicker and wisps of fog drift by, while the window is used."""
+        if self.v.moves and self.v.dlg.is_active() and time.monotonic() - self.v.stirred < self.v.REST:
+            self.queue_draw_area(0, int(self.v.h * 0.54), self.v.w, int(self.v.h * 0.30))
+        return True
+
+    def leave(self, done):
+        """Set sail!: the wheel hard over, the island comes near, the sun fills the window."""
+        self.let_go()
+        if not self.v.moves:
+            done()
+            return
+        began, first = time.monotonic(), self.turn
+        self.way, self.leaving = Way(LEAVING, False, self.px()), True
+
+        def step(*_):
+            t = time.monotonic() - began
+            if self.way:
+                pic, _over = self.way.at()
+                if pic is not None:
+                    self.pic = pic
+            self.turn = first + 330 * eased(t / 1.7)
+            self.light = eased((t - 0.75) / 1.05)
+            self.queue_draw()
+            if t < 1.85:
+                return True
+            if self.way:
+                self.way.stop()
+                self.way = None
+            done()
+            return False
+        self.add_tick_callback(step)
+
+    def _copy(self, cr, pic, a=1.0):
+        k = self.get_scale_factor()
+        cr.save()
+        cr.scale(1 / k, 1 / k)
+        cr.set_source_surface(pic, 0, 0)
+        cr.get_source().set_filter(cairo.FILTER_NEAREST)
+        cr.paint_with_alpha(a) if a < 1 else cr.paint()
+        cr.restore()
+
+    def _draw(self, _w, cr):
+        began = time.perf_counter()
+        w, h = self.v.w, self.v.h
+        if self.pic is None:
+            self.pic = self.still(self.v.page)
+        a = min(1.0, (time.monotonic() - self.fade[0]) / self.fade[1]) if self.fade else 1.0
+        if a < 1 and self.old is not None:
+            self._copy(cr, self.old)
+        self._copy(cr, self.pic, a)
+        if (not self.way or self.leaving) and self.v.page == LAST and self.wheel is not None:
+            self._draw_wheel(cr, w, h)
+        # dark under the buttons
+        g = cairo.LinearGradient(0, h - self.v.u(110), 0, h)
+        g.add_color_stop_rgba(0, 0, 0.03, 0.035, 0)
+        g.add_color_stop_rgba(1, 0, 0.03, 0.035, 0.62)
+        cr.set_source(g)
+        cr.rectangle(0, h - self.v.u(110), w, self.v.u(110))
+        cr.fill()
+        if self.v.page == 0 and (self.opening or not self.way and self.waits is None):
+            if self._life:
+                self._draw_life(cr, w, h)
+            self._draw_logo(cr, w, h, a if self.comes else 1.0)
+        if self.leaving:
+            self._draw_sun(cr, w, h)
+        # the window's round corners, cut out of what is there
+        cr.set_operator(cairo.OPERATOR_CLEAR)
+        for cx, cy, x0, y0, s in ((0, 0, CORNER, CORNER, math.pi), (w, 0, w - CORNER, CORNER, 1.5 * math.pi),
+                                  (w, h, w - CORNER, h - CORNER, 0), (0, h, CORNER, h - CORNER, math.pi / 2)):
+            cr.move_to(cx, cy)
+            cr.arc(x0, y0, CORNER, s, s + math.pi / 2)
+            cr.close_path()
+            cr.fill()
+        self.paints += 1
+        self.cost += time.perf_counter() - began
+        return False
+
+    def _draw_wheel(self, cr, w, h):
+        """The nearest of its pictures, one for every step of a spoke's way to the next: it's seen at a slant, so turned flat
+        it would bend. What is left, under a degree, is turned here: no steps to be seen in a slow sway."""
+        step, n = self.spot["step"], self.spot["steps"]
+        i = round(self.turn / step)
+        picture = self.wheel[i % n]
+        if picture is None:
+            return
+        x, y, bw, _bh = self.spot["box"]
+        fit = bw * w / picture.get_width()
+        cr.save()
+        cr.translate(self.spot["x"] * w, self.spot["y"] * h)
+        cr.rotate(math.radians(self.turn - i * step))
+        cr.translate((x - self.spot["x"]) * w, (y - self.spot["y"]) * h)
+        cr.scale(fit, fit)
+        cr.set_source_surface(picture, 0, 0)
+        cr.get_source().set_filter(cairo.FILTER_BILINEAR)
+        cr.get_source().set_extend(cairo.EXTEND_PAD)        # it goes on under the window's edge
+        cr.rectangle(0, 0, picture.get_width(), picture.get_height() + 12)
+        cr.fill()
+        cr.restore()
+
+    def _make_logo(self):
+        """The skull and the name on nothing, made once."""
+        k, u, accent = self.get_scale_factor(), self.v.u, _accent_rgb(self)
+        size, side, over = u(136), u(26), u(20)
+        layout = self.create_pango_layout("")
+        font = Pango.FontDescription("Inter Heavy")
+        font.set_absolute_size(u(73) * Pango.SCALE)
+        layout.set_font_description(font)
+        layout.set_markup('<span color="#ffffff">Plunder</span><span color="#%02x%02x%02x">Hub</span>' % tuple(int(c * 255) for c in accent))
+        tw, th = layout.get_pixel_size()
+        w, h = size + u(16) + tw + 2 * side, size + 2 * over
+        pic = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * k, h * k)
+        pic.set_device_scale(k, k)
+        cr = cairo.Context(pic)
+        glow = cairo.RadialGradient(side + size / 2, h / 2, 0, side + size / 2, h / 2, size * 0.62)
+        glow.add_color_stop_rgba(0, *accent, 0.42)
+        glow.add_color_stop_rgba(1, *accent, 0)
+        cr.set_source(glow)
+        cr.paint()
+        cr.save()
+        cr.translate(side, over)
+        cr.scale(1 / k, 1 / k)
+        Gdk.cairo_set_source_pixbuf(cr, GdkPixbuf.Pixbuf.new_from_file_at_size(str(LOGO), size * k, size * k), 0, 0)
+        cr.paint()
+        cr.restore()
+        x, y = side + size + u(16), (h - th) / 2 + u(6)
+        for down, dark in ((u(5), 0.28), (u(3), 0.45)):
+            cr.move_to(x + down * 0.5, y + down)
+            PangoCairo.layout_path(cr, layout)
+            cr.set_source_rgba(0, 0.04, 0.05, dark)
+            cr.fill()
+        cr.move_to(x, y)
+        PangoCairo.show_layout(cr, layout)
+        self.logo = (pic, w, h)
+
+    def _draw_logo(self, cr, w, h, a=1.0):
+        if self.logo is None:
+            self._make_logo()
+        pic, lw, lh = self.logo
+        u, up, water = self.v.u, self.up, self.WATER * h
+        x, y = u(18), water + (u(14) - water) * up      # from under the water to its place
+        cr.save()
+        cr.rectangle(0, 0, w, water)
+        cr.clip()
+        cr.set_source_surface(pic, x, y)
+        cr.paint_with_alpha(a) if a < 1 else cr.paint()
+        cr.restore()
+        if up >= 1:
+            return
+        t, over = time.monotonic(), water - y - lh      # over: how high its foot is over the water
+        near = max(0.0, 1 - over / (h * 0.30)) if over > 0 else 1.0
+        if near > 0:
+            band = max(2, u(4))                         # what the water gives back of it, wavy
+            for i in range(int(h * 0.16 / band)):
+                top = water + i * band
+                cr.save()
+                cr.rectangle(0, top, w, band)
+                cr.clip()
+                cr.translate(math.sin(t * 5 + i * 0.8) * u(1 + i * 0.28), 2 * water)
+                cr.scale(1, -1)
+                cr.set_source_surface(pic, x, y)
+                cr.paint_with_alpha(0.42 * near * (1 - i * band / (h * 0.16)))
+                cr.restore()
+            for i in range(4):                          # rings on it
+                p = (t * 0.7 + i / 4) % 1
+                cr.save()
+                cr.translate(x + lw / 2, water)
+                cr.scale(lw * (0.42 + 0.30 * p), u(7 + 15 * p))
+                cr.arc(0, 0, 1, 0, 2 * math.pi)
+                cr.restore()
+                cr.set_line_width(u(1.6))
+                cr.set_source_rgba(*(0.4 + 0.6 * c for c in _accent_rgb(self)), 0.50 * near * (1 - p) * eased(up * 14))
+                cr.stroke()
+        for across, size, late in self.drops if up > 0.02 else ():     # water running off it
+            p = (up * 2.6 + late) % 1
+            top = y + lh * 0.78 + p * p * h * 0.20
+            if top < water:
+                cr.arc(x + lw * (0.04 + 0.92 * across), top, u(size) * 0.6, 0, 2 * math.pi)
+                cr.set_source_rgba(0.75, 1, 0.95, 0.62 * (1 - p) * (1 - up))
+                cr.fill()
+
+    def _draw_life(self, cr, w, h):
+        t = time.monotonic()
+        cr.save()
+        cr.set_operator(cairo.OPERATOR_ADD)
+        for i, (across, down, size) in enumerate(self.LAMPS):
+            lit = 0.55 + 0.20 * math.sin(t * 7.1 + i * 2) + 0.14 * math.sin(t * 13.7 + i * 5) + 0.11 * math.sin(t * 2.3 + i)
+            x, y, r = across * w, down * h, self.v.u(46) * size
+            glow = cairo.RadialGradient(x, y, 0, x, y, r)
+            glow.add_color_stop_rgba(0, 0.25, 0.85, 0.70, 0.46 * lit)
+            glow.add_color_stop_rgba(0.35, 0.06, 0.42, 0.34, 0.30 * lit)
+            glow.add_color_stop_rgba(1, 0, 0, 0, 0)
+            cr.set_source(glow)
+            cr.rectangle(x - r, y - r, 2 * r, 2 * r)
+            cr.fill()
+        cr.restore()
+        if self.wisps is None:
+            self.wisps = [self._wisp(random.Random(8 + n), w, max(1, int(h * 0.13))) for n in range(3)]
+        for n, wisp in enumerate(self.wisps):
+            way = ((t - self.alive) * (0.010 + 0.005 * n) + n * 0.37) % 1
+            cr.set_source_surface(wisp, (way * 2 - 1) * w * (1 if n % 2 else -1), h * (0.615 + 0.035 * n))
+            cr.paint_with_alpha(min(1, (t - self.alive) / 2) * math.sin(math.pi * way) ** 0.7)
+
+    @staticmethod
+    def _wisp(rnd, w, h):
+        """A long soft cloud, made once."""
+        out = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        cr = cairo.Context(out)
+        for _ in range(26):
+            r = rnd.uniform(0.16, 0.38) * h
+            cr.save()
+            cr.translate(rnd.uniform(0.16, 0.84) * w, rnd.uniform(0.40, 0.62) * h)
+            cr.scale(rnd.uniform(3, 6), 1)
+            puff = cairo.RadialGradient(0, 0, 0, 0, 0, r)
+            puff.add_color_stop_rgba(0, 0.22, 0.60, 0.56, 0.085)
+            puff.add_color_stop_rgba(1, 0.22, 0.60, 0.56, 0)
+            cr.set_source(puff)
+            cr.arc(0, 0, r, 0, 2 * math.pi)
+            cr.fill()
+            cr.restore()
+        return out
+
+    def _draw_sun(self, cr, w, h):
+        x, y, p = 0.835 * w, 0.30 * h, self.light
+        sun = cairo.RadialGradient(x, y, 0, x, y, w * (0.10 + 1.7 * p))
+        sun.add_color_stop_rgba(0, 1, 0.97, 0.86, min(1, p * 1.7))
+        sun.add_color_stop_rgba(0.45 + 0.4 * p, 1, 0.84, 0.55, min(1, p * 1.25))
+        sun.add_color_stop_rgba(1, 1, 0.62, 0.28, max(0, p * 2 - 1))
+        cr.set_source(sun)
+        cr.paint()
+
+
+def rounded(name, w, h):
+    """A card's picture, in its size and with its round corners."""
+    out, src = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h), read(name)
+    if src is not None:
+        cr = cairo.Context(out)
+        _rounded(cr, 0, 0, w, h, 11 * w / CARD)
+        cr.clip()
+        cr.scale(w / src.get_width(), h / src.get_height())
+        cr.set_source_surface(src, 0, 0)
+        cr.get_source().set_filter(cairo.FILTER_BEST)
+        cr.paint()
+    return out
+
+
+class Picture(Gtk.DrawingArea):
+    """A card's pictures, one melting into the next. All ready made (Tour.make_pictures), only copied here."""
+
+    def __init__(self, voyage, names, cut=0):
+        super().__init__()
+        self.v, self.names, self.i, self.began = voyage, names, 0, 0.0
+        self.tall = voyage.u(CARD * 9 / 16) - cut
+        self.set_size_request(voyage.u(CARD), self.tall)
+        self.set_halign(Gtk.Align.CENTER)
+        self.connect("draw", self._draw)
+        if len(names) > 1 and voyage.moves:
+            timer = GLib.timeout_add(int(TURNS * 1000), self._turn)
+            self.connect("destroy", lambda *_: GLib.source_remove(timer))
+
+    def _turn(self):
+        if self.v.dlg.is_active() and self.names[(self.i + 1) % len(self.names)] in self.v.pictures:
+            self.i, self.began = (self.i + 1) % len(self.names), time.monotonic()
+            self.add_tick_callback(self._melt)
+        return True
+
+    def _melt(self, *_):
+        self.queue_draw()
+        return time.monotonic() - self.began < 0.6
+
+    def _draw(self, _w, cr):
+        k = self.get_scale_factor()
+        p = min(1.0, (time.monotonic() - self.began) / 0.6) if self.began else 1.0
+        _rounded(cr, 0, 0, self.v.u(CARD), self.tall, self.v.u(11))
+        if self.tall < self.v.u(CARD * 9 / 16):
+            cr.clip()               # cut short: round at its new foot too
+        cr.new_path()
+        cr.scale(1 / k, 1 / k)
+        for name, a in ((self.names[self.i - 1], 1.0), (self.names[self.i], p)):
+            if name is not self.names[self.i] and p >= 1:
+                continue
+            cr.set_source_surface(self.v.picture(name), 0, 0)
+            cr.paint_with_alpha(a) if a < 1 else cr.paint()
+        return False
+
+
+class Dots(Gtk.DrawingArea):
+    def __init__(self, voyage):
+        super().__init__()
+        self.v = voyage
+        self.gap = voyage.u(20)
+        self.set_size_request(self.gap * len(STOPS), voyage.u(26))
+        self.set_valign(Gtk.Align.CENTER)
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        self.connect("draw", self._draw)
+        self.connect("button-press-event", lambda _w, e: self.v.go(max(0, min(len(STOPS) - 1, int(e.x // self.gap)))) or True)
+
+    def _draw(self, _w, cr):
+        accent, y = _accent_rgb(self), self.get_allocated_height() / 2
+        for i in range(len(STOPS)):
+            x = self.gap * (i + 0.5)
+            here = i == self.v.page
+            cr.arc(x, y, self.v.u(5.5) if here else self.v.u(3.6), 0, 2 * math.pi)
+            cr.set_source_rgba(*(accent if here else (1, 1, 1)), 1 if here else 0.62 if i < self.v.page else 0.34)
+            cr.fill()
+        return False
 
 
 class Tour:
-    def __init__(self, app, forced: bool):
-        self.app, self.forced = app, forced
-        self.t = app._
-        self.page = 0
-        self.finished = False
-        self.dlg, column = card_dialog(app._dialog_transient_parent(), self.t("wt_ahoy"))
+    REST = 12                   # without a sign of anyone for so long (s), what moves at a stop comes to rest
+
+    def __init__(self, app, forced=False):
+        self.app, self.forced, self.page, self.finished, self.landed, self.tally = app, forced, 0, False, True, []
+        self.pictures = {}
+        self.stirred = time.monotonic()         # the last sign of someone there
+        s = Gtk.Settings.get_default()
+        self.moves = bool(s.get_property("gtk-enable-animations"))
+        self.w, self.h = self._size()
+        self.k = self.w / W
+        self.dlg = Gtk.Dialog(transient_for=app._dialog_transient_parent(), modal=True)
+        self.dlg.set_title(app._("wt_ahoy"))
+        self.dlg.set_decorated(False)
+        self.dlg.set_resizable(False)
+        visual = self.dlg.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.dlg.set_visual(visual)
+        self.dlg.get_style_context().add_class("home-launch-dialog")
         self.dlg.get_style_context().add_class("welcome-tour")
-        column.set_size_request(WIDTH, -1)
-        column.set_spacing(14)
-        self.pic_w, self.pic_h = self._picture_size()
-
-        self.stack = Gtk.Stack()
-        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
-        self.stack.set_transition_duration(320)
-        self.stack.set_vhomogeneous(True)
-        self.pages: List[Gtk.Widget] = [self._welcome_page()]
-        self.pages += [self._feature_page(*p) for p in PAGES]
-        self.pages.append(self._ready_page())
-        for i, page in enumerate(self.pages):
-            self.stack.add_named(page, str(i))
-        column.pack_start(self.stack, True, True, 0)
-        column.pack_start(self._footer(), False, False, 0)
-
+        self.dlg.get_action_area().set_no_show_all(True)
+        self.dlg.get_action_area().hide()
+        self.dlg.get_content_area().set_border_width(0)
+        self.provider = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 5)
+        self.signs = []                         # the last page's boards to press
+        self.hang = Hanger(self.moves)
+        self.no_launcher = not app._any_launcher_installed()       # one line more at the end, and Set sail! leads to the Shipwright
+        self.tight, self.crop = 1.0, {}         # how much smaller the letters are; what each card's picture is short of
+        self.overlay = Gtk.Overlay()
+        self.overlay.set_size_request(self.w, self.h)
+        self.stage = Stage(self)
+        self.overlay.add(self.stage)
+        self.card, self.slide, self.card_tick = None, 0.0, 0
+        self.overlay.connect("get-child-position", self._place)
+        self.foot = self._foot()
+        self.overlay.add_overlay(self.foot)
+        self.dlg.get_content_area().pack_start(self.overlay, True, True, 0)
         self.dlg.connect("key-press-event", self._on_key)
+        self.dlg.add_events(Gdk.EventMask.POINTER_MOTION_MASK)
+        self.dlg.connect("motion-notify-event", self._stir)
+        self.dlg.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        self.dlg.connect("button-press-event", lambda *_: self.stage.skip_open())
         self.dlg.connect("delete-event", lambda *_: self.forced and not self.finished)
+        self.dlg.connect("map", lambda *_: GLib.idle_add(lambda: self.dlg.get_window() is not None and self.dlg.set_focus(None)))
         self.dlg.plunderhub_nav = self._nav
 
-    # --- sizes ---------------------------------------------------------------
+    # --- sizes ---
 
-    def _picture_size(self):
-        """16:9 as wide as the card, lower on a short screen (1366x768
-        must fit: the words and the buttons take about 390 px)."""
-        w = WIDTH - 2 * Picture.SHADOW         # the shadow round it stays inside the card's width
-        h = round(w * 9 / 16)
-        try:
-            display = Gdk.Display.get_default()
-            mon = display.get_monitor_at_window(self.app.get_window()) if self.app.get_window() else \
-                display.get_primary_monitor() or display.get_monitor(0)
-            # the title, two lines of words, the buttons and the card round it (measured
-            # at 1366x768 and 1280x720 @ 200 %: 320 left the buttons under the screen)
-            room = mon.get_workarea().height - 390
-            if room < h:
-                h = max(240, room)
-                w = round(h * 16 / 9)
-        except Exception as e:
-            logger.debug(f"Welcome tour: no monitor size ({e})")
-        return w, h
-
-    # --- pages -----------------------------------------------------------------
-
-    def _welcome_page(self) -> Gtk.Widget:
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        page.set_valign(Gtk.Align.CENTER)
-        accent = self.app._home_accent_hex()
-        words = []
-
-        title = Gtk.Label()
-        heading = self.t("wt_ahoy")
-        if "PlunderHub" in heading:
-            # the wordmark as in the sidebar: "Hub" in the theme's accent
-            before, _sep, after = heading.partition("PlunderHub")
-            title.set_markup(GLib.markup_escape_text(before) + "Plunder"
-                             + f"<span foreground='{accent}'>Hub</span>" + GLib.markup_escape_text(after))
+    def _size(self):
+        """16:9, as large as the screen lets it (a 1280x720 one leaves about 1100 px)."""
+        room = screen_room(self.app)            # what a window may take here (the same as gi_setup._fit_to_screen)
+        if room is None:
+            w = W
         else:
-            title.set_text(heading)
-        title.get_style_context().add_class("home-dialog-title")
-        title.get_style_context().add_class("wt-ahoy")
-        words.append(title)
+            wide, high = room
+            w = min(WIDEST, max(W, wide * 3 // 4), wide, int(high * 16 / 9))
+        w = max(400, w) // 16 * 16
+        return w, w * 9 // 16
 
-        slogan = Gtk.Label(label=self.t("wt_slogan"))
-        slogan.get_style_context().add_class("wt-slogan")
-        words.append(slogan)
-        tagline = Gtk.Label(label=self.t("wt_tagline"))
-        tagline.set_line_wrap(True)
-        tagline.set_justify(Gtk.Justification.CENTER)
-        tagline.set_max_width_chars(60)
-        tagline.get_style_context().add_class("dim-label")
-        words.append(tagline)
+    def u(self, v):
+        """A length of the 1280 px window in this one."""
+        return max(1, round(v * self.k))
 
-        pills = Gtk.Box(spacing=10)
-        pills.set_halign(Gtk.Align.CENTER)
-        pills.set_margin_top(10)
-        for css, icon_name, glyph, text, url in (
-                ("github-btn", "github-symbolic", None, self.app._("about_view_github"), GITHUB_URL),
-                ("kofi-btn", None, "🍻", self.app._("about_support_kofi"), KOFI_URL)):
-            btn = Gtk.Button()
-            for c in (css, "about-link", "welcome-link"):
-                btn.get_style_context().add_class(c)
-            btn.set_can_focus(False)
-            btn.set_tooltip_text(url)
-            row = Gtk.Box(spacing=7)
-            pb = get_icon_pixbuf(icon_name, 15, "#ffffff") if icon_name else None
-            if pb is not None:
-                row.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
-            elif glyph:
-                row.pack_start(Gtk.Label(label=glyph), False, False, 0)
-            row.pack_start(Gtk.Label(label=text), False, False, 0)
-            btn.add(row)
-            btn.connect("clicked", lambda _b, u=url: webbrowser.open(u))
-            pills.pack_start(btn, False, False, 0)
-        words.append(pills)
+    def _css(self):
+        # the words go with the window, not under what can be read; a large system font counts for less here
+        font = Pango.FontDescription(Gtk.Settings.get_default().get_property("gtk-font-name") or "Sans 10").get_size() / Pango.SCALE or 10
+        dpi = Gtk.Settings.get_default().get_property("gtk-xft-dpi")
+        dpi = dpi / 98304 if dpi > 0 else 1.0           # -1: nobody told (no settings service)
+        own = {"small": 0.9, "large": 1.15, "xlarge": 1.3}.get(self.app.settings.get("font_scale"), 1.0)
+        base = max(0.76, self.k) * self.tight * 10 / (font * dpi) ** 0.75 * (10 ** -0.25)
+        base *= 1 / own ** 0.6
+        self.text_k = base * font * dpi / 10
+        css = CSS % dict(a=self.app._home_accent_hex(), p=self.u(16), t=round(196 * base), s=round(126 * base), g=round(116 * base),
+                         y=self.u(7), x=self.u(20))
+        self.provider.load_from_data(css.encode())
 
-        quiet = Gtk.Box(spacing=4)
-        quiet.set_halign(Gtk.Align.CENTER)
-        version = Gtk.Label(label=self.app._("about_version").format(version=APP_VERSION))
-        version.get_style_context().add_class("dim-label")
-        version.get_style_context().add_class("welcome-small")
-        quiet.pack_start(version, False, False, 0)
-        dot = Gtk.Label(label="·")
-        dot.get_style_context().add_class("dim-label")
-        quiet.pack_start(dot, False, False, 0)
-        license_btn = Gtk.Button(label=self.app._("about_license"))
-        license_btn.get_style_context().add_class("about-quiet")
-        license_btn.get_style_context().add_class("welcome-quiet")
-        license_btn.set_can_focus(False)
-        license_btn.set_tooltip_text(LICENSE_URL)
-        license_btn.connect("clicked", lambda *_a: webbrowser.open(LICENSE_URL))
-        quiet.pack_start(license_btn, False, False, 0)
-        words.append(quiet)
+    def _fit(self):
+        """A small window, a large font, a long language: first the pictures give way (cut from below, down to half), then all the
+        letters together, till every card has its place over the buttons."""
+        began = time.monotonic()
+        self.crop = {}
+        self.tight = 1.0
+        for _try in range(14):
+            self._css()
+            over = False
+            for i in range(len(STOPS)):
+                self.crop[i] = 0                # measured whole, whatever the try before cut
+                box = self._card(i)             # measured in its own place (an OffscreenWindow falls over in gi_setup's window hook)
+                self.overlay.add_overlay(box)
+                box.show_all()
+                wide, high = self._card_size(box, i)
+                self.crop[i] = max(0, high - self._card_room()) if STOPS[i][2] else 0
+                if self.crop[i] > self.u(CARD * 9 / 16) * 0.5 or high - self.crop[i] > self._card_room() or wide > self.w - 2 * self.u(16):
+                    over = True
+                box.destroy()
+            if not over:
+                break
+            self.tight *= 0.94
+        logger.info(f"Welcome tour: {self.w}x{self.h}, letters {self.tight:.2f}, pictures cut {self.crop}, fitted in {(time.monotonic() - began) * 1000:.0f} ms")
 
-        # the pages are as tall as the tallest: on a short screen (picture
-        # lower) the logo shrinks with it, so the buttons stay on the screen
-        page.pack_start(RisingLogo(self.app, max(150, min(250, self.pic_h - 170)), then=words), False, False, 0)
-        for w in words:
-            page.pack_start(w, False, False, 0)
-        return page
+    def _card_room(self):
+        return self.h - self.foot.get_preferred_height()[1] - self.u(22)
 
-    def _feature_page(self, title_key: str, text_key: str, picture: str) -> Gtk.Widget:
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        path = PICTURES / f"{picture}.jpg"
-        pic = Picture(path, self.pic_w, self.pic_h) if path.is_file() else Placeholder(picture, self.pic_w, self.pic_h)
-        pic.set_halign(Gtk.Align.CENTER)
-        page.pack_start(pic, False, False, 6)
-        title = Gtk.Label(label=self.t(title_key))
-        title.get_style_context().add_class("home-dialog-title")
-        title.get_style_context().add_class("wt-title")
-        title.set_margin_top(8)
-        page.pack_start(title, False, False, 0)
-        text = Gtk.Label(label=self.t(text_key))
-        text.set_line_wrap(True)
-        text.set_justify(Gtk.Justification.CENTER)
-        text.set_max_width_chars(64)
-        text.set_halign(Gtk.Align.CENTER)
-        text.get_style_context().add_class("dim-label")
-        text.get_style_context().add_class("wt-text")
-        page.pack_start(text, False, False, 0)
-        return page
+    def _card_size(self, box, page):
+        if box.vy_side == "ropes":              # how far to the right and down its boards reach
+            self._even_boards(box)
+            sizes = [board.get_preferred_size()[1] for board, _x, _y in box.boards]
+            return max(x + s.width for s, (_b, x, _y) in zip(sizes, box.boards)), max(y + s.height for s, (_b, _x, y) in zip(sizes, box.boards))
+        wide = max(box.get_preferred_width()[0], self.u(CARD) + 2 * self.u(16) + 2)
+        return wide, box.get_preferred_height_for_width(wide)[1]
 
-    def _ready_page(self) -> Gtk.Widget:
-        app = self.app
-        # a short screen (720 px high at 200 %): everything closer together, the logo smaller
-        short = self.pic_h < 420
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6 if short else 10)
-        page.set_valign(Gtk.Align.CENTER)
-        # already up here; Set sail! takes it back under the water
-        self.ready_logo = RisingLogo(app, max(70, min(200, self.pic_h - 290)), risen=True)
-        page.pack_start(self.ready_logo, False, False, 0)
-        title = Gtk.Label(label=self.t("wt_ready_t"))
-        title.get_style_context().add_class("home-dialog-title")
-        title.get_style_context().add_class("wt-title")
-        page.pack_start(title, False, False, 0)
-        sub = Gtk.Label(label=self.t("wt_ready_s"))
-        sub.get_style_context().add_class("dim-label")
-        page.pack_start(sub, False, False, 0)
+    def t(self, key):
+        return self.app._(key)
 
-        keys = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6 if short else 10)
-        keys.set_halign(Gtk.Align.CENTER)
-        keys.set_margin_top(6 if short else 14)
-        # their names as the app says them elsewhere (already translated)
-        items = []
-        for cap, key in (("A", "all_games_section"), ("T", "tm_title"), ("B", "bb_title"), ("S", "sw_title"),
-                         ("D", "dashboard_title"), ("C", "settings_console_group"), ("O", "options"),
-                         ("F1", "wt_key_all")):
-            item = Gtk.Box(spacing=12)
-            item.get_style_context().add_class("welcome-feature")
-            item.pack_start(app._shortcut_key(cap), False, False, 0)
-            item.pack_start(Gtk.Label(label=self.t(key), xalign=0), True, True, 0)
-            item.show_all()
-            items.append(item)
-        # as many on a row as fit the card's width (two rows in English,
-        # three in Russian) - the pill's CSS padding isn't measured yet: + 36
-        lines, width = [[]], 0
-        for item in items:
-            w = item.get_preferred_width()[1] + 36 + 12
-            if lines[-1] and width + w > WIDTH - 40:
-                lines.append([])
-                width = 0
-            lines[-1].append(item)
-            width += w
-        for line in lines:
-            r = Gtk.Box(spacing=12)
-            r.set_halign(Gtk.Align.CENTER)
-            for item in line:
-                r.pack_start(item, False, False, 0)
-            keys.pack_start(r, False, False, 0)
-        page.pack_start(keys, False, False, 0)
+    # --- the card ---
 
-        # the ship is still being built: the BETA note and Report bug
-        leaks = Gtk.Box(spacing=12)
-        leaks.get_style_context().add_class("welcome-note")
-        leaks.set_margin_top(8 if short else 18)
-        leaks.set_halign(Gtk.Align.CENTER)
-        beta = Gtk.Label(label=app._("beta_badge").upper())
-        beta.get_style_context().add_class("beta-pill")
-        beta.get_style_context().add_class("welcome-beta")
-        beta.set_valign(Gtk.Align.CENTER)
-        leaks.pack_start(beta, False, False, 0)
-        leaks_text = Gtk.Label(label=app._("welcome_leaks"), xalign=0)
-        leaks_text.set_line_wrap(True)
-        leaks_text.set_max_width_chars(56)
-        leaks.pack_start(leaks_text, True, True, 0)
-        bug = Gtk.Button(label=app._("about_report_bug"))
-        bug.set_relief(Gtk.ReliefStyle.NONE)
-        bug.set_can_focus(False)
-        bug.set_valign(Gtk.Align.CENTER)
-        bug.get_style_context().add_class("welcome-bug")
-        bug.connect("clicked", lambda b: app._show_bug_report(b))
-        leaks.pack_end(bug, False, False, 0)
-        page.pack_start(leaks, False, False, 0)
-        return page
+    def _label(self, text, css):
+        lab = Gtk.Label(label=text, xalign=0)
+        lab.set_line_wrap(True)
+        lab.set_max_width_chars(1)
+        lab.get_style_context().add_class(css)
+        return lab
 
-    # --- the way along ---------------------------------------------------------
+    def _card(self, i):
+        title, words, picture, side = STOPS[i]
+        if side == "ropes":
+            return self._boards(i)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=self.u(10))
+        box.get_style_context().add_class("vy-card")
+        box.pack_start(Picture(self, picture, self.crop.get(i, 0)), False, False, 0)
+        name = self._label(self.t(title), "vy-title")
+        name.set_margin_top(self.u(6))
+        box.pack_start(name, False, False, 0)
+        box.pack_start(self._label(self.t(words), "vy-text"), False, False, 0)
+        box.vy_side = side
+        box.show_all()
+        return box
 
-    def _footer(self) -> Gtk.Widget:
-        app = self.app
-        foot = Gtk.Box(spacing=10)
-        foot.set_margin_top(6)
-        # forced (the first start): a quiet Skip instead of Close
-        self.close_btn = (app._dialog_button(self.t("wt_skip"), "ghost") if self.forced
-                          else app._dialog_button(self.t("wt_close"), "ghost", "back", "Esc"))
-        self.close_btn.connect("clicked", lambda *_: self._close())
-        foot.pack_start(self.close_btn, False, False, 0)
-        self.back_btn = app._dialog_button("←  " + self.t("wt_back"), "ghost")
-        self.back_btn.connect("clicked", lambda *_: self.go(self.page - 1))
-        foot.pack_start(self.back_btn, False, False, 0)
+    def _boards(self, i):
+        """The first and the last page: a large board on ropes, small ones under it."""
+        fixed, u = Gtk.Fixed(), self.u
+        title, words = (self.t(key) for key in STOPS[i][:2])
+        if i == 0:
+            plank = Plank(self, title, words, 642, 212, big=50)
+            small = [self._languages()]
+            fixed.boards = [(plank, u(26) - u(plank.AIR), 0), (small[0], u(40), plank.foot())]
+        else:
+            plank = Plank(self, title, words, 440, 96, self.t("wt_no_launcher") if self.no_launcher else "", 56, 0.8)
+            self.signs = small = [
+                SmallBoard(self, "github-symbolic", self.t("about_view_github"), lambda: webbrowser.open(GITHUB_URL), 1, u(372), 0.8),
+                SmallBoard(self, "\U0001F37B", self.t("about_support_kofi"), lambda: webbrowser.open(KOFI_URL), 2, u(372), 0.8),
+                SmallBoard(self, "bug-symbolic", self.t("about_report_bug"), lambda: self.app._show_bug_report(self.signs[2]), 3, u(372), 0.8)]
+            fixed.boards = [(plank, u(40) - u(plank.AIR), 0)] + [(sign, u(40), 0) for sign in small]
+        for sign in small:
+            sign.row = small
+        for board, x, y in fixed.boards:
+            fixed.put(board, x, y)
+        fixed.vy_side = "ropes"
+        fixed.show_all()
+        return fixed
 
-        self.dots = Dots(len(self.pages), self._dot_clicked)
-        foot.set_center_widget(self.dots)
+    def _even_boards(self, card):
+        """In the window's own letters, so once the card is in it: the small ones under each other in the middle of the large one,
+        that never narrower than they are."""
+        (plank, left, top), small = card.boards[0], [board for board, _x, _y in card.boards[1:]]
+        x, y = self.u(40), plank.foot()
+        if small[0] in self.signs:
+            wide = small[0].sizes()[0]
+            plank.widen(max(self.u(440), wide - 2 * self.u(SmallBoard.AIR) + self.u(24)))
+            x += (plank.wide - wide) // 2
+        card.boards = [(plank, left, top)]
+        for board in small:
+            card.boards.append((board, x, y))
+            y += board.sizes()[1] - self.u(10)
+        for board, x, y in card.boards:
+            card.move(board, x, y)
 
-        self.next_btn = app._dialog_button(self.t("wt_show_around") + "  →", "accent", "activate", "Enter")
-        self.next_btn.connect("clicked", lambda *_: self.next())
+    def _place(self, _o, child, rect):
+        """The card where its side is, a little lower while it comes in."""
+        if child is not self.card:
+            return False
+        side = child.vy_side
+        if side == "ropes":
+            rect.x, rect.y, rect.width, rect.height = 0, 0, self.w, self.h
+            return True
+        m = self.u(30)
+        wide, high = self._card_size(child, self.page)
+        rect.x = m if side == "left" else self.w - m - wide
+        room = self._card_room()
+        rect.y = max(self.u(12), (room - high) // 2 + self.u(12)) + round(self.slide)
+        rect.width, rect.height = wide, high
+        return True
+
+    def _show_card(self):
+        self._drop_card()
+        arrived, self.landed = not self.landed, True
+        if arrived:
+            if self.page == LAST:
+                self._show_helm_buttons()
+            # the neighbours' pictures now: under way the processor is the voyage's
+            self.stage.make_ready(self.page)
+            self.make_pictures(self.page)
+        self.card = card = self._card(self.page)
+        self.overlay.add_overlay(card)
+        if card.vy_side == "ropes":
+            self._let_down(card)
+            return
+        if not self.moves:
+            return
+        began, way = time.monotonic(), self.u(26)
+        self.slide = way
+        card.set_opacity(0)
+
+        def step(*_):
+            p = min(1.0, (time.monotonic() - began) / 0.34)
+            q = 1 - (1 - p) ** 3
+            self.slide = way * (1 - q)
+            card.set_opacity(q)
+            card.queue_resize()
+            if p < 1:
+                return True
+            self.card_tick = 0
+            return False
+        self.card_tick = card.add_tick_callback(step)
+
+    def _let_down(self, card):
+        """The boards come down from over the window, and swing."""
+        self._words()
+        self._even_boards(card)
+        self.overlay.set_overlay_pass_through(card, True)
+        self.overlay.reorder_overlay(card, 0)           # under the buttons
+        if not self.moves:
+            return
+        self.hang, began = Hanger(True), time.monotonic()
+
+        def step(*_):
+            p = min(1.0, (time.monotonic() - began) / 0.75)
+            down = 1 - (1 - p) ** 3 + 0.055 * math.sin(p * math.pi * 2) * (1 - p)
+            for board, x, y in card.boards:
+                card.move(board, x, y + int((down - 1) * self.h * 0.85))
+            self.hang.go_on()
+            if p < 1:
+                return True
+            self.card_tick = 0
+            self._sway()
+            return False
+        step()
+        self.card_tick = card.add_tick_callback(step)
+
+    def _sway(self):
+        """The boards at rest: a slow sway, till nobody is there."""
+        card = self.card
+        if card is None or card.vy_side != "ropes" or self.card_tick or not self.moves or self.finished:
+            return
+
+        def step(*_):
+            if time.monotonic() - self.stirred > self.REST:
+                self.hang.rest()
+                self.card_tick = 0
+                return False
+            self.hang.go_on()
+            for board, _x, _y in card.boards:
+                board.queue_draw()
+            return True
+        self.card_tick = card.add_tick_callback(step)
+
+    def _stir(self, *_):
+        self.stirred = time.monotonic()
+        self._sway()
+        return False
+
+    def picture(self, name):
+        if name not in self.pictures:
+            k = self.stage.get_scale_factor()
+            self.pictures[name] = rounded(name, self.u(CARD) * k, self.u(CARD * 9 / 16) * k)
+        return self.pictures[name]
+
+    def make_pictures(self, page, only=False):
+        """This card's pictures and the next one's, on a thread; those of cards gone by are let go."""
+        if self.stage.opening:
+            return
+        near = [n for i in (page, page + 1, page - 1) if 0 <= i < len(STOPS) for n in STOPS[i][2] or ()]
+        want = list(STOPS[page][2] or ()) if only else near
+        self.pictures = {n: p for n, p in self.pictures.items() if n in near}
+
+        def work(mine):
+            for n in want:
+                if self.pictures is not mine:
+                    return
+                self.picture(n)
+        threading.Thread(target=work, args=(self.pictures,), daemon=True).start()
+
+    def _drop_card(self):
+        if self.card is not None:
+            if self.card_tick:
+                self.card.remove_tick_callback(self.card_tick)
+                self.card_tick = 0
+            self.card.destroy()
+            self.card, self.slide = None, 0.0
+
+    # --- buttons ---
+
+    def _button(self, text, action, css=None):
+        b = Gtk.Button(label=text)
+        b.get_style_context().add_class("vy-btn")
+        if css:
+            b.get_style_context().add_class(css)
+        b.set_focus_on_click(False)
+        b.set_valign(Gtk.Align.CENTER)
+        b.connect("clicked", lambda *_: action())
+        return b
+
+    def _languages(self):
+        b = SmallBoard(self, "", LANGUAGE_NATIVE_NAMES.get(self.app.lang, "English") + "  ▾", lambda: None, 1, self.u(190))
+        pop = Gtk.Popover.new(b)
+        pop.set_transitions_enabled(False)
+        pop.get_style_context().add_class("game-menu")
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def pick(code):
+            pop.popdown()
+            self.app._change_language(code)
+            self._words()
+            self._fit()
+            self._show_card()
+        for code in LANGUAGE_ORDER:
+            r = Gtk.Button(label=LANGUAGE_NATIVE_NAMES[code])
+            r.get_style_context().add_class("gm-row")
+            r.get_child().set_xalign(0)
+            r.connect("clicked", lambda _b, c=code: GLib.idle_add(pick, c))
+            col.pack_start(r, False, False, 0)
+        col.show_all()
+        pop.add(col)
+        b.connect("clicked", lambda *_: pop.popup())
+        return b
+
+    def _foot(self):
+        foot = Gtk.Box(spacing=self.u(10))
+        foot.set_valign(Gtk.Align.END)
+        for side in ("start", "end"):
+            getattr(foot, f"set_margin_{side}")(self.u(24))
+        foot.set_margin_bottom(self.u(16))
+        self.skip_btn = self._button("", self._corner, "vy-quiet")
+        self.back_btn = self._button("", lambda: self.go(self.page - 1))
+        self.next_btn = self._button("", self.next, "vy-main")
+        foot.pack_start(self.skip_btn, False, False, 0)
         foot.pack_end(self.next_btn, False, False, 0)
+        foot.pack_end(self.back_btn, False, False, 0)
+        self.dots = Dots(self)
+        foot.set_center_widget(self.dots)
         return foot
 
-    def _update_footer(self):
-        last = self.page == len(self.pages) - 1
-        label = (self.t("wt_set_sail") if last
-                 else self.t("wt_show_around") + "  →" if self.page == 0 else self.t("wt_next") + "  →")
-        inner = self.next_btn.get_child()
-        inner.get_children()[0].set_text(label)
-        self.back_btn.set_visible(self.page > 0)
-        self.close_btn.set_visible(not (self.forced and self.page == len(self.pages) - 1))
-        self.dots.set_page(self.page)
-        self.seen.add(self.page)
+    def _words(self):
+        self.skip_btn.set_label(self.t("wt_skip" if self.forced else "wt_close"))
+        self.back_btn.set_label("←  " + self.t("wt_back"))
+        self.next_btn.set_label(self.t("wt_next") + "  →")
+        last = self.page == LAST
+        if last:                # where Next was all along: a hand that keeps clicking goes on, never back
+            self.next_btn.set_label(self.t("wt_set_sail"))
+        # hidden by its look, not taken away: the row keeps its height and its places
+        here = self.landed if last or self.stage.opening else True      # at the helm once the ship is there (_show_card)
+        for b, on in ((self.back_btn, self.page > 0 and here), (self.next_btn, here), (self.skip_btn, here)):
+            b.set_opacity(1 if on else 0)
+            b.set_sensitive(on)
+        if last:                # nothing left to skip: the version and the licence stand there
+            self.skip_btn.set_label(f"v{APP_VERSION} · GPL 3.0")
+        self.dots.set_opacity(0 if last or not here else 1)
+        self.dots.set_sensitive(not last and here)
+        self.dots.queue_draw()
 
-    def go(self, i: int):
-        if not 0 <= i < len(self.pages) or i == self.page:
+    def _show_helm_buttons(self):
+        """They come in with the card, and take a click only once they are seen: one meant for Next doesn't end the voyage."""
+        buttons = (self.back_btn, self.next_btn, self.skip_btn)
+        began = time.monotonic()
+
+        def step(*_):
+            if self.page != LAST:
+                return False
+            p = min(1.0, (time.monotonic() - began) / 0.45) if self.moves else 1.0
+            for b in buttons:
+                b.set_opacity(p)
+                b.set_sensitive(p >= 1)
+            return p < 1
+        if step():
+            self.next_btn.add_tick_callback(step)
+
+    # --- the way along ---
+
+    def go(self, i):
+        if self.stage.opening:
+            self.stage.skip_open()
             return
-        self.page = i
-        self.stack.set_visible_child_name(str(i))
-        self._update_footer()
+        if not 0 <= i < len(STOPS) or i == self.page or self.finished:
+            return
+        a, self.page = self.page, i
+        self.landed, self.stirred = False, time.monotonic()
+        self._drop_card()
+        self._words()
+        self.dlg.set_focus(None)
+        self.stage.sail(a, i, self._show_card)
+        self.stage.make_ready(i, only=True)
+        self.make_pictures(i, only=True)
 
     def next(self):
-        if self.page == len(self.pages) - 1:
-            if self.finished:
-                return                  # already sinking
-            self.finished = True
-            self.ready_logo.sink(lambda: self.dlg.response(Gtk.ResponseType.OK))
-        else:
+        if self.page < LAST:
             self.go(self.page + 1)
+        elif not self.finished and self.landed and self.next_btn.get_sensitive():
+            self.finished = True
+            self._words_off()
+            self._pull_up()
+            self.stage.leave(self._leave)
 
-    def _dot_clicked(self, i: int):
-        # forced: only back to a page already seen, or on to the next one
-        if not self.forced or i in self.seen:
-            self.go(i)
-        elif i == self.page + 1:
-            self.next()
+    def _pull_up(self):
+        card = self.card
+        if self.card_tick:
+            card.remove_tick_callback(self.card_tick)
+            self.card_tick = 0
+        if not self.moves:
+            self._drop_card()
+            return
+        began = time.monotonic()
+
+        def step(*_):
+            p = min(1.0, (time.monotonic() - began) / 0.45)
+            for board, x, y in card.boards:
+                card.move(board, x, y - int(p * p * self.h * 0.9))
+            if p < 1:
+                return True
+            self.card_tick = 0
+            return False
+        self.card_tick = card.add_tick_callback(step)
+
+    def _words_off(self):
+        for b in (self.back_btn, self.next_btn, self.skip_btn):
+            b.set_opacity(0)
+            b.set_sensitive(False)
+
+    def _leave(self):
+        """The sun melts into the library."""
+        began, box = time.monotonic(), self.dlg.get_content_area()
+
+        def step(*_):
+            p = min(1.0, (time.monotonic() - began) / 0.35)
+            box.set_opacity(1 - p)
+            if p < 1:
+                return True
+            self.dlg.response(Gtk.ResponseType.OK)
+            return False
+        box.add_tick_callback(step) if self.moves else self.dlg.response(Gtk.ResponseType.OK)
+
+    def _corner(self):
+        """Skip - and at the helm the licence."""
+        if self.page < LAST:
+            self._close()
+        elif self.landed:
+            webbrowser.open(LICENSE_URL)
 
     def _close(self):
-        if self.forced:
-            self.finished = True        # Skip: seen, it won't come again at the next start
+        self.finished = True
         self.dlg.response(Gtk.ResponseType.CANCEL)
 
-    def _on_key(self, _w, ev) -> bool:
+    def _on_key(self, _w, ev):
         k = ev.keyval
+        if self.stage.opening:
+            self.stage.skip_open()
+            return True
+        focus = self.dlg.get_focus()
+        if k in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space) and isinstance(focus, Gtk.Button):
+            return False
         if k in (Gdk.KEY_Right, Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space, Gdk.KEY_Page_Down):
             self.next()
         elif k in (Gdk.KEY_Left, Gdk.KEY_BackSpace, Gdk.KEY_Page_Up):
             self.go(self.page - 1)
         elif k == Gdk.KEY_Escape:
-            if not self.forced:         # the first start: only the Skip button skips
+            if not self.forced:
                 self._close()
         else:
             return False
         return True
 
-    def _nav(self, action: str):
-        """The controller: A / right / RB on, left / LB back, B closes (when free)."""
+    def _nav(self, action):
+        """The controller: A / right / RB on, left / LB back, B closes (when free); at the end up and down reach the boards."""
+        if self.stage.opening:
+            self.stage.skip_open()
+            return
+        self._stir()
+        if self.page == LAST and self.landed:
+            at = next((n for n, sign in enumerate(self.signs) if sign.is_focus()), None)
+            if action in ("up", "down"):
+                places = [None, *range(len(self.signs))]
+                to = places[(places.index(at) + (1 if action == "down" else -1)) % len(places)]
+                self.dlg.set_focus(None if to is None else self.signs[to])
+                return
+            if at is not None and action == "activate":
+                self.signs[at].clicked()
+                return
         if action in ("activate", "right", "next_tab"):
             self.next()
         elif action in ("left", "prev_tab"):
             self.go(self.page - 1)
         elif action == "back":
-            if self.forced:
-                self.go(self.page - 1)
-            else:
-                self._close()
+            self.go(self.page - 1) if self.forced else self._close()
 
     def run(self):
-        self.seen = set()
         self.dlg.get_content_area().show_all()
-        self._update_footer()
+        self.stage.goal = 0
+        self._fit()
+        if self.moves:
+            self.landed = False
+            self.stage.open()
+            self._words()
+            self.stage.make_ready(0)
+        else:
+            self._show_card()
+            self.stage.make_ready(0)
+            self.make_pictures(0)
         self.app._enter_dimmed_dialog()
         try:
-            self.dlg.run()
+            sailed = self.dlg.run() == Gtk.ResponseType.OK
         finally:
             self.app._exit_dimmed_dialog()
-        self.dlg.destroy()
+            self.let_go()
+        if sailed and self.no_launcher:
+            GLib.idle_add(lambda: self.app.show_shipwright() and False)
         return self.finished
 
-
-# --- the pieces ------------------------------------------------------------------
-
-class Placeholder(Gtk.DrawingArea):
-    """Where the page's picture goes: a dashed frame saying what it will show."""
-
-    def __init__(self, what: str, w: int, h: int):
-        super().__init__()
-        self.what = what
-        self.set_size_request(w, h)
-        self.connect("draw", self._draw)
-
-    def _draw(self, widget, cr):
-        w, h = widget.get_allocated_width(), widget.get_allocated_height()
-        ctx = widget.get_style_context()
-        fg = ctx.get_color(ctx.get_state())
-        _rounded(cr, 1, 1, w - 2, h - 2, 16)
-        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.05)
-        cr.fill_preserve()
-        cr.set_dash([8, 6])
-        cr.set_line_width(1.5)
-        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.28)
-        cr.stroke()
-        cr.set_dash([])
-        layout = widget.create_pango_layout("PICTURE\n" + self.what)
-        layout.set_alignment(Pango.Alignment.CENTER)
-        layout.set_width(int((w - 80) * Pango.SCALE))
-        tw, th = layout.get_pixel_size()
-        cr.move_to((w - (w - 80)) / 2, (h - th) / 2)
-        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.45)
-        from gi.repository import PangoCairo
-        PangoCairo.show_layout(cr, layout)
-        return False
+    def let_go(self):
+        """Everything it holds goes: some 100 MB of pictures on a large screen."""
+        self.stage.let_go()
+        self.stage.stills, self.stage.wheel, self.pictures = {}, None, {}
+        self.stage.pic = self.stage.old = self.stage.logo = self.stage.wisps = None
+        Gtk.StyleContext.remove_provider_for_screen(Gdk.Screen.get_default(), self.provider)
+        self.dlg.destroy()
 
 
-class Picture(Gtk.DrawingArea):
-    """A page's picture: rounded, on a soft shadow, read once at the
-    screen's own pixels (sharp on HiDPI) and kept as a surface - a draw is
-    one paint."""
-    R, SHADOW = 14, 10
-
-    def __init__(self, path: Path, w: int, h: int):
-        super().__init__()
-        self.path, self.w, self.h = path, w, h
-        self._surf = None
-        self.set_size_request(w + 2 * self.SHADOW, h + 2 * self.SHADOW)
-        self.connect("draw", self._draw)
-
-    def _surface(self, scale: int):
-        if self._surf is None or self._surf[0] != scale:
-            surf = None
-            try:
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(self.path), self.w * scale, self.h * scale, False)
-                surf = Gdk.cairo_surface_create_from_pixbuf(pb, scale, None)
-            except GLib.Error as e:
-                logger.warning(f"Welcome tour: couldn't read {self.path.name}: {e}")
-            self._surf = (scale, surf)
-        return self._surf[1]
-
-    def _draw(self, widget, cr):
-        m, r = self.SHADOW, self.R
-        x, y, w, h = m, m * 0.6, self.w, self.h
-        for i, a in ((8, 0.05), (5, 0.08), (2, 0.12)):       # the shadow, a little lower than the picture
-            _rounded(cr, x - i * 0.5, y + i * 0.7, w + i, h + i * 0.5, r + i * 0.5)
-            cr.set_source_rgba(0, 0, 0, a)
-            cr.fill()
-        surf = self._surface(widget.get_scale_factor())
-        cr.save()
-        _rounded(cr, x, y, w, h, r)
-        cr.clip()
-        if surf is not None:
-            cr.set_source_surface(surf, x, y)
-            cr.paint()
-        cr.restore()
-        ctx = widget.get_style_context()
-        fg = ctx.get_color(ctx.get_state())
-        _rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r)
-        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.12)
-        cr.set_line_width(1)
-        cr.stroke()
-        return False
-
-
-class Dots(Gtk.DrawingArea):
-    """Where we are: a dot per page, the current one a longer accent pill."""
-    R, GAP = 4, 10
-
-    def __init__(self, n: int, clicked: Callable[[int], None]):
-        super().__init__()
-        self.n, self.page, self.clicked = n, 0, clicked
-        self.set_size_request(n * (2 * self.R + self.GAP) + 20, 24)
-        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
-        self.connect("draw", self._draw)
-        self.connect("button-press-event", self._press)
-
-    def set_page(self, i: int):
-        self.page = i
-        self.queue_draw()
-
-    def _xs(self):
-        w = self.get_allocated_width()
-        total = (self.n - 1) * (2 * self.R + self.GAP) + 4 * self.R
-        x = (w - total) / 2
-        out = []
-        for i in range(self.n):
-            dw = 6 * self.R if i == self.page else 2 * self.R
-            out.append((x, dw))
-            x += dw + self.GAP
-        return out
-
-    def _draw(self, widget, cr):
-        h = widget.get_allocated_height()
-        ctx = widget.get_style_context()
-        fg = ctx.get_color(ctx.get_state())
-        accent = _accent_rgb(widget)
-        for i, (x, dw) in enumerate(self._xs()):
-            _rounded(cr, x, h / 2 - self.R, dw, 2 * self.R, self.R)
-            if i == self.page:
-                cr.set_source_rgb(*accent)
-            else:
-                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.25)
-            cr.fill()
-        return False
-
-    def _press(self, _w, ev):
-        for i, (x, dw) in enumerate(self._xs()):
-            if x - self.GAP / 2 <= ev.x <= x + dw + self.GAP / 2:
-                self.clicked(i)
-                return True
-        return False
-
-
-def _on_beat(widget: Gtk.Widget, clock) -> bool:
-    """True on the frames an animation here steps: the whole number of the
-    monitor's frames nearest 60 fps, as the app's other animations
-    (App._bubble_beat_frames) - 165 Hz paints a third of its frames."""
-    now = clock.get_frame_time()
-    cached = getattr(widget, "_wt_beat", None)
-    if cached is None or now - cached[1] > 3_000_000:
-        rate = 0.0
-        win = widget.get_window()
-        if win is not None:
-            monitor = win.get_display().get_monitor_at_window(win)
-            if monitor is not None:
-                rate = monitor.get_refresh_rate() / 1000
-        cached = widget._wt_beat = (max(1, round(rate / 60)) if rate > 0 else 1, now)
-    return clock.get_frame_counter() % cached[0] == 0
-
-
-class RisingLogo(Gtk.DrawingArea):
-    """The logo rising out of the sea: the surface heaves up as it comes,
-    breaks with a crown of water and a spray of drops on both sides, waves
-    run off to the edges, water drips off it - then the sea calms and
-    nothing is redrawn any more. The glow behind it stays above the water.
-    The widgets in then fade in one by one once it's up. Still where
-    animations are off."""
-    DELAY, RISE, FADE, STAGGER = 0.4, 1.15, 0.3, 0.09
-    CALM = 2.4                       # after breaking through, the waves are gone by then
-    EYE_AT, EYE_LEN, GLOW_LEN = 1.2, 0.8, 0.5   # the eye lights up once it's up, the glow coming in with it
-    # the neon eye starting: (time into it, brightness) - flickers, then stays on
-    FLICKER = ((0.0, 0.0), (0.08, 0.85), (0.13, 0.1), (0.24, 0.6), (0.29, 0.05), (0.42, 1.0),
-               (0.5, 0.45), (0.56, 1.0))
-    EYE_BOX = (596.8, 587.5, 817.8, 741.3)        # the eye and its glow in the 1024px logo
-    TOP, BELOW = 30, 62              # room over the logo (its overshoot, the spray), and for the sea
-
-    SINK = 1.0                       # going back under, Set sail! on the last page
-
-    def __init__(self, app, px: int, then=(), splash: bool = True, risen: bool = False):
-        super().__init__()
-        self.app, self.px, self.splash_on = app, px, splash
-        self.set_size_request(-1, px + self.TOP + self.BELOW)
-        self.set_hexpand(True)
-        self.animate = Gtk.Settings.get_default().props.gtk_enable_animations
-        self.t = 0.0 if self.animate and not risen else 99.0
-        self.sink_s: Optional[float] = None       # 0..1 while it sinks
-        if self.t >= 99:
-            self._out_t = -99.0                   # long out of the water: a calm sea
-        self._sink_done = None
-        self.then = list(then) if self.animate else []
-        for w in self.then:
-            w.set_opacity(0)
-        self._logo = None
-        rnd = random.Random(7)
-        k = px / 250
-        # the spray: (side, start offset from the logo's edge, vx, vy, radius, delay)
-        self.drops = [(side, rnd.uniform(-0.08, 0.12) * px, side * rnd.uniform(40, 300) * k,
-                       rnd.uniform(240, 560) * k, rnd.uniform(1.6, 4.6) * max(0.7, k), rnd.uniform(0, 0.12))
-                      for side in (-1, 1) for _ in range(20)]
-        # water running off it once it's up: (x offset, delay, radius)
-        self.drips = [(rnd.uniform(-0.28, 0.28) * px, rnd.uniform(0.0, 0.7), rnd.uniform(1.4, 2.8) * max(0.7, k))
-                      for _ in range(9)]
-        self.break_t = self._break_time()
-        self.connect("draw", self._draw)
-        if self.animate and not risen:
-            self._start = None
-            self.connect("map", lambda w: w.add_tick_callback(self._step))
-
-    def sink(self, done: Callable[[], None]):
-        """Back under the water (its eye going out, the light fading), then done()."""
-        if not self.animate or not self.get_mapped():
-            done()
-            return
-        self._sink_done = done
-        self._sink_start = None
-        self.sink_s = 0.0
-        self.add_tick_callback(self._sink_step)
-
-    def _sink_step(self, _w, clock) -> bool:
-        now = clock.get_frame_time() / 1e6
-        if self._sink_start is None:
-            self._sink_start = now
-        self.sink_s = min(1.0, (now - self._sink_start) / self.SINK)
-        if self.sink_s >= 1.0 or _on_beat(self, clock):
-            self.queue_draw()
-        if self.sink_s >= 1.0:
-            done, self._sink_done = self._sink_done, None
-            if done is not None:
-                GLib.idle_add(lambda: (done(), False)[1])
-            return False
-        return True
-
-    # timing
-    def _lift(self, t: float) -> float:
-        """How far up the logo is (0 under, 1 in place; a little overshoot)."""
-        r = max(0.0, min(1.0, t / self.RISE))
-        c = 0.9
-        return 1 + (c + 1) * (r - 1) ** 3 + c * (r - 1) ** 2
-
-    def _crossing(self) -> float:
-        """0..1..0 while the logo goes through the surface."""
-        if self.sink_s is not None:
-            s = self.sink_s
-            return min(1.0, s / 0.2) * min(1.0, (1 - s) / 0.35)
-        if self.t < self.break_t - 0.1:
-            return 0.0
-        # full while any of it is still under the surface, then dying out
-        out = getattr(self, "_out_t", None)
-        if out is None:
-            return min(1.0, (self.t - self.break_t + 0.1) / 0.1)
-        return max(0.0, 1 - (self.t - out) / 0.55) ** 1.5
-
-    def _break_time(self) -> float:
-        """When the logo's top breaks the surface."""
-        depth = self.px * 1.15                     # how deep it starts
-        for i in range(200):
-            t = i * self.RISE / 200
-            if depth * (1 - self._lift(t)) < self.px + 6:
-                return t
-        return self.RISE * 0.3
-
-    def _eye(self) -> float:
-        """How bright the neon eye is (0 dark, 1 lit)."""
-        if self.sink_s is not None:             # going out as it sinks: a last flicker
-            s = self.sink_s
-            return 1.0 if s < 0.05 else 0.3 if s < 0.09 else 0.8 if s < 0.12 else 0.0
-        e = self.t - self.EYE_AT
-        if e <= 0:
-            return 0.0
-        level = 0.0
-        for at, v in self.FLICKER:
-            if e >= at:
-                level = v
-        return level
-
-    def _glow(self) -> float:
-        """The light behind it: in once the eye is lit."""
-        g = max(0.0, min(1.0, (self.t - self.EYE_AT) / self.GLOW_LEN))
-        g = g * g * (3 - 2 * g)
-        if self.sink_s is None and self.t - self.EYE_AT < self.EYE_LEN:
-            g *= 0.2 + 0.8 * self._eye()            # flickering with the eye
-        if self.sink_s is not None:
-            g *= max(0.0, 1 - self.sink_s / 0.5) ** 2
-        return g
-
-    def _pixbuf(self, scale: int):
-        """(the logo with its eye dark, the logo as it is)."""
-        if self._logo is None or self._logo[0] != scale:
-            n = self.px * scale
-            # in the theme's colour; the eye unlit = not there at all (nor its glow)
-            lit = logo_pixbuf(n)
-            dark = logo_pixbuf(n, eye=False)
-            def surf(pb):
-                return Gdk.cairo_surface_create_from_pixbuf(pb, 1, None) if pb is not None else None
-            self._logo = (scale, (surf(dark or lit), surf(lit), lit))
-        return self._logo[1]
-
-    def _step(self, _w, clock) -> bool:
-        now = clock.get_frame_time() / 1e6
-        if self._start is None:
-            self._start = now
-        self.t = now - self._start - self.DELAY
-        busy = self.t < max(self.break_t + self.CALM, self.EYE_AT + max(self.EYE_LEN, self.GLOW_LEN))
-        up = self.RISE * 0.7
-        for i, w in enumerate(self.then):
-            k = max(0.0, min(1.0, (self.t - up - i * self.STAGGER) / self.FADE))
-            eased = 1 - (1 - k) ** 2
-            if w.get_opacity() != eased:
-                w.set_opacity(eased)
-            busy = busy or k < 1.0
-        if not busy or _on_beat(self, clock):
-            self.queue_draw()
-        return busy
-
-    # the sea's surface at x (y grows downwards)
-    def _surface(self, x: float, cx: float, water: float) -> float:
-        px, t = self.px, self.t
-        y = water + 1.6 * math.sin(x / 26 + 1.3)          # the calm sea
-        tb = t - self.break_t
-        d = abs(x - cx)
-        # heaving up over the logo as it comes, falling back once through
-        heave = math.sin(math.pi * max(0.0, min(1.0, (t + 0.25) / (self.break_t + 0.55))))
-        y -= 0.16 * px * heave * math.exp(-(d / (px * 0.45)) ** 2)
-        # while it comes through: the water round it is restless - ripples over
-        # it, and the water clinging up its sides (no straight line across it)
-        c = self._crossing()
-        if c > 0:
-            win = math.exp(-(d / (px * 0.36)) ** 6)
-            y += c * win * px * (0.035 * math.sin(x / (px * 0.07) + t * 12)
-                                 + 0.015 * math.sin(x / (px * 0.04) - t * 17))
-            y -= c * px * 0.07 * math.exp(-((d - px * 0.31) / (px * 0.05)) ** 2)
-        if tb > 0:
-            # waves running off to both sides, smaller as they go
-            v, wl = 0.85 * px, 0.36 * px
-            front = v * tb
-            dd = d - px * 0.32
-            if 0 < dd < front:
-                edge = min(1.0, (front - dd) / wl)
-                amp = 0.10 * px * math.exp(-1.2 * tb) * max(0.0, 1 - tb / self.CALM) ** 2 * math.exp(-dd / (px * 2.2)) * edge
-                y += amp * math.sin(2 * math.pi * (dd - front) / wl)
-        return y
-
-    def _surface_path(self, cr, W, cx, water, below: bool):
-        step = 4
-        cr.move_to(0, self._surface(0, cx, water))
-        for x in range(step, int(W) + step, step):
-            cr.line_to(x, self._surface(x, cx, water))
-        if below:
-            cr.line_to(W, water + 400)
-            cr.line_to(0, water + 400)
-        else:
-            cr.line_to(W, -10)
-            cr.line_to(0, -10)
-        cr.close_path()
-
-    def _draw(self, widget, cr):
-        W, H = widget.get_allocated_width(), widget.get_allocated_height()
-        accent = _accent_rgb(widget)
-        spray = tuple(0.55 * a + 0.45 for a in accent)        # foam: the accent, lighter
-        px, t = self.px, self.t
-        cx = W / 2
-        water = H - self.BELOW + 12
-        rest_cy = water - px / 2 - 4
-        cy = rest_cy + px * 1.15 * (1 - self._lift(t))
-        if self.sink_s is not None:
-            # a little lift first, then down - faster as it goes
-            s = self.sink_s
-            cy = rest_cy - px * 0.05 * math.sin(math.pi * min(1.0, s / 0.25)) + px * 1.2 * max(0.0, (s - 0.12) / 0.88) ** 2
-        # when its chin left the water (the restless water dies out from then)
-        if cy + px * 0.42 < water and t > self.break_t:
-            if getattr(self, "_out_t", None) is None:
-                self._out_t = t
-        elif t <= self.break_t:
-            self._out_t = None
-        appear = max(0.0, min(1.0, (t + self.DELAY) / 0.4))     # the sea fades in first
-
-        # the sea: a soft body under the surface
-        cr.save()
-        self._surface_path(cr, W, cx, water, below=True)
-        body = cairo.LinearGradient(0, water - 6, 0, H)
-        body.add_color_stop_rgba(0, *accent, 0.13 * appear)
-        body.add_color_stop_rgba(1, *accent, 0)
-        side = cairo.LinearGradient(0, 0, W, 0)
-        side.add_color_stop_rgba(0, 0, 0, 0, 0)
-        side.add_color_stop_rgba(0.2, 0, 0, 0, 1)
-        side.add_color_stop_rgba(0.8, 0, 0, 0, 1)
-        side.add_color_stop_rgba(1, 0, 0, 0, 0)
-        cr.clip()
-        cr.push_group()
-        cr.set_source(body)
-        cr.paint()
-        cr.pop_group_to_source()
-        cr.mask(side)
-        cr.restore()
-
-        scale = widget.get_scale_factor()
-        dark, lit, pb = self._pixbuf(scale)
-        eye = self._eye()
-
-        def logo(alpha):
-            cr.save()
-            cr.translate(cx, cy)
-            cr.scale(1 / scale, 1 / scale)
-            lw, lh = pb.get_width(), pb.get_height()
-            cr.set_source_surface(dark if eye < 1 else lit, -lw / 2, -lh / 2)
-            cr.paint_with_alpha(alpha)
-            if 0 < eye < 1:
-                # the lit eye over the dark one, as bright as it is now
-                x0, y0, x1, y1 = (v / 1024 * lw for v in self.EYE_BOX)
-                cr.rectangle(x0 - lw / 2, y0 - lh / 2, x1 - x0, y1 - y0)
-                cr.clip()
-                cr.set_source_surface(lit, -lw / 2, -lh / 2)
-                cr.paint_with_alpha(alpha * eye)
-            cr.restore()
-
-        # above the water: the glow, then the logo
-        cr.save()
-        self._surface_path(cr, W, cx, water, below=False)
-        cr.clip()
-        rise = self._glow()
-        if rise > 0:
-            reach = min(px * 0.95, rest_cy - 2, W / 2 - 2)
-            halo = cairo.RadialGradient(cx, rest_cy, px * 0.15, cx, rest_cy, reach)
-            halo.add_color_stop_rgba(0, *accent, 0.36 * rise)
-            halo.add_color_stop_rgba(0.55, *accent, 0.10 * rise)
-            halo.add_color_stop_rgba(1, *accent, 0)
-            cr.set_source(halo)
-            cr.paint()
-        cr.restore()
-        if pb is not None and t > 0:
-            # the logo: whole above the water, fading out into the deep below it
-            # (no hard straight cut where it goes through the surface)
-            wl = self._surface(cx, cx, water)
-            # only the logo's square takes part (the groups stay small)
-            cr.save()
-            cr.rectangle(cx - px * 0.6, cy - px * 0.6, px * 1.2, px * 1.2)
-            cr.clip()
-            low = min(self._surface(x, cx, water) for x in range(int(cx - px * 0.5), int(cx + px * 0.5) + 8, 8))
-            if cy + px * 0.5 < low - 2:
-                # all of it above the water: just the logo
-                logo(1.0)
-                cr.restore()
-            else:
-                self._logo_in_water(cr, W, cx, water, wl, logo)
-                cr.restore()
-            # its reflection on the sea once it's through, fading downwards
-            out = max(0.0, min(1.0, (t - self.break_t) / 0.6))
-            if self.sink_s is not None:
-                out *= max(0.0, 1 - self.sink_s / 0.4)
-            if out > 0:
-                cr.save()
-                cr.rectangle(cx - px * 0.6, water - 4, px * 1.2, px * 0.46)
-                cr.clip()
-                self._surface_path(cr, W, cx, water, below=True)
-                cr.clip()
-                cr.push_group()
-                cr.translate(0, 2 * water + 2)
-                cr.scale(1, -1)
-                logo(1.0)
-                refl = cr.pop_group()
-                fall = cairo.LinearGradient(0, water, 0, water + px * 0.42)
-                fall.add_color_stop_rgba(0, 0, 0, 0, 0.17 * out)
-                fall.add_color_stop_rgba(1, 0, 0, 0, 0)
-                cr.set_source(refl)
-                cr.mask(fall)
-                cr.restore()
-        self._draw_rest(widget, cr, W, H, cx, cy, water, accent, spray, appear)
-        return False
-
-    def _logo_in_water(self, cr, W, cx, water, wl, logo):
-        """The logo going through the surface: whole above it, fading out into the deep below."""
-        px = self.px
-        if True:
-            cr.push_group()
-            logo(1.0)
-            src = cr.pop_group()
-            cr.push_group()
-            cr.save()
-            self._surface_path(cr, W, cx, water, below=False)
-            cr.set_source_rgba(0, 0, 0, 1)
-            cr.fill()
-            cr.restore()
-            cr.save()
-            self._surface_path(cr, W, cx, water, below=True)
-            cr.clip()
-            deep = cairo.LinearGradient(0, wl - 3, 0, wl + px * 0.14)
-            deep.add_color_stop_rgba(0, 0, 0, 0, 0.9)
-            deep.add_color_stop_rgba(0.45, 0, 0, 0, 0.4)
-            deep.add_color_stop_rgba(1, 0, 0, 0, 0.1)
-            cr.set_source(deep)
-            cr.paint()
-            cr.restore()
-            mask = cr.pop_group()
-            cr.set_source(src)
-            cr.mask(mask)
-
-    def _draw_rest(self, widget, cr, W, H, cx, cy, water, accent, spray, appear):
-        """The surface, the water on the logo, the crown, the spray and the drips."""
-        px, t = self.px, self.t
-        # the surface line, brightest in the middle
-        c = self._crossing()
-
-        def line_at(k):
-            line = cairo.LinearGradient(0, 0, W, 0)
-            line.add_color_stop_rgba(0, *accent, 0)
-            if c > 0:
-                # dim where it crosses the logo: the sheet over it is the edge there
-                line.add_color_stop_rgba(0.5 - px * 0.42 / W, *accent, k * appear)
-                line.add_color_stop_rgba(0.5 - px * 0.30 / W, *accent, k * appear * (1 - 0.8 * c))
-            line.add_color_stop_rgba(0.5, *accent, k * appear * (1 - 0.8 * c))
-            if c > 0:
-                line.add_color_stop_rgba(0.5 + px * 0.30 / W, *accent, k * appear * (1 - 0.8 * c))
-                line.add_color_stop_rgba(0.5 + px * 0.42 / W, *accent, k * appear)
-            line.add_color_stop_rgba(1, *accent, 0)
-            return line
-        if c > 0:
-            # water running down its face: a thin sheet with a torn top edge
-            x0, x1 = int(cx - px * 0.36), int(cx + px * 0.36)
-            cr.move_to(x0, self._surface(x0, cx, water))
-            for x in range(x0, x1 + 3, 3):
-                d = abs(x - cx)
-                win = math.exp(-(d / (px * 0.33)) ** 6)
-                hgt = c * win * px * (0.06 + 0.035 * math.sin(x / (px * 0.045) + t * 9)
-                                      + 0.015 * math.sin(x / (px * 0.025) - t * 15))
-                cr.line_to(x, self._surface(x, cx, water) - max(0.0, hgt))
-            for x in range(x1, x0 - 3, -3):
-                cr.line_to(x, self._surface(x, cx, water) + 2)
-            cr.close_path()
-            ws = self._surface(cx, cx, water)
-            sheet = cairo.LinearGradient(0, ws - px * 0.1, 0, ws + 2)
-            sheet.add_color_stop_rgba(0, *spray, 0.7 * c)
-            sheet.add_color_stop_rgba(1, *accent, 0.25 * c)
-            cr.set_source(sheet)
-            cr.fill()
-        # the surface: a soft band with a thin bright line on it (not a hard edge)
-        cr.move_to(0, self._surface(0, cx, water))
-        for x in range(4, int(W) + 4, 4):
-            cr.line_to(x, self._surface(x, cx, water))
-        cr.set_source(line_at(0.6 * 0.22))
-        cr.set_line_width(7)
-        cr.stroke_preserve()
-        cr.set_source(line_at(0.6 * 0.75))
-        cr.set_line_width(1.5)
-        cr.stroke()
-
-        tb = t - self.break_t
-        if not self.splash_on or tb <= 0:
-            return False
-        g = 1500 * px / 250
-        # the crown: a sheet of water thrown up and outwards on each side as it
-        # breaks through, its top torn into fingers with a bead on each tip,
-        # rising, leaning out and falling back
-        s = tb / 0.75
-        if s < 1:
-            grow = math.sin(math.pi * min(1.0, s * 1.2)) * (1 - 0.25 * s)
-            fade = (1 - s) ** 0.8
-            for side in (-1, 1):
-                x0 = cx + side * px * 0.36                  # its foot at the logo's side
-                spread = px * (0.18 + 0.20 * s)             # how far out its foot reaches
-                lean = px * (0.06 + 0.30 * s)               # its top, further out still
-                hgt = px * 0.40 * grow
-                fingers = ((0.0, 0.70), (0.3, 1.0), (0.62, 0.78), (1.0, 0.48))
-
-                def at(f, h):
-                    """A point of the sheet: f across it (0 inner, 1 outer), h up it (0..1)."""
-                    return (x0 + side * (spread * f + lean * h * (0.6 + 0.4 * f)), water - hgt * h)
-                cr.move_to(*at(0, -0.02))
-                x, y = at(0, 0.55)
-                cr.curve_to(x0 - side * px * 0.02, water - hgt * 0.25, x, y + hgt * 0.1, x, y)
-                prev = None
-                tips = []
-                for f, h in fingers:
-                    tip = at(f, h)
-                    tips.append(tip)
-                    if prev is not None:
-                        # the notch between two fingers
-                        nf = (prev + f) / 2
-                        nx, ny = at(nf, 0.45 + 0.15 * min(h, 1))
-                        cr.line_to(nx, ny)
-                    cr.line_to(*tip)
-                    prev = f
-                x, y = at(1, 0.15)
-                cr.curve_to(x + side * px * 0.02, y, x, water - 2, x - side * px * 0.03, water + 2)
-                cr.close_path()
-                sheet = cairo.LinearGradient(0, water, 0, water - hgt)
-                sheet.add_color_stop_rgba(0, *spray, 0.25 * fade)
-                sheet.add_color_stop_rgba(0.6, *spray, 0.55 * fade)
-                sheet.add_color_stop_rgba(1, *spray, 0.75 * fade)
-                cr.set_source(sheet)
-                cr.fill()
-                # a bead of water on each finger, coming loose as it falls
-                for i, (tx, ty) in enumerate(tips):
-                    r = px * (0.016 + 0.006 * (i % 2)) * (1 - 0.3 * s)
-                    cr.arc(tx + side * lean * 0.15 * s, ty - hgt * 0.12 * s, r, 0, 2 * math.pi)
-                    cr.set_source_rgba(*spray, 0.85 * fade)
-                    cr.fill()
-        # the spray: drops flying out and falling back
-        for side, off, vx, vy, r, delay in self.drops:
-            tt = tb - delay
-            if tt <= 0:
-                continue
-            x = cx + side * (px * 0.40 + off) + vx * tt
-            y = water - (vy * tt - 0.5 * g * tt * tt)
-            if y > water + 2 or tt > 1.2:
-                continue
-            cr.arc(x, y, r, 0, 2 * math.pi)
-            cr.set_source_rgba(*spray, 0.85 * max(0.0, 1 - tt / 1.2))
-            cr.fill()
-        # water running off it, back into the sea
-        out = t - self.RISE * 0.75
-        if out > 0:
-            for dx, delay, r in self.drips:
-                tt = out - delay
-                if tt <= 0:
-                    continue
-                x = cx + dx
-                y = cy + px * 0.38 + 0.5 * g * 0.6 * tt * tt
-                if y > water:
-                    continue
-                cr.arc(x, y, r, 0, 2 * math.pi)
-                cr.set_source_rgba(*spray, 0.8)
-                cr.fill()
-        return False
+def show(app, forced: bool = False):
+    """The tour as a modal window over the main one; returns once closed.
+    forced: the first start's (Set sail! or Skip marks it seen)."""
+    return Tour(app, forced).run()

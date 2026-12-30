@@ -111,6 +111,9 @@ class LaunchOptions:
     dlss: bool = False              # the newest DLSS instead of the game's own
     dlss_indicator: bool = False
     proton_log: bool = False
+    xinput_async: bool = False      # Proton-GE's: controllers asked beside the game, not in its frames
+    cnc_ddraw: bool = False         # Proton-GE's: cnc-ddraw draws old 2D (DirectDraw) games
+    low_latency: bool = False       # Proton-GE's layer: Reflex / Anti-Lag 2 on any card
     battleye: bool = False
     eac: bool = False
     env: Dict[str, str] = field(default_factory=dict)
@@ -137,6 +140,9 @@ _FLAG_ENV = {
     "PROTON_DLSS_UPGRADE": "dlss",
     "PROTON_DLSS_INDICATOR": "dlss_indicator",
     "PROTON_LOG": "proton_log",
+    "PROTON_XINPUT_ASYNC_POLL": "xinput_async",
+    "PROTON_USE_CNC_DDRAW": "cnc_ddraw",
+    "LOW_LATENCY_LAYER": "low_latency",
     "ENABLE_VKBASALT": "vkbasalt",
 }
 _OFF_FLAG_ENV = {"PROTON_NO_ESYNC": "esync", "PROTON_NO_FSYNC": "fsync"}
@@ -1103,7 +1109,25 @@ _HEROIC_FLAG_FIELDS = {
 # Switches Heroic has no field of its own for - kept in its env list.
 _HEROIC_ENV_FLAGS = {"fsr": "WINE_FULLSCREEN_FSR", "fsr4": "PROTON_FSR4_UPGRADE",
                      "fsr4_indicator": "PROTON_FSR4_INDICATOR", "dlss": "PROTON_DLSS_UPGRADE",
-                     "dlss_indicator": "PROTON_DLSS_INDICATOR", "proton_log": "PROTON_LOG", "vkbasalt": "ENABLE_VKBASALT"}
+                     "dlss_indicator": "PROTON_DLSS_INDICATOR", "proton_log": "PROTON_LOG", "vkbasalt": "ENABLE_VKBASALT",
+                     "xinput_async": "PROTON_XINPUT_ASYNC_POLL", "cnc_ddraw": "PROTON_USE_CNC_DDRAW",
+                     "low_latency": "LOW_LATENCY_LAYER"}
+
+
+# Heroic 3.0 has fields for two of them
+_HEROIC3_FLAG_FIELDS = {"fsr4": "fsr4Upgrade", "dlss": "dlssUpgrade"}
+
+
+def _heroic3_modes(settings: Dict) -> Dict:
+    """settings with Heroic 3.0's hdrMode / nvapiMode worked out from the
+    switches they replaced, where they're missing - as Heroic does when it
+    reads them."""
+    out = dict(settings)
+    if "hdrMode" not in out and "enableHDR" in out:
+        out["hdrMode"] = "force" if out["enableHDR"] else "off"
+    if "nvapiMode" not in out and "autoInstallDxvkNvapi" in out:
+        out["nvapiMode"] = "auto" if out["autoInstallDxvkNvapi"] else "off"
+    return out
 
 
 class HeroicBackend(LaunchOptionsBackend):
@@ -1143,7 +1167,10 @@ class HeroicBackend(LaunchOptionsBackend):
         doc = load_json(self._config_path(game))
         doc = doc if isinstance(doc, dict) else {}
         own = doc.get(name) if isinstance(doc.get(name), dict) else {}
-        return doc, {**self._defaults(), **own}
+        defaults = self._defaults()
+        if "hdrMode" in defaults or "hdrMode" in own:       # Heroic 3.0 or newer
+            defaults, own = _heroic3_modes(defaults), _heroic3_modes(own)
+        return doc, {**defaults, **own}
 
     def where(self, game: GameItem) -> str:
         try:
@@ -1157,6 +1184,12 @@ class HeroicBackend(LaunchOptionsBackend):
         for attr, key in _HEROIC_FLAG_FIELDS.items():
             if key in s:
                 setattr(opts, attr, bool(s[key]))
+        heroic3 = "hdrMode" in s
+        if heroic3:
+            opts.hdr = s["hdrMode"] == "force"
+            opts.nvapi = s.get("nvapiMode", "auto") != "off"
+            for attr, key in _HEROIC3_FLAG_FIELDS.items():
+                setattr(opts, attr, bool(s.get(key)))
         if s.get("enableDXVKFpsLimit") and str(s.get("DXVKFpsCap") or "").strip():
             opts.fps_limit = str(s["DXVKFpsCap"]).strip()
         for entry in s.get("enviromentOptions") or []:
@@ -1184,7 +1217,10 @@ class HeroicBackend(LaunchOptionsBackend):
         gs = s.get("gamescope") if isinstance(s.get("gamescope"), dict) else {}
         upscaling, limiter = bool(gs.get("enableUpscaling")), bool(gs.get("enableLimiter"))
         opts.gamescope = GamescopeOptions(
-            enabled=upscaling or limiter,
+            # 3.0 starts gamescope for any of its options
+            enabled=upscaling or limiter or heroic3 and bool(
+                gs.get("enableForceGrabCursor") or gs.get("enableHDR") or gs.get("enableAdaptiveSync")
+                or str(gs.get("additionalOptions") or "").strip()),
             game_width=str(gs.get("gameWidth") or "") if upscaling else "",
             game_height=str(gs.get("gameHeight") or "") if upscaling else "",
             output_width=str(gs.get("upscaleWidth") or "") if upscaling else "",
@@ -1196,9 +1232,9 @@ class HeroicBackend(LaunchOptionsBackend):
             force_grab_cursor=bool(gs.get("enableForceGrabCursor")),
             additional_options=str(gs.get("additionalOptions") or ""),
         )
-        # Heroic has no HDR field: it rides in additionalOptions, shown as its own switch
+        # before 3.0 Heroic has no HDR field: it rides in additionalOptions, shown as its own switch
         extra = _split(opts.gamescope.additional_options)
-        if "--hdr-enabled" in extra:
+        if "--hdr-enabled" in extra or heroic3 and gs.get("enableHDR"):
             opts.gamescope.hdr = True
         opts.gamescope.hdr_forced = GS_FORCE_HDR in extra
         if "--hdr-enabled" in extra or GS_FORCE_HDR in extra:
@@ -1221,10 +1257,18 @@ class HeroicBackend(LaunchOptionsBackend):
         s = dict(merged)
         for attr, key in _HEROIC_FLAG_FIELDS.items():
             s[key] = bool(getattr(opts, attr))
+        heroic3 = "hdrMode" in merged
+        if heroic3:
+            # off here is "not forced": Heroic's "off" hides HDR from the game, so only the user picks that
+            s["hdrMode"] = "force" if opts.hdr else "off" if merged["hdrMode"] == "off" else "auto"
+            s["nvapiMode"] = ("force" if merged.get("nvapiMode") == "force" else "auto") if opts.nvapi else "off"
+            for attr, key in _HEROIC3_FLAG_FIELDS.items():
+                s[key] = bool(getattr(opts, attr))
         s["enableDXVKFpsLimit"] = bool(opts.fps_limit)
         if opts.fps_limit:
             s["DXVKFpsCap"] = opts.fps_limit
-        env = [{"key": k, "value": "1"} for a, k in _HEROIC_ENV_FLAGS.items() if getattr(opts, a)]
+        env = [{"key": k, "value": "1"} for a, k in _HEROIC_ENV_FLAGS.items()
+               if getattr(opts, a) and not (heroic3 and a in _HEROIC3_FLAG_FIELDS)]
         if opts.hdr and needs_force_hdr():
             env.append({"key": FORCE_HDR_KEY, "value": "1"})   # Heroic's enableHDR writes only PROTON_ENABLE_HDR
         env += [{"key": k, "value": v} for k, v in opts.env.items() if k != FORCE_HDR_KEY]
@@ -1266,6 +1310,13 @@ class HeroicBackend(LaunchOptionsBackend):
                                             + (["--hdr-enabled"] if gs.hdr else [])
                                             + ([GS_FORCE_HDR] if gs.hdr and needs_force_hdr() else [])),
         }
+        if heroic3:
+            # its own HDR switch; and any option left would start gamescope although it's off
+            extra = [w for w in _split(s["gamescope"]["additionalOptions"]) if w != "--hdr-enabled"]
+            s["gamescope"].update({"enableHDR": gs.enabled and gs.hdr,
+                                   "additionalOptions": shlex.join(extra) if gs.enabled else ""})
+            if not gs.enabled:
+                s["gamescope"].update({"enableForceGrabCursor": False, "enableAdaptiveSync": False})
         out = dict(doc)
         out[name] = s
         out.setdefault("version", "v0")
@@ -1378,7 +1429,8 @@ def _proton_dirs() -> List[Path]:
 
 
 _WINE_KEYS = frozenset({"proton", "esync", "fsync", "wayland", "hdr", "fsr", "fsr4", "fsr4_indicator",
-                        "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac"})
+                        "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac",
+                        "xinput_async", "cnc_ddraw", "low_latency"})
 
 
 def _dir_names(directory: Path, marker: Optional[str] = None) -> List[str]:
@@ -1438,7 +1490,7 @@ def _absorb_flag_env(opts: LaunchOptions, env: Dict[str, str]) -> None:
     """Folds VAR=1 switches found in a launcher's env back into the model."""
     parsed = parse_command_line(" ".join(f"{k}={shlex.quote(str(v))}" for k, v in env.items()) + " %command%")
     for attr in ("esync", "fsync", "wayland", "hdr", "fsr", "fsr4", "fsr4_indicator", "nvapi", "dlss",
-                 "dlss_indicator", "proton_log",
+                 "dlss_indicator", "proton_log", "xinput_async", "cnc_ddraw", "low_latency",
                  "mangohud", "vkbasalt"):
         if getattr(parsed, attr) != getattr(LaunchOptions(), attr):
             setattr(opts, attr, getattr(parsed, attr))
@@ -1703,14 +1755,15 @@ class FaugusBackend(LaunchOptionsBackend):
     # (core/faugus_add.LAUNCHER_ENV) - greyed out, and kept so on every save.
     STORE_LAUNCHER_LOCKED = frozenset({"recommended", "wayland", "fps_check", "fps_entry", "win_fullscreen",
                                        "win_borderless", "launcher_skip", "fsr", "fsr4", "fsr4_indicator",
-                                       "dlss", "dlss_indicator",
+                                       "dlss", "dlss_indicator", "xinput_async", "cnc_ddraw", "low_latency",
                                        "hdr", "target_exe"})
     # A game such a launcher starts: the launcher's program runs, the game is its
     # child and gets its environment. So the FPS cap and FSR (environment) reach
     # the game; Wayland / HDR would break the launcher's window, and window-mode
     # switches are arguments the launcher gets, not the game.
     LAUNCHER_GAME_LOCKED = STORE_LAUNCHER_LOCKED - {"recommended", "fps_check", "fps_entry", "fsr", "fsr4",
-                                                    "fsr4_indicator", "dlss", "dlss_indicator"}
+                                                    "fsr4_indicator", "dlss", "dlss_indicator",
+                                                    "xinput_async", "cnc_ddraw", "low_latency"}
 
     def unsupported(self, game: GameItem) -> frozenset:
         base = super().unsupported(game)
@@ -1722,6 +1775,9 @@ class FaugusBackend(LaunchOptionsBackend):
             _data, entry = self._entries(game)
         except (OSError, ValueError):
             return base | {"proton"}
+        from plunderhub.core.scan_paths import faugus_store_of
+        if faugus_store_of(entry):
+            base = base | {"target_exe"}        # the store says what to start
         return base | {"proton"} if entry.get("runner") in _FAUGUS_NON_PROTON_RUNNERS else base
 
     def load(self, game: GameItem) -> LaunchOptions:
@@ -1732,6 +1788,7 @@ class FaugusBackend(LaunchOptionsBackend):
         opts.target_exe = str(entry.get("path") or "")          # the game's own file
         opts.gamemode = opts.gamemode or bool(entry.get("gamemode"))
         opts.mangohud = opts.mangohud or bool(entry.get("mangohud"))
+        opts.wayland = opts.wayland or bool(entry.get("wayland")) and "PROTON_ENABLE_WAYLAND" not in opts.env
         runner = entry.get("runner")
         opts.proton = str(runner) if runner and runner not in _FAUGUS_NON_PROTON_RUNNERS else None
         return opts
@@ -1755,6 +1812,9 @@ class FaugusBackend(LaunchOptionsBackend):
                            fsr4_indicator=opts.fsr4_indicator if game_of_launcher else False,
                            dlss=opts.dlss if game_of_launcher else False,
                            dlss_indicator=opts.dlss_indicator if game_of_launcher else False,
+                           xinput_async=opts.xinput_async if game_of_launcher else False,
+                           cnc_ddraw=opts.cnc_ddraw if game_of_launcher else False,
+                           low_latency=opts.low_latency if game_of_launcher else False,
                            args=" ".join(w for w in opts.args.split() if w not in words),
                            env={**{k: v for k, v in opts.env.items()
                                    if game_of_launcher or k != "DXVK_FRAME_RATE"},
@@ -1766,10 +1826,15 @@ class FaugusBackend(LaunchOptionsBackend):
         else:
             before = replace(before, mangohud=False)
             entry["mangohud"] = True if opts.mangohud else ""
+        if "wayland" in entry:          # Faugus 2.6 and newer have a switch of their own
+            entry["wayland"] = True if opts.wayland else ""
+            before = replace(before, wayland=False)
         launch = to_command_line(before)
         entry["launch_arguments"] = launch[: -len("%command%")].strip() if launch.endswith("%command%") else ""
         entry["game_arguments"] = opts.args
-        if opts.target_exe and game.store_platform not in ("store-launcher", "launcher-game"):
+        from plunderhub.core.scan_paths import faugus_store_of
+        if opts.target_exe and game.store_platform not in ("store-launcher", "launcher-game") \
+                and not faugus_store_of(entry):
             entry["path"] = opts.target_exe        # never emptied: a Faugus game always has one
         entry["gamemode"] = True if opts.gamemode else ""
         if entry.get("runner") not in _FAUGUS_NON_PROTON_RUNNERS:
@@ -1778,7 +1843,9 @@ class FaugusBackend(LaunchOptionsBackend):
         _write_with_backup(path, json.dumps(data, indent=4, ensure_ascii=False))
 
     def proton_choices(self, game: GameItem, current: Optional[str]) -> List[ProtonChoice]:
-        names = ["GE-Proton", "UMU-Proton"]
+        from plunderhub.core.scan_paths import faugus_own_runner
+        # names umu itself knows; Faugus' own runner looks for a folder called so and gives up
+        names = [] if faugus_own_runner(self._path()) else ["GE-Proton", "UMU-Proton"]
         for directory in [root / "compatibilitytools.d" for root in steam_roots()] + SYSTEM_COMPAT_TOOL_DIRS:
             names += _dir_names(directory)
         return _choices(names, current)

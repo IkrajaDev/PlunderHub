@@ -17,6 +17,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 
+import os
 import sys
 import time
 import traceback
@@ -99,6 +100,186 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
 
     steps.append(_step("build the Settings window", build_settings))
 
+    def cover_steps_all_count():
+        """Every step of the cover size is another number of columns, and a size saved by an older version still loads."""
+        from plunderhub.constants import GRID_COVER_SIZES
+        was, columns = window.cover_size, []
+        try:
+            for size in GRID_COVER_SIZES:
+                window.cover_size = size
+                columns.append(window._fit_grid()[1])
+        finally:
+            window.cover_size = was
+        if window.content.get_allocated_width() > 1100 and len(set(columns)) != len(columns):
+            raise AssertionError(f"two cover sizes look the same: {columns} columns")
+        for old, now in ((200, 200), (250, 250), (300, 300), (350, 400), (400, 400), (450, 400), (500, 400), (10, 200)):
+            if window._grid_cover_step(old) != now:
+                raise AssertionError(f"a saved cover size of {old} became {window._grid_cover_step(old)}")
+        if window._grid_cover_step(None) not in GRID_COVER_SIZES or window._grid_cover_step("x") not in GRID_COVER_SIZES:
+            raise AssertionError("no cover size without a saved one")
+    steps.append(_step("every cover size counts", cover_steps_all_count))
+
+    def themes_keep_the_window():
+        """Going through the themes must not change the Settings window's size (Catppuccin Mocha did, 12-29)."""
+        from plunderhub.ui.settings_window import SettingsWindow
+        settings = SettingsWindow(window)
+        settings.goto("appearance")
+        before, sizes = window._settings_theme_choice, {}
+        try:
+            for child in settings.theme_flow.get_children():
+                window._settings_theme_choice = child.theme_name
+                window._apply_theme(child.theme_name)
+                settings._mark_current_theme()
+                sizes[child.theme_name] = settings.theme_flow.get_preferred_width()
+        finally:
+            window._settings_theme_choice = before
+            window._apply_theme(before)
+            settings.dialog.destroy()
+            window._options_dialog = None
+        if len({tuple(size) for size in sizes.values()}) != 1:
+            raise AssertionError(f"a theme changes the size of the themes' page: { {k: tuple(v) for k, v in sizes.items()} }")
+    steps.append(_step("the themes leave the Settings window's size alone", themes_keep_the_window))
+
+    def launcher_found_after_settings():
+        """A launcher installed after Settings was closed: its old switch
+        must not save the closed window's emptied controls (language, sizes)."""
+        from gi.repository import GLib
+        from plunderhub.ui.settings_window import SettingsWindow
+        settings = SettingsWindow(window)
+        toggles = dict(window.source_toggles)
+        settings.dialog.destroy()
+        window._options_dialog = None
+        for toggle in toggles.values():
+            toggle.set_active(not toggle.get_active())
+        if settings._apply_id is not None:
+            GLib.source_remove(settings._apply_id)
+            settings._apply_id = None
+            raise AssertionError("a closed Settings window still saves")
+        if window.source_toggles:
+            raise AssertionError("a closed Settings window's switches are still in use")
+    steps.append(_step("a launcher installed after Settings was closed", launcher_found_after_settings))
+
+    def menu_outlives_its_card():
+        """The library built again behind an open right-click menu (a launcher's
+        games read again): hung on its card the menu stayed there dead (12-29)."""
+        from plunderhub.ui.game_page import GameMenu
+        from plunderhub.ui.home_mixin import GameCard
+        from plunderhub import perf_guard
+        mode = window.card_view_mode
+        window.card_view_mode = "grid"
+        window._render_launchers()
+        perf_guard.settle(window, frames=3)
+        try:
+            card = next((c for c in GameCard.live if c.get_mapped()), None)
+            if card is None:
+                return
+            menu = GameMenu(window, card.game, card)
+            menu.popup()
+            try:
+                perf_guard.settle(window, frames=3)
+                window._render_launchers()
+                perf_guard.settle(window, frames=3)
+                assert menu.get_mapped() and menu.get_toplevel() is window, "the menu went with its card"
+            finally:
+                menu.popdown()
+                menu.destroy()
+        finally:
+            window.card_view_mode = mode
+            window._render_launchers()
+    steps.append(_step("a menu outlives the card it was opened on", menu_outlives_its_card))
+
+    def menu_opens_in_its_place():
+        """A row stays under the pointer from the menu's first moment: while the
+        menu slid into its place a quick click was lost (12-29)."""
+        from plunderhub.ui.game_page import GameMenu
+        from plunderhub.ui.home_mixin import GameCard
+        from plunderhub import perf_guard
+        card = next((c for c in GameCard.live if c.get_mapped()), None)
+        if card is None:
+            return
+        menu = GameMenu(window, card.game, card)
+        menu.popup()
+        try:
+            def at():
+                _o, x, y = menu.get_window().get_origin()
+                return x, y
+            perf_guard.settle(window, frames=2)
+            first = at()
+            perf_guard.settle(window, frames=30)
+            assert menu.get_mapped() and at() == first, f"the menu slid from {first} to {at()}"
+        finally:
+            menu.popdown()
+            menu.destroy()
+    steps.append(_step("a menu opens where it stays", menu_opens_in_its_place))
+
+    def hero_text_takes_clicks():
+        """A right-click on the Continue playing card's words reaches the card."""
+        from plunderhub.gi_setup import Gtk
+        hero = getattr(window, "_home_hero_area", None)
+        if hero is None or not hero.get_mapped():
+            return
+        overlay = hero.get_ancestor(Gtk.Overlay)
+        shut = [c for c in overlay.get_children() if c is not hero and isinstance(c, Gtk.Box)
+                and not overlay.get_overlay_pass_through(c)]
+        assert not shut, "the words over the picture take its clicks"
+    steps.append(_step("the Continue playing card is clicked through its words", hero_text_takes_clicks))
+
+    def the_game_menu_has_all():
+        """What the menu could do before it was made shorter (12-29) is still
+        there, but for "What changed?": that comes by itself after a crash."""
+        from plunderhub.ui.game_page import GameMenu
+        if not window.game_index:
+            return
+        menu = None
+        try:
+            menu = GameMenu(window, next(iter(window.game_index.values())), window)
+            more = [row[1] for row in menu._more_rows() if row]
+            web = [row[1] for row in menu._side_rows("web") if row]
+            assert window._("wc_menu") not in more, "What changed? is back in the menu"
+            for key in ("gm_hide", "gm_select", "reorder_menu"):
+                assert window._(key) in more, f"{key} isn't in the menu ({more})"
+            assert "ProtonDB" in web and window._("patch_notes_menu") in web, f"the web side: {web}"
+        finally:
+            if menu is not None:
+                menu.destroy()
+    steps.append(_step("the game menu has everything", the_game_menu_has_all))
+
+    def start_from_the_map():
+        """A game started on the Treasure Map leads to All Plunder's Continue
+        playing card - from whichever library page was under the map."""
+        from plunderhub.ui import treasure_map
+        nav = window.home_nav
+        try:
+            window._set_home_nav("fav")
+            for page in ("map", "dock", "bounty"):
+                window._set_home_nav(page)
+                window._to_the_continue_card()
+                window._render_launchers()
+                assert treasure_map.shown(window) is None and window.scroller.get_visible(), f"{page}: still there"
+                assert window.home_nav == "all", f"{page}: went to {window.home_nav}"
+                assert window.home_nav_main.get_selected_row() is not None, f"{page}: no row selected in the sidebar"
+        finally:
+            window._set_home_nav(nav)
+    steps.append(_step("a game started on the Treasure Map: All Plunder", start_from_the_map))
+
+    def art_is_there():
+        """Shipwright's ship and the wreck, as installed (a package that left a
+        kind of file out would show no ship)."""
+        import json
+        from plunderhub.ui import deep_sea, ship_scene
+        assert deep_sea.WRECK is not None, "wreck.png"
+        with open(ship_scene.ASSETS / "points.json", encoding="utf-8") as f:
+            points = json.load(f)
+        for i in range(360 // ship_scene.STEP):
+            assert (ship_scene.ASSETS / "turn" / f"{i:03d}.webp").is_file(), f"turn/{i:03d}"
+            assert (ship_scene.ASSETS / "seaturn" / f"{i:03d}.webp").is_file(), f"seaturn/{i:03d}"
+            assert str(-180 + ship_scene.STEP * i) in points, f"points.json: step {i}"
+        for stop in ship_scene.STOPS:
+            assert ship_scene._read(f"stop/{stop}", (1300, 1326)) is not None, f"stop/{stop}"
+            assert ship_scene._read(f"sea/{stop}", (2560, 1440)) is not None, f"sea/{stop}"
+            assert (ship_scene.ASSETS / "mask" / f"{stop}.png").is_file(), f"mask/{stop}"
+    steps.append(_step("Shipwright's ship and the wreck are there", art_is_there))
+
     def build_launcher_menus():
         from plunderhub.ui.game_page import LauncherMenu
         for section in window._cached_launchers:
@@ -151,13 +332,33 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
             window._options_dialog = None
     steps.append(_step("performance: the Settings window", calm_settings))
 
+    # the sea round Shipwright's ship moves on purpose while the window is used, then goes
+    # still: at once in these checks, so that anything else that repaints is caught
+    from plunderhub.ui.ship_scene import ShipScene
+    sea_moves = ShipScene.REST
+
     def calm_shipwright():
         from plunderhub.ui import shipwright
         sw = shipwright.show(window)
         try:
+            perf_guard.settle(sw.dialog, 60, 2500)        # its large picture is read and faded in
+            ship = sw.ship
+            if ship._animated() and sw.dialog.is_active():
+                ship._stir()
+                frames = perf_guard.repaints_when_idle(sw.dialog)
+                assert 1 < frames <= 26, f"the sea's beat is about 20 pictures a second, not {frames}"
+            ship.REST = 0
             perf_guard.assert_calm(sw.dialog, "Shipwright")
+            assert not ship._tick and not ship._beat, "the sea doesn't go still"
+            ship.REST = sea_moves
+            for shelf in ship.shelves:
+                sw.goto(shelf)
+                perf_guard.settle(sw.dialog, 90, 1800)
+                assert ship.stop == shelf and ship._from is None, f"the ship didn't turn to {shelf}"
+                assert sw.dialog.get_mapped() and any(k[0] == shelf for k in ship._sharp), f"no large picture of {shelf}"
         finally:
             sw.close()
+        assert not ship._tick and not ship._beat, "the sea goes on in a closed window"
     steps.append(_step("performance: Shipwright", calm_shipwright))
 
     def calm_shipwright_card():
@@ -165,6 +366,7 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
         from plunderhub.gi_setup import Gtk
         from plunderhub.ui import shipwright
         sw = shipwright.show(window)
+        sw.ship.REST = 0
         try:
             sw.show_card(next(iter(sw.items)))
             # past the icon's pop and ring (about 2 s), then calm
@@ -183,6 +385,7 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
         from gi.repository import Gtk
         from plunderhub.ui import shipwright
         sw = shipwright.show(window, focus="protons")
+        sw.ship.REST = 0
         try:
             page = sw.proton_page
             perf_guard.assert_calm(sw.dialog, "Shipwright's Proton page")
@@ -219,6 +422,7 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
         sw = None
         try:
             sw = shipwright.show(window, focus="bilge")
+            sw.ship.REST = 0
             page = sw.bilge_page
             deadline = time.monotonic() + 10
             while page.found is None and time.monotonic() < deadline:
@@ -240,6 +444,7 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
         # per game, and Reset takes it back - nothing is saved
         from plunderhub.ui import shipwright
         sw = shipwright.show(window, focus="fleet")
+        sw.ship.REST = 0
         try:
             page = sw.fleet_page
             assert page is not None, "Fleet orders didn't build"
@@ -464,6 +669,15 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
                 if page.launch is not None:
                     page._show_tab("launch")
                     perf_guard.assert_calm(page, "game page (launch options)")
+                    for key, control in page.launch.ui.items():
+                        # every option has a place on one of its pages (they were sorted into groups)
+                        if isinstance(control, Gtk.Widget) and key not in ("args", "fleet_card"):
+                            assert control.is_ancestor(page), f"the option {key} is on no page"
+                    if page.header.stays:
+                        page._place_header(1.0)
+                        perf_guard.assert_calm(page, "game page (header folded)")
+                        page._place_header(0.0)
+                        page._show_tab("overview")
                 if getattr(page, "perf", None) is not None:
                     page._show_tab("perf")
                     perf_guard.assert_calm(page, "game page (performance)")
@@ -557,8 +771,61 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
         game = next(iter(window.game_index.values()))
         calm_card_dialog("Set sail dialog", lambda: window._confirm_launch(game.title, game.uid))
     steps.append(_step("performance: the Set sail dialog", calm_set_sail))
-    steps.append(_step("performance: the welcome card",
-                       lambda: calm_card_dialog("welcome card", window._show_welcome, wait_ms=2500)))
+
+    def calm_welcome():
+        """Once she has come out of the fog and the boards hang; REST 0: as when nobody is there."""
+        from plunderhub.ui import welcome_tour as wt
+        rest, wt.Tour.REST = wt.Tour.REST, 0
+        try:
+            calm_card_dialog("welcome window", window._show_welcome, wait_ms=6000)
+        finally:
+            wt.Tour.REST = rest
+    steps.append(_step("performance: the welcome window", calm_welcome))
+
+    def welcome_fits_in_every_language():
+        """Its pictures are there, and every card has its place over the buttons, whatever the language."""
+        from gi.repository import Gtk
+        from plunderhub.i18n import LANGUAGE_ORDER, STRINGS
+        from plunderhub.ui import welcome_tour as wt
+        for i in range(len(wt.STOPS)):
+            assert (wt.ASSETS / f"stop{i}.webp").is_file(), f"the welcome window's stop {i} has no picture"
+            for name in wt.STOPS[i][2] or ():
+                assert (wt.ASSETS / f"{name}.webp").is_file(), f"the welcome window's picture {name} is missing"
+        for leg in range(wt.LEAVING + 1):
+            assert len(list(wt.ASSETS.glob(f"leg{leg}-*.webp"))) > 20, f"the welcome window's leg {leg} has no pictures"
+        # a desktop without a settings service tells no DPI (-1)
+        screen = Gtk.Settings.get_default()
+        dpi = screen.get_property("gtk-xft-dpi")
+        screen.set_property("gtk-xft-dpi", -1)
+        try:
+            tour = wt.Tour(window, True)
+            tour._css()
+            tour.let_go()
+        finally:
+            screen.set_property("gtk-xft-dpi", dpi)
+        lang = window.lang
+        try:
+            for code in LANGUAGE_ORDER:
+                window.lang, window.strings = code, STRINGS[code]
+                tour = wt.Tour(window, True)
+                tour.no_launcher = True         # the longer last page
+                tour._words()
+                tour._fit()
+                sizes = []
+                for i in range(len(wt.STOPS)):
+                    card = tour._card(i)
+                    tour.overlay.add_overlay(card)
+                    card.show_all()
+                    sizes.append(tour._card_size(card, i))
+                    card.destroy()
+                room = tour._card_room()
+                w = tour.w
+                tour.let_go()
+                assert all(high <= room and wide <= w for wide, high in sizes), f"{code}: a welcome card is cut off: {sizes}, room {w} x {room}"
+        finally:
+            window.lang = lang
+            window._init_strings()
+    steps.append(_step("the welcome window fits in every language", welcome_fits_in_every_language))
     steps.append(_step("performance: the shortcuts dialog",
                        lambda: calm_card_dialog("shortcuts dialog", window._show_shortcuts_dialog)))
     steps.append(_step("performance: the Report bug card",
@@ -656,10 +923,28 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
     return steps
 
 
+def _part(steps):
+    """PLUNDERHUB_SELF_TEST_PART=2/3: that third of the steps, in their order,
+    with the first (the window) and the last (the CSS) in every part - the
+    parts can run side by side, each with its own config."""
+    part, _slash, of = os.environ.get("PLUNDERHUB_SELF_TEST_PART", "").partition("/")
+    if not of:
+        return steps
+    middle = steps[1:-1]
+    # the performance steps take the time
+    weights = [8 if name.startswith("performance") else 1 for name, _action in middle]
+    total, done, mine = sum(weights), 0, []
+    for step, weight in zip(middle, weights):
+        if done * int(of) // total == int(part) - 1:
+            mine.append(step)
+        done += weight
+    return [steps[0], *mine, steps[-1]]
+
+
 def run(window) -> None:
     from gi.repository import GLib
 
-    steps = _build_steps(window)
+    steps = _part(_build_steps(window))
     state = {"index": 0}
     logger.info(f"[self-test] {len(steps)} steps")
 

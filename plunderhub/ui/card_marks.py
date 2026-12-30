@@ -16,9 +16,9 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 """The row at the foot of the grid cards, on the home page's Continue playing
-banner and in Console Mode: the game's ProtonDB rating, and whether it can use
-FSR 4, DLSS and HDR here - and has them switched on. Worked out
-off the GTK thread (core/protondb.py, core/fsr4.py, core/hdr_games.py) and kept
+banner and in Console Mode: the game's ProtonDB rating, whether it can be played
+with its anti-cheat (a shield), and whether it can use FSR 4, DLSS and HDR here - and has them switched on. Worked out
+off the GTK thread (core/protondb.py, core/anticheat.py, core/fsr4.py, core/hdr_games.py) and kept
 here; draw_row() draws them.
 
 Which games can is worked out when the library's games change; what's switched
@@ -32,14 +32,14 @@ import threading
 import time
 from typing import Dict, List, NamedTuple, Optional
 
-from plunderhub.core import dlss, fsr4, hdr_detect, hdr_games, protondb
+from plunderhub.core import anticheat, dlss, fsr4, hdr_detect, hdr_games, protondb
 from plunderhub.gi_setup import GLib
 from plunderhub.logging_setup import logger
 
 from gi.repository import PangoCairo  # noqa: E402  (gi_setup first)
 
 # the App's fields with the kinds, in the order they're shown
-KINDS = ("rating_marks", "fsr4_marks", "dlss_marks", "hdr_marks")
+KINDS = ("rating_marks", "anticheat_marks", "fsr4_marks", "dlss_marks", "hdr_marks")
 
 
 class Mark(NamedTuple):
@@ -282,6 +282,29 @@ class RatingMarks(LookedUpMarks):
         return now != before if protondb.known([game]).get(game.uid, (None, False))[1] else None
 
 
+class AntiCheatMarks(CardMarks):
+    """Whether the game can be played with its anti-cheat: marks holds
+    anticheat.Entry. One list for every game, so nothing is asked per game."""
+    text = "Anti-cheat"
+    setting = "show_anticheat_badge"
+
+    def __init__(self, app):
+        super().__init__(app)
+        self._found: Dict = {}
+
+    def refresh(self, library: bool = False):
+        super().refresh(library=True)       # the list may be newer; looking into it costs nothing
+
+    def usable(self, games):
+        if "--self-test" not in sys.argv:
+            anticheat.update()
+        self._found = {g.uid: entry for g in games if (entry := anticheat.of(g.uid, g.title)) is not None}
+        return [g for g in games if g.uid in self._found]
+
+    def _read(self, game):
+        return self._found[game.uid]
+
+
 def of_game(app, uid: str) -> List[tuple]:
     """The marks a game shows: [(kind, Mark or protondb.Rating)]."""
     kinds = (getattr(app, name, None) for name in KINDS)
@@ -303,6 +326,8 @@ def words(app, kind, mark) -> str:
         more = _("pdb_with_proton").format(tier=mark.proton.capitalize()) if mark.proton else \
             _("pdb_reports_steam" if mark.by_title else "pdb_reports").format(n=mark.total)
         return f"ProtonDB: {name}\n{more}"
+    if isinstance(mark, anticheat.Entry):
+        return f"{_('ac_title')}: {', '.join(mark.systems)}\n{_('ac_long_' + mark.verdict)}"
     text = f"{_('lo_dlss') if mark.version else kind.text}: {_('lo_value_on') if mark.on else _('lo_value_off')}"
     if mark.version:
         text = f"{_('dlss_own').format(version=mark.version)}\n{text}"
@@ -351,6 +376,48 @@ def draw_atom(cr, cx: float, cy: float, r: float, rgb) -> None:
     cr.fill()
 
 
+VERDICT_COLOURS = {anticheat.WORKS: (0.36, 0.83, 0.47), anticheat.FAILS: (1.0, 0.36, 0.36),
+                   anticheat.PLANNED: (0.96, 0.75, 0.30)}
+
+
+def draw_shield(cr, cx: float, cy: float, h: float, verdict: str) -> None:
+    """The anti-cheat's sign: a shield with a tick, a cross or a question mark's
+    dots in it - not told by the colour alone."""
+    w = h * 0.43
+    top, bottom = cy - h * 0.5, cy + h * 0.5
+    cr.save()
+    cr.new_path()
+    cr.move_to(cx, top)
+    cr.curve_to(cx + w * 0.45, top + h * 0.13, cx + w * 0.8, top + h * 0.15, cx + w, top + h * 0.15)
+    cr.curve_to(cx + w * 1.05, cy + h * 0.15, cx + w * 0.6, bottom - h * 0.12, cx, bottom)
+    cr.curve_to(cx - w * 0.6, bottom - h * 0.12, cx - w * 1.05, cy + h * 0.15, cx - w, top + h * 0.15)
+    cr.curve_to(cx - w * 0.8, top + h * 0.15, cx - w * 0.45, top + h * 0.13, cx, top)
+    cr.close_path()
+    cr.set_source_rgb(*VERDICT_COLOURS[verdict])
+    cr.fill()
+    cr.set_source_rgb(0.05, 0.07, 0.10)
+    cr.set_line_width(max(1.2, h * 0.12))
+    cr.set_line_cap(1)
+    cr.set_line_join(1)
+    r = h * 0.17
+    if verdict == anticheat.WORKS:
+        cr.move_to(cx - r * 1.15, cy)
+        cr.line_to(cx - r * 0.25, cy + r * 0.9)
+        cr.line_to(cx + r * 1.25, cy - r * 0.9)
+        cr.stroke()
+    elif verdict == anticheat.FAILS:
+        cr.move_to(cx - r, cy - r)
+        cr.line_to(cx + r, cy + r)
+        cr.move_to(cx + r, cy - r)
+        cr.line_to(cx - r, cy + r)
+        cr.stroke()
+    else:
+        for i in (-1, 0, 1):
+            cr.arc(cx + i * r * 1.2, cy, max(0.8, h * 0.065), 0, 2 * math.pi)
+            cr.fill()
+    cr.restore()
+
+
 def _lamp(cr, cx: float, cy: float, r: float, on: bool, accent) -> None:
     """Lit: switched on. A ring: only supported - not told by the colour alone."""
     cr.new_path()
@@ -383,15 +450,16 @@ class Row:
         self.height = 0
         for kind, mark in marks:
             rated = isinstance(mark, protondb.Rating)
+            shield = isinstance(mark, anticheat.Entry)
             text = (native if mark.tier == "native" else mark.tier.capitalize()) if rated else kind.text
             layout = _pango_layout(cr, widget, text, 1000, size_pt, True)
             tw, th = layout.get_pixel_size()
             self.height = max(self.height, th)
-            sign = th * (1.0 if rated else 0.62)
+            sign = th * (1.0 if rated else 0.82 if shield else 0.62)
             if column and not self.items:
                 sign = min(sign, column[0])
             middle, text_x = (column[0] / 2, column[1]) if column and not self.items else (sign / 2, sign + th * 0.22)
-            shown = words or not rated
+            shown = not shield and (words or not rated)
             width = text_x + tw if shown else middle + sign / 2
             self.items.append((kind, mark, layout if shown else None, x, width, sign, middle, text_x))
             x += width + th * GAP
@@ -407,6 +475,8 @@ class Row:
             if isinstance(mark, protondb.Rating):
                 colour = (*tier_colour(mark.tier), 1)
                 draw_atom(cr, x + middle, cy, sign / 2, colour[:3])
+            elif isinstance(mark, anticheat.Entry):
+                draw_shield(cr, x + middle, cy, sign * 1.12, mark.verdict)
             else:
                 colour = (*_lighter(accent, 0.4), 1) if mark.on else (1, 1, 1, 0.65)
                 _lamp(cr, x + middle, cy, self.height * 0.18, mark.on, accent)

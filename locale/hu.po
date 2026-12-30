@@ -22,10 +22,6 @@ msgstr ""
 msgid "about_author"
 msgstr "Kapitány: {author}"
 
-#. English: License: GNU GPL v3.0 or later
-msgid "about_license"
-msgstr "Licenc: GNU GPL v3.0 vagy újabb"
-
 #. English: Report bug
 msgid "about_report_bug"
 msgstr "Hiba bejelentése"
@@ -41,6 +37,54 @@ msgstr "Verzió: {version}"
 #. English: View on GitHub
 msgid "about_view_github"
 msgstr "Megtekintés a GitHubon"
+
+#. English: From AreWeAntiCheatYet, a list kept by volunteers. The notes are in English, and a game's update can change things overnight.
+msgid "ac_credit"
+msgstr "Az AreWeAntiCheatYet önkéntesek által vezetett listájából. A jegyzetek angolul vannak, és egy játékfrissítés bármikor változtathat a helyzeten."
+
+#. English: Doesn't work
+msgid "ac_fails"
+msgstr "Nem működik"
+
+#. English: What happened
+msgid "ac_history"
+msgstr "Ami eddig történt"
+
+#. English: Its anti-cheat doesn't let you play on Linux, at least not online. Single player may still work.
+msgid "ac_long_fails"
+msgstr "Az anti-cheat miatt Linuxon nem játszható, legalábbis online nem. Az egyjátékos mód ettől még működhet."
+
+#. English: Linux support for its anti-cheat has been announced, but it isn't there yet.
+msgid "ac_long_planned"
+msgstr "Az anti-cheat linuxos támogatását bejelentették, de még nincs kész."
+
+#. English: Its anti-cheat lets you play on Linux.
+msgid "ac_long_works"
+msgstr "Az anti-cheat mellett is játszható Linuxon."
+
+#. English: Good to know
+msgid "ac_notes"
+msgstr "Jó tudni"
+
+#. English: Planned
+msgid "ac_planned"
+msgstr "Tervezik"
+
+#. English: Source
+msgid "ac_source"
+msgstr "Forrás"
+
+#. English: Anti-cheat
+msgid "ac_title"
+msgstr "Anti-cheat"
+
+#. English: What it uses
+msgid "ac_which"
+msgstr "Ezt használja"
+
+#. English: Works
+msgid "ac_works"
+msgstr "Működik"
 
 #. English: All of them unlocked – well sailed, captain!
 msgid "ach_all_unlocked"
@@ -257,6 +301,14 @@ msgstr "Letöltsük a hiányzó képeket?"
 #. English: Download
 msgid "art_fill_yes"
 msgstr "Letöltés"
+
+#. English: For every launcher, when they changed. The last 5 stay, and one a day of 5 earlier days. All games together take about 5 GB at most. Restore them from a game's menu
+msgid "auto_backup_sub"
+msgstr "Minden launchernél, ha változtak. Az utolsó 5 marad meg, és 5 korábbi napról egy-egy. Az összes játéké együtt legfeljebb kb. 5 GB. Visszaállítás a játék menüjéből"
+
+#. English: Back up saves when a game quits
+msgid "auto_backup_title"
+msgstr "Mentések védelme kilépéskor"
 
 #. English: Close window after setting sail
 msgid "auto_close_check"
@@ -1658,9 +1710,9 @@ msgstr "Nem támogatja az FSR 4-et"
 msgid "fo_no_games"
 msgstr "Nincs olyan telepített játék, aminek a PlunderHub be tudná állítani az indítási opcióit."
 
-#. English: Set what you want below – a row you touch is marked, and only those are applied.
+#. English: Set what you want above – a row you touch is marked, and only those are applied.
 msgid "fo_nothing"
-msgstr "Állítsd be lent, amit szeretnél – amihez hozzányúlsz, az megjelölődik, és csak az kerül alkalmazásra."
+msgstr "Állítsd be fent, amit szeretnél – amihez hozzányúlsz, az megjelölődik, és csak az kerül alkalmazásra."
 
 #. English: Nothing to save: the picked games already have these settings, or their launchers can't store them.
 msgid "fo_nothing_to_save"
@@ -1786,21 +1838,9 @@ msgstr "API kulcs generálása"
 msgid "getting_started_install_hint"
 msgstr "Úgy tűnik, egyik támogatott launcher (Steam, Heroic, Faugus, Lutris, Bottles) sem horgonyzott le nálad még - innen telepítheted az elsőt."
 
-#. English: Backup Saves
-msgid "gm_backup"
-msgstr "Mentések másolata"
-
-#. English: Back up and restore the saves
-msgid "gm_backup_sub"
-msgstr "Mentések másolása és visszatöltése"
-
 #. English: Cloud Sync
 msgid "gm_cloud"
 msgstr "Felhőszinkron"
-
-#. English: Heroic's cloud saves
-msgid "gm_cloud_sub"
-msgstr "A Heroic felhős mentései"
 
 #. English: Deselect
 msgid "gm_deselect"
@@ -1826,10 +1866,6 @@ msgstr "Nincs mit megnyitni"
 msgid "gm_open"
 msgstr "Megnyitás"
 
-#. English: Folder, saves, prefix
-msgid "gm_open_sub"
-msgstr "Mappa, mentések, prefix"
-
 #. English: What changed lately
 msgid "gm_patch_notes_sub"
 msgstr "Mi változott mostanában"
@@ -1841,14 +1877,6 @@ msgstr "Hogyan fut Linuxon"
 #. English: Select
 msgid "gm_select"
 msgstr "Kijelölés"
-
-#. English: Game settings…
-msgid "gm_settings"
-msgstr "Játék beállításai…"
-
-#. English: Art, details, launch options
-msgid "gm_settings_sub"
-msgstr "Képek, részletek, indítási beállítások"
 
 #. English: Store page
 msgid "gm_store"
@@ -1865,10 +1893,6 @@ msgstr "Nem kedvenc"
 #. English: On the web
 msgid "gm_web"
 msgstr "Weben"
-
-#. English: Store, ProtonDB, news
-msgid "gm_web_sub"
-msgstr "Áruház, ProtonDB, hírek"
 
 #. English: Change
 msgid "gp_change"
@@ -1890,25 +1914,17 @@ msgstr "Választás SteamGridDB-ről…"
 msgid "gp_goverlay_tooltip"
 msgstr "MangoHud és vkBasalt beállítása a GOverlayben"
 
-#. English: Holds
-msgid "gp_holds"
-msgstr "Benne"
-
 #. English: Installed in
 msgid "gp_installed_in"
 msgstr "Telepítve ide"
 
-#. English: Last played
-msgid "gp_last_played"
-msgstr "Utoljára játszva"
-
-#. English: Launcher
-msgid "gp_launcher"
-msgstr "Launcher"
-
 #. English: For games protected by BattlEye
 msgid "gp_lo_battleye_sub"
 msgstr "BattlEye-jel védett játékokhoz"
+
+#. English: For DirectDraw games of the 90s with a black screen, wrong colours or a tiny picture
+msgid "gp_lo_cnc_ddraw_sub"
+msgstr "A 90-es évek DirectDraw-játékaihoz, ha fekete a kép, rosszak a színek vagy apró a kép"
 
 #. English: Shows on screen which DLSS is running. You can switch it off afterwards
 msgid "gp_lo_dlss_indicator_sub"
@@ -1970,6 +1986,10 @@ msgstr "Mindkét felbontást a monitorod alapján állítja be"
 msgid "gp_lo_hdr_sub"
 msgstr "HDR-kimenet, ha a monitor és az asztali környezet támogatja"
 
+#. English: Lets a game's own low latency setting work on any graphics card. Switch it on in the game too
+msgid "gp_lo_low_latency_sub"
+msgstr "A játék saját késleltetéscsökkentője bármilyen videokártyán működhet vele. A játékban is kapcsold be"
+
 #. English: FPS, CPU and GPU overlay
 msgid "gp_lo_mangohud_sub"
 msgstr "FPS, CPU és GPU kijelzés játék közben"
@@ -1998,6 +2018,10 @@ msgstr "Élesítés és színutófeldolgozás (Vulkan)"
 msgid "gp_lo_wayland_sub"
 msgstr "Natív Wayland-ablak XWayland helyett"
 
+#. English: Reads the controller beside the game. For games that stutter when a controller is connected
+msgid "gp_lo_xinput_async_sub"
+msgstr "A játéktól külön olvassa a kontrollert. Akkor jó, ha egy játék kontrollerrel akadozik"
+
 #. English: measuring…
 msgid "gp_measuring"
 msgstr "mérés…"
@@ -2009,10 +2033,6 @@ msgstr "natív"
 #. English: Open  ›
 msgid "gp_open_hint"
 msgstr "Megnyitás  ›"
-
-#. English: Playtime
-msgid "gp_playtime"
-msgstr "Játékidő"
 
 #. English: Wine prefix
 msgid "gp_prefix"
@@ -2878,6 +2898,10 @@ msgstr "{launcher} bezárása"
 msgid "lo_close_launcher_game_running"
 msgstr "Egy {launcher}-játék fut – a {launcher} bezárásával a játék is bezárulhat. Mégis bezárod?"
 
+#. English: Old 2D games (cnc-ddraw)
+msgid "lo_cnc_ddraw"
+msgstr "Régi 2D-s játékok (cnc-ddraw)"
+
 #. English: Latest DLSS
 msgid "lo_dlss"
 msgstr "Legújabb DLSS"
@@ -3086,9 +3110,17 @@ msgstr "A {launcher} nem záródott be."
 msgid "lo_locked_pill"
 msgstr "Nem elérhető"
 
+#. English: Low latency (Reflex / Anti-Lag 2)
+msgid "lo_low_latency"
+msgstr "Alacsony késleltetés (Reflex / Anti-Lag 2)"
+
 #. English: MangoHud
 msgid "lo_mangohud"
 msgstr "MangoHud"
+
+#. English: The Proton picked doesn't know this: it needs a new Proton-GE
+msgid "lo_needs_new_ge"
+msgstr "A kiválasztott Proton ezt nem ismeri: új Proton-GE kell hozzá"
 
 #. English: Apply
 msgid "lo_new_apply"
@@ -3330,6 +3362,10 @@ msgstr "Teljes képernyő"
 msgid "lo_win_fullscreen_sub"
 msgstr "Teljes képernyőn indítást kér a játéktól"
 
+#. English: Smoother controller input
+msgid "lo_xinput_async"
+msgstr "Egyenletesebb kontrollerkezelés"
+
 #. English: Every release on GitHub
 msgid "log_all"
 msgstr "Minden kiadás a GitHubon"
@@ -3369,6 +3405,106 @@ msgstr "Játékok indítása a következő munkaterületen"
 #. English: {wm}: the game's window goes to the workspace right of PlunderHub's
 msgid "next_workspace_sub"
 msgstr "{wm}: a játék ablaka a PlunderHubtól jobbra lévő munkaterületre kerül"
+
+#. English: Back to the ship
+msgid "nl_back_to_ship"
+msgstr "Vissza a hajóhoz"
+
+#. English: Compatibility
+msgid "nl_compat"
+msgstr "Kompatibilitás"
+
+#. English: Everything
+msgid "nl_everything"
+msgstr "Minden"
+
+#. English: Game settings
+msgid "nl_game_settings"
+msgstr "Játékbeállítások"
+
+#. English: Install what's missing ({n})
+msgid "nl_install_recommended"
+msgstr "A hiányzók telepítése ({n})"
+
+#. English: Still missing
+msgid "nl_kit_missing"
+msgstr "Még hiányzik"
+
+#. English: More
+msgid "nl_more"
+msgstr "Továbbiak"
+
+#. English: Open a folder
+msgid "nl_open_folder"
+msgstr "Mappa megnyitása"
+
+#. English: For your {n} games
+msgid "nl_order_for"
+msgstr "A(z) {n} játékodhoz"
+
+#. English: At the helm
+msgid "nl_part_controls"
+msgstr "A kormánynál"
+
+#. English: Controllers and input lag
+msgid "nl_part_controls_sub"
+msgstr "Kontrollerek és bemeneti késés"
+
+#. English: Picture
+msgid "nl_part_picture"
+msgstr "Kép"
+
+#. English: How it reaches your monitor
+msgid "nl_part_picture_sub"
+msgstr "Hogyan jut el a monitorodra"
+
+#. English: Smooth sailing
+msgid "nl_part_sync"
+msgstr "Sima hajózás"
+
+#. English: Less stutter in busy scenes
+msgid "nl_part_sync_sub"
+msgstr "Kevesebb akadás a zsúfolt jelenetekben"
+
+#. English: Rough waters
+msgid "nl_part_trouble"
+msgstr "Viharos vizek"
+
+#. English: Old games, and finding out what's wrong
+msgid "nl_part_trouble_sub"
+msgstr "Régi játékok és hibakeresés"
+
+#. English: Upscaling
+msgid "nl_part_upscaling"
+msgstr "Felskálázás"
+
+#. English: More frames, sharper picture
+msgid "nl_part_upscaling_sub"
+msgstr "Több képkocka, élesebb kép"
+
+#. English: Overwrite one with the other
+msgid "nl_saves_overwrite"
+msgstr "Az egyik felülírása a másikkal"
+
+#. English: Almost ready to sail
+msgid "nl_ship_fit"
+msgstr "Majdnem indulásra kész"
+
+#. English: Pick a part of the ship to fit it out
+msgid "nl_ship_hint"
+msgstr "Válaszd ki a hajó egy részét a felszereléséhez"
+
+#. English: Ready to sail
+msgid "nl_ship_ready"
+msgstr "Indulásra kész"
+
+#. English: New parts have come
+msgid "nl_ship_updates"
+msgstr "Új alkatrészek érkeztek"
+
+#. English: The ship
+msgid "nl_the_ship"
+msgstr "A hajó"
 
 #. English: Enter an API key first!
 msgid "no_api_key"
@@ -4294,6 +4430,10 @@ msgstr "Indítás a rendszerrel, kicsinyítve"
 msgid "save_btn"
 msgstr "Mentés"
 
+#. English: automatic
+msgid "saves_auto_tag"
+msgstr "automatikus"
+
 #. English: Saved to:\n{path}
 msgid "saves_backed_up_text"
 msgstr "Ide mentve:\n{path}"
@@ -4325,6 +4465,18 @@ msgstr "visszatöltés előtti"
 #. English: Close Steam
 msgid "saves_close_steam"
 msgstr "Steam bezárása"
+
+#. English: Not backed up automatically: the save folder is larger than 2 GB
+msgid "saves_failed_big"
+msgstr "Nem készül automatikus másolat: a mentés mappája nagyobb 2 GB-nál"
+
+#. English: The last automatic backup failed
+msgid "saves_failed_error"
+msgstr "Az utolsó automatikus mentés nem sikerült"
+
+#. English: The last automatic backup wasn't made: too little free disk space
+msgid "saves_failed_room"
+msgstr "Az utolsó automatikus mentés elmaradt: kevés a szabad hely a lemezen"
 
 #. English: Last backup: {when}
 msgid "saves_last_backup"
@@ -4405,6 +4557,10 @@ msgstr "Nem sikerült szinkronizálni a(z) {title} mentéseit"
 #. English: Heroic's sync tool reported an error.
 msgid "saves_sync_failed_text"
 msgstr "A Heroic szinkronizáló eszköze hibát jelzett."
+
+#. English: The save folder wasn't found, so there's no automatic backup
+msgid "saves_unfound"
+msgstr "Nem található a mentés mappája, ezért nincs automatikus másolat"
 
 #. English: Flatpak
 msgid "saves_variant_flatpak"
@@ -4849,6 +5005,14 @@ msgstr "Kontroller"
 #. English: Keyboard
 msgid "shortcuts_keyboard_heading"
 msgstr "Billentyűzet"
+
+#. English: Show anti-cheat
+msgid "show_anticheat_badge_check"
+msgstr "Anti-cheat jelzése"
+
+#. English: A shield on the cards and a tile on the game page, for games that have one. Tick: playable on Linux. Cross: not
+msgid "show_anticheat_badge_sub"
+msgstr "Pajzs a kártyákon és csempe a játék oldalán, ha a játékban van ilyen. Pipa: Linuxon játszható. Kereszt: nem"
 
 #. English: Show background bubbles
 msgid "show_bubbles_check"
@@ -5434,10 +5598,6 @@ msgstr "Proton és Wine"
 msgid "sw_group_system"
 msgstr "Rendszer"
 
-#. English: Fit out your ship
-msgid "sw_headline"
-msgstr "Szereld fel a hajódat"
-
 #. English: {system} keeps its system read-only: tools come as Flatpaks here, and most of the rest is already built in.
 msgid "sw_immutable_note"
 msgstr "A(z) {system} csak olvasható rendszert használ: itt az eszközök Flatpakként jönnek, a többség pedig már eleve benne van."
@@ -5494,14 +5654,6 @@ msgstr "Megnyitás"
 msgid "sw_open_btn"
 msgstr "A Hajóács megnyitása"
 
-#. English: Open inspection
-msgid "sw_open_inspection"
-msgstr "Hajószemle megnyitása"
-
-#. English: Overview
-msgid "sw_overview"
-msgstr "Áttekintés"
-
 #. English: Partly installed
 msgid "sw_partly"
 msgstr "Részben telepítve"
@@ -5513,10 +5665,6 @@ msgstr "A PlunderHub készítőitől"
 #. English: View on GitHub
 msgid "sw_pg_github"
 msgstr "Megnézem a GitHubon"
-
-#. English: Take a look
-msgid "sw_pg_look"
-msgstr "Megnézem"
 
 #. English: Updates with snapshots - one click back if something breaks
 msgid "sw_pg_point1"
@@ -5530,21 +5678,9 @@ msgstr "Nem csak játékra: bármilyen program, kernelek, firmware és rendszer-
 msgid "sw_pg_point3"
 msgstr "Javítások, takarítás és a KDE asztalod kinézete"
 
-#. English: Set up, update, fix and theme your Arch Linux KDE desktop
-msgid "sw_pg_sub"
-msgstr "Beállítja, frissíti, javítja és csinosítja az Arch Linux KDE rendszered"
-
-#. English: Installed - updates, snapshots and fixes for your system
-msgid "sw_pg_sub_installed"
-msgstr "Telepítve - frissítések, pillanatképek és javítások a rendszerednek"
-
 #. English: All the gear your ship needs.
 msgid "sw_pg_tagline"
 msgstr "Minden felszerelés, ami a hajódnak kell."
-
-#. English: PlunderGear · from the makers of PlunderHub
-msgid "sw_pg_title"
-msgstr "PlunderGear · a PlunderHub készítőitől"
 
 #. English: Pick missing
 msgid "sw_pick_missing"
@@ -5574,10 +5710,6 @@ msgstr "Még {n} hiányzik: {names}"
 msgid "sw_recommended_pick"
 msgstr "Ajánlottak kijelölése"
 
-#. English: Pick {n}
-msgid "sw_recommended_pick_n"
-msgstr "{n} kijelölése"
-
 #. English: Remove ({n})
 msgid "sw_remove_n"
 msgstr "Eltávolítás ({n})"
@@ -5593,14 +5725,6 @@ msgstr "Eszközök"
 #. English: GameMode, MangoHud, gamescope, ProtonPlus and more - install what Launch options switches on.
 msgid "sw_settings_sub"
 msgstr "GameMode, MangoHud, gamescope, ProtonPlus és még több – telepítsd, amit az Indítási beállítások bekapcsolnak."
-
-#. English: Collapse sidebar
-msgid "sw_sidebar_collapse"
-msgstr "Oldalsáv összecsukása"
-
-#. English: Expand sidebar
-msgid "sw_sidebar_expand"
-msgstr "Oldalsáv kinyitása"
 
 #. English: Flatpak
 msgid "sw_source_flatpak"
@@ -6029,10 +6153,6 @@ msgstr "Tokyo Night"
 #. English: Got it, Captain!
 msgid "tip_got_it"
 msgstr "Rendben, kapitány!"
-
-#. English: Ahoy! Welcome to PlunderHub!
-msgid "tip_title"
-msgstr "Ahoj! Üdvözlünk a PlunderHubon!"
 
 #. English: Aboard
 msgid "tm_aboard"
@@ -6906,10 +7026,6 @@ msgstr "Eltávolítás"
 msgid "tm_uninstall_failed"
 msgstr "{game} nem törölhető"
 
-#. English: With {launcher}
-msgid "tm_uninstall_sub"
-msgstr "{launcher} segítségével"
-
 #. English: Steam changed its files - only the installed Steam games show until PlunderHub catches up.
 msgid "tm_unreadable"
 msgstr "A Steam megváltoztatta a fájljait - amíg a PlunderHub utol nem éri, csak a telepített Steam-játékok látszanak."
@@ -7122,6 +7238,10 @@ msgstr "Indításkor új verziót keres a GitHubon."
 msgid "update_check_error_text"
 msgstr "Kapcsolódási hiba"
 
+#. English: GitHub takes no more requests from this network for now. Try again after {time}
+msgid "update_check_limited_text"
+msgstr "A GitHub most nem fogad több kérést erről a hálózatról. Próbáld újra {time} után"
+
 #. English: Check for updates
 msgid "update_check_now_btn"
 msgstr "Ellenőrzés most"
@@ -7161,6 +7281,10 @@ msgstr "Nem sikerült letölteni a frissítést."
 #. English: Installing the update failed. See Details.
 msgid "update_error_install"
 msgstr "Nem sikerült telepíteni a frissítést. Lásd a Részleteket."
+
+#. English: GitHub gave no checksum to verify the download with, so nothing was installed. Try again later.
+msgid "update_error_no_checksum"
+msgstr "A GitHub nem adott ellenőrző összeget a letöltéshez, ezért semmi sem települt. Próbáld újra később."
 
 #. English: Couldn't fetch the changes with git. See Details.
 msgid "update_error_pull"
@@ -7334,10 +7458,6 @@ msgstr "Proton naplója"
 msgid "wc_menu"
 msgstr "Mi változott?"
 
-#. English: Since the last good launch
-msgid "wc_menu_sub"
-msgstr "A legutóbbi jó indítás óta"
-
 #. English: {n} min
 msgid "wc_minutes"
 msgstr "{n} perc"
@@ -7458,66 +7578,6 @@ msgstr "Visszaállítva"
 msgid "wc_yesterday"
 msgstr "tegnap {time}"
 
-#. English: Continue
-msgid "welcome_continue"
-msgstr "Tovább"
-
-#. English: Steam, Heroic, Faugus, Lutris and Bottles - PlunderHub brings all your installed games into one place, in the theme you like.
-msgid "welcome_intro"
-msgstr "Steam, Heroic, Faugus, Lutris és Bottles - a PlunderHub egy helyre gyűjti az összes telepített játékodat, a neked tetsző témában."
-
-#. English: You can change it later in the settings.
-msgid "welcome_lang_sub"
-msgstr "Később a beállításokban bármikor módosíthatod."
-
-#. English: Choose your language
-msgid "welcome_lang_title"
-msgstr "Válaszd ki a nyelvet"
-
-#. English: The ship is still being built, so a few leaks may appear along the way.
-msgid "welcome_leaks"
-msgstr "A hajó még épül, úgyhogy előfordulhatnak apró szivárgások útközben."
-
-#. English: A big-screen view, made for the controller
-msgid "wf_console_s"
-msgstr "Nagy képernyős nézet, kontrollerre szabva"
-
-#. English: Console Mode
-msgid "wf_console_t"
-msgstr "Konzol mód"
-
-#. English: Covers, banners and icons from SteamGridDB, fetched for you
-msgid "wf_covers_s"
-msgstr "Borítók, bannerek és ikonok a SteamGridDB-ről, automatikusan"
-
-#. English: Covers & artwork
-msgid "wf_covers_t"
-msgstr "Borítók és képek"
-
-#. English: Playtime stats and your top games
-msgid "wf_dash_s"
-msgstr "Játékidő-statisztikák és a legtöbbet játszott játékaid"
-
-#. English: Captain's Dashboard
-msgid "wf_dash_t"
-msgstr "Kapitányi műszerfal"
-
-#. English: Finds what your games are missing, fixes it in a click
-msgid "wf_inspection_s"
-msgstr "Megtalálja, mi hiányzik a játékaidhoz, és egy kattintással pótolja"
-
-#. English: Proton, gamescope, MangoHud and more, per game
-msgid "wf_launch_s"
-msgstr "Proton, gamescope, MangoHud és még sok más, játékonként"
-
-#. English: Launchers, tools and fixes for your games, in one place
-msgid "wf_shipwright_s"
-msgstr "Launcherek, eszközök és javítások a játékaidhoz, egy helyen"
-
-#. English: Shipwright
-msgid "wf_shipwright_t"
-msgstr "Hajóács"
-
 #. English: Close
 msgid "window_close_tooltip"
 msgstr "Bezárás"
@@ -7542,9 +7602,9 @@ msgstr "Ezt bármikor módosíthatod itt: {settings}."
 msgid "ws_ask_title"
 msgstr "Hol nyíljanak meg a játékok?"
 
-#. English: Ahoy! Welcome to PlunderHub!
+#. English: Ahoy! Welcome aboard
 msgid "wt_ahoy"
-msgstr "Ahoj! Üdv a PlunderHub fedélzetén!"
+msgstr "Ahoj! Üdv a fedélzeten"
 
 #. English: Back
 msgid "wt_back"
@@ -7554,78 +7614,70 @@ msgstr "Vissza"
 msgid "wt_close"
 msgstr "Bezárás"
 
-#. English: Console Mode for controllers, 15 themes and animated covers.
+#. English: Console Mode is made for the big screen and a controller. The look is yours to choose: 15 themes and animated covers await.
 msgid "wt_couch_s"
-msgstr "Konzol mód kontrollerre, 15 téma és animált borítók."
+msgstr "A Konzol mód nagy képernyőre és kontrollerre készült. A kinézetet is te választod: 15 téma és animált borítók várnak."
 
-#. English: From the couch, your way
+#. English: Comfortably, from the couch
 msgid "wt_couch_t"
-msgstr "A kanapéról, a saját stílusodban"
+msgstr "Kényelmesen, a kanapéról"
 
-#. English: Launch options for each game. If one won't start, What changed? shows what changed and what broke it. Performance logs its FPS.
+#. English: Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting.
 msgid "wt_fix_s"
-msgstr "Indítási beállítások minden játékhoz. Ha egy játék nem indul, a Mi változott? kiírja, mi változott és mi rontotta el. A Teljesítmény naplózza az FPS-t."
+msgstr "Egy helyen állíthatod be a Protont, az indítási beállításokat és a mentések védelmét. Ha nem tudod, mit válassz, ott az ajánlott beállítás."
 
 #. English: When a game acts up
 msgid "wt_fix_t"
 msgstr "Ha egy játék rakoncátlankodik"
 
-#. English: Steam, Heroic, Lutris, Bottles and Faugus, found on their own - launchers installed with Faugus in Harbors. Click a cover to play.
+#. English: PlunderHub finds your installed games on its own, whichever launcher they came from. Click a cover and off you sail.
 msgid "wt_games_s"
-msgstr "Steam, Heroic, Lutris, Bottles és Faugus - magától megtalálja őket, a Faugusszal telepített launchereket a Kikötőkben. Kattints egy borítóra, és indulhat."
+msgstr "A PlunderHub magától megtalálja a telepített játékaidat, bármelyik launcherből valók. Kattints egy borítóra, és már indul is."
 
-#. English: All your games, one place
+#. English: All your games in one place
 msgid "wt_games_t"
 msgstr "Minden játékod egy helyen"
 
-#. English: Treasure Map: every game you own, installed with a click. Bounty Board: games free to keep right now.
+#. English: The Treasure Map shows every game you own and installs it with one click. The Bounty Board collects the games you can claim for free right now.
 msgid "wt_get_s"
-msgstr "Kincses térkép: minden játékod, egy kattintással telepítve. Bounty Board: most ingyen megtartható játékok."
+msgstr "A Kincses térképen az összes megvásárolt játékodat látod, és egy kattintással telepítheted. A Bounty Board az éppen ingyen elvihető játékokat gyűjti össze."
 
-#. English: Find new plunder
+#. English: New plunder on the horizon
 msgid "wt_get_t"
-msgstr "Új zsákmány"
+msgstr "Új zsákmány a láthatáron"
 
-#. English: All shortcuts
-msgid "wt_key_all"
-msgstr "Összes gyorsbillentyű"
+#. English: The helm is yours, Captain.
+msgid "wt_helm"
+msgstr "Tiéd a kormány, kapitány."
+
+#. English: Land ho!
+msgid "wt_land"
+msgstr "Föld a láthatáron!"
 
 #. English: Next
 msgid "wt_next"
 msgstr "Tovább"
 
-#. English: A few keys worth knowing - F1 shows them all.
-msgid "wt_ready_s"
-msgstr "Néhány hasznos billentyű - az F1 mindet megmutatja."
-
-#. English: Ready to sail
-msgid "wt_ready_t"
-msgstr "Indulásra kész"
+#. English: Your ship has no launcher yet. The Shipwright will fit one.
+msgid "wt_no_launcher"
+msgstr "A hajódon még nincs launcher. A hajóácsnál kapsz egyet."
 
 #. English: Set sail!
 msgid "wt_set_sail"
-msgstr "Kihajózás!"
+msgstr "Vitorlát fel!"
 
-#. English: Shipwright installs launchers, tools and Proton, fixes missing drivers and cleans up what removed games left behind.
+#. English: Shipwright installs launchers, tools and Proton. If something is wrong, it finds it and fixes it.
 msgid "wt_ship_s"
-msgstr "A Hajóács telepíti a launchereket, eszközöket és a Protont, pótolja a hiányzó drivereket, és eltakarítja, amit a törölt játékok hagytak."
+msgstr "A Hajóács feltelepíti a launchereket, az eszközöket és a Protont. Ha valami nincs rendben, megkeresi és kijavítja."
 
-#. English: Keep the ship in shape
+#. English: Your ship in good hands
 msgid "wt_ship_t"
-msgstr "Tartsd rendben a hajót"
+msgstr "Jó kezekben a hajód"
 
-#. English: Show me around
-msgid "wt_show_around"
-msgstr "Mutasd körbe"
-
-#. English: Skip tour
+#. English: Skip
 msgid "wt_skip"
-msgstr "Túra kihagyása"
+msgstr "Kihagyás"
 
-#. English: One ship for all your plunder.
-msgid "wt_slogan"
-msgstr "Egy hajó minden zsákmányodnak."
-
-#. English: A Linux game launcher for your Steam, Heroic, Lutris, Bottles and Faugus games.
+#. English: One ship for all your plunder: your Steam, Heroic, Faugus, Lutris and Bottles games on one deck.
 msgid "wt_tagline"
-msgstr "Linuxos játékindító a Steam, Heroic, Lutris, Bottles és Faugus játékaidhoz."
+msgstr "Egy hajó minden zsákmányodnak: Steam, Heroic, Faugus, Lutris és Bottles játékaid egy fedélzeten."

@@ -1,8 +1,8 @@
 <h2 align="center">Captain's Dashboard</h2>
 
 <p align="center">
-  <a href="13-bilge-cleaning.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 19 / 23 &nbsp;·&nbsp;
+  <a href="06-edit-order.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 21 / 23 &nbsp;·&nbsp;
   <a href="15-cargo-hold.md"><b>Next →</b></a>
 </p>
 

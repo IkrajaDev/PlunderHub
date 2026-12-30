@@ -1,13 +1,13 @@
-<h2 align="center">Shipwright</h2>
+<h2 align="center">Shipwright: your ship and her parts</h2>
 
 <p align="center">
-  <a href="11-proton-versions.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 16 / 23 &nbsp;·&nbsp;
-  <a href="23-plundergear.md"><b>Next →</b></a>
+  <a href="01-library-grid.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 2 / 23 &nbsp;·&nbsp;
+  <a href="02-treasure-map-card.md"><b>Next →</b></a>
 </p>
 
 <p align="center">
-  <img src="../screenshots/12-shipwright.png" alt="Shipwright">
+  <img src="../screenshots/12-shipwright.png" alt="Shipwright: your ship and her parts">
 </p>
 
 <p align="center">

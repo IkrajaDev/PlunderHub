@@ -24,7 +24,7 @@ It opens by itself only on a sure sign:
   Bottles) was gone within NO_START_SECONDS of running - those give no
   exit code, and nobody quits a game in the first seconds.
 Never for a game closed from PlunderHub, or one that ended by itself
-without an error (quit in the game). The game's menu opens it any time.
+without an error (quit in the game), and never from a menu (user 12-29).
 
 The way back: the Proton of the last good launch - downloaded first when
 it isn't there any more (the exact release a "Latest" held then)."""
@@ -165,11 +165,6 @@ def _open_after(app, uid: str, session: Optional[Dict], error: str) -> bool:
         return False
     WhatsChanged(app, game, session=session, error=error, by_itself=True)
     return False
-
-
-def open_for(app, game):
-    """The game menu's "What changed?": the last launch, whatever it was."""
-    WhatsChanged(app, game)
 
 
 # --- the window ------------------------------------------------------------------------------

@@ -312,7 +312,9 @@ def _fit_to_screen(window: Gtk.Window):
             # smaller than its default size where that fits - Ship's Controls
             # came out 429 px high on a 768 px screen)
             dw, dh = window.get_default_size()
-            window.resize(min(max(natural.width, dw), max_w), min(max(natural.height, dh), max_h))
+            # (a width it was given stays: a long line in it would make it as wide as the screen)
+            width = max(dw, minimum.width) if dw > 0 else natural.width
+            window.resize(min(width, max_w), min(max(natural.height, dh), max_h))
         return
     child = window.get_child()
     if child is None or isinstance(child, Gtk.ScrolledWindow):

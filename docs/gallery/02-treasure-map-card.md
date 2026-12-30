@@ -1,8 +1,8 @@
 <h2 align="center">Treasure Map: dig up a game</h2>
 
 <p align="center">
-  <a href="01-library-grid.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 2 / 23 &nbsp;·&nbsp;
+  <a href="12-shipwright.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 3 / 23 &nbsp;·&nbsp;
   <a href="03-game-overview.md"><b>Next →</b></a>
 </p>
 

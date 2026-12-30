@@ -39,12 +39,15 @@ from plunderhub.core import flatpak_layers, inspection
 from plunderhub.core.tools import GROUPS, TOOLS, full_upgrade_only, offered, pending_updates, snapshots_on
 from plunderhub.core.persistence import save_settings
 from plunderhub.core.utils import detect_linux_distro_family, immutable_system
+from gi.repository import GObject
+
 from plunderhub.gi_setup import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, logical_size
 from plunderhub.icons import get_icon_pixbuf
 from plunderhub.launchers.registry import LAUNCHER_REGISTRY, bundled_launcher_icon
 from plunderhub.logging_setup import logger
 from plunderhub.perf_guard import allow_hover_relayout
 from plunderhub.ui import keynav, launcher_tasks
+from plunderhub.ui.card_grid import CardGrid
 from plunderhub.ui.home_mixin import _accent_rgb, _on_accent_rgb, _pixbuf_area, _windowless_area
 
 AMBER = (0.91, 0.64, 0.24)
@@ -168,6 +171,41 @@ def _item_icon(item: Item, size: int) -> Gtk.Widget:
     return _icon_tile(item.icon, size)
 
 
+class NavStrip(Gtk.Box):
+    """Shipwright's pages as a row of pills along the top. The shelves are
+    rows of it too (goto() goes to them), but aren't shown: they're the
+    ship's parts. Used like the ListBox the sidebar was."""
+    __gsignals__ = {"row-selected": (GObject.SignalFlags.RUN_FIRST, None, (object,))}
+
+    def __init__(self):
+        super().__init__(spacing=4)
+        self._row = None
+
+    def add_row(self, row: Gtk.Button, shown: bool):
+        row.connect("clicked", lambda b: self.pressed(b))
+        if shown:
+            self.pack_start(row, False, False, 0)
+
+    def pressed(self, row):
+        if row is self._row:
+            self.emit("row-selected", row)
+        else:
+            self.select_row(row)
+
+    def get_selected_row(self):
+        return self._row
+
+    def select_row(self, row):
+        if row is self._row:
+            return
+        self._row = row
+        lit = row.lit or row
+        for b in self.get_children():
+            ctx = b.get_style_context()
+            (ctx.add_class if b is lit else ctx.remove_class)("sw-tab-on")
+        self.emit("row-selected", row)
+
+
 class NavIcon(Gtk.DrawingArea):
     """A sidebar row's icon - with a dot in the accent at its corner for
     a shelf with updates, like a notification's. Windowless (see
@@ -266,6 +304,31 @@ class Tick(Gtk.Button):
         return False
 
 
+class Drawer(Gtk.Box):
+    """What slides in beside the ship: as wide as it's told, not as wide as
+    its page would like to be (never under what the page can't do without)."""
+
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.wide = 480
+
+    def set_wide(self, width: int):
+        if width != self.wide:
+            self.wide = width
+            self.queue_resize()
+
+    def do_get_preferred_width(self):
+        width = max(self.wide, Gtk.Box.do_get_preferred_width(self)[0])
+        return width, width
+
+    def do_get_preferred_width_for_height(self, _height):
+        return self.do_get_preferred_width()
+
+
+# the view of the ship beside each page: Proton flies the flag, the bilge is low in the stern
+PAGE_VIEWS = {"inspection": "launchers", "protons": "proton", "bilge": "graphics"}
+
+
 class Tile(Gtk.Overlay):
     """One launcher or tool: its icon, name and state. A click opens its
     card (what it is, and Install / Remove / Open); the tick in its corner
@@ -301,18 +364,28 @@ class Tile(Gtk.Overlay):
         state = Gtk.Box(spacing=8)
         self.status = Gtk.Label(xalign=0)
         self.status.set_ellipsize(Pango.EllipsizeMode.END)
-        self.status.set_max_width_chars(22)
+        self.status.set_max_width_chars(16)
         self.status.get_style_context().add_class("sw-tile-status")
-        state.pack_start(self.status, False, False, 0)
+        state.pack_start(self.status, True, True, 0)
         self.update = Gtk.Label(label=sw._("sw_update_available"))
         self.update.get_style_context().add_class("sw-badge")
         self.update.set_valign(Gtk.Align.CENTER)
         self.update.set_no_show_all(True)
         state.pack_start(self.update, False, False, 0)
+        self.state = state
+        # what it does: on a single shelf, where there's room
+        self.about = Gtk.Label(label=item.desc, xalign=0)
+        self.about.set_line_wrap(True)
+        self.about.set_max_width_chars(40)
+        self.about.set_margin_end(26)
+        self.about.get_style_context().add_class("settings-row-sub")
+        self.about.set_no_show_all(True)
+        box.pack_start(self.about, False, False, 0)
         box.pack_start(state, False, False, 0)
         row.pack_start(box, True, True, 0)
         btn.add(row)
         btn.connect("clicked", lambda *_: sw.show_card(item.key))
+        btn.connect("enter-notify-event", lambda *_: (sw._look(item.category), False)[1])
         btn.sw_cat = item.category      # the sidebar marks this shelf while it's stood on
         self.button = btn
         self.add(btn)
@@ -321,9 +394,30 @@ class Tile(Gtk.Overlay):
         self.tick.set_tooltip_text(sw._("sw_pick_tooltip"))
         self.tick.set_halign(Gtk.Align.END)
         self.tick.set_valign(Gtk.Align.START)
-        self.tick.set_margin_top(8)
+        self.tick.set_margin_top(6)
         self.tick.set_margin_end(8)
         self.add_overlay(self.tick)
+        # the one thing to do with it, right on the tile (user 12-29: few steps)
+        self.act = Gtk.Button(label="")
+        self.act.get_style_context().add_class("sw-tile-act")
+        self.act.set_halign(Gtk.Align.END)
+        self.act.set_valign(Gtk.Align.END)
+        self.act.set_margin_bottom(10)
+        self.act.set_margin_end(12)
+        self.act.set_can_focus(False)
+        self.act.set_no_show_all(True)
+        self.act.connect("clicked", lambda *_: self._act())
+        self.add_overlay(self.act)
+        self.act_kind = None
+
+    def _act(self):
+        sw, key = self.sw, self.item.key
+        if self.act_kind == "install":
+            sw.run_keys([key], "install")
+        elif self.act_kind == "update":
+            sw._run_updates([key])
+        elif self.act_kind == "open":
+            sw._open(self.item)
 
     def toggle(self):
         """Space on the tile, or the controller's pick button."""
@@ -352,10 +446,20 @@ class Tile(Gtk.Overlay):
         installed = sw._installed(key)
         bctx = self.button.get_style_context()
         (bctx.add_class if installed and key not in sw.updates else bctx.remove_class)("sw-installed")
-        self.update.set_visible(key in sw.updates)
+        self.update.set_visible(False)       # its button says it
         # nothing to pick while its state isn't known yet
         self.tick.set_sensitive(key in sw.states and not sw.states[key].get("unavailable"))
         self.set_active(key in sw.selected)
+        known = key in sw.states and not sw.states[key].get("unavailable")
+        self.act_kind = (None if not known else "install" if not installed else "update" if key in sw.updates
+                         else "open" if sw._here(key) and self.item.gui else None)
+        self.act.set_visible(self.act_kind is not None)
+        if self.act_kind:
+            self.act.set_label(sw._({"install": "install_btn", "update": "sw_update", "open": "sw_open"}[self.act_kind]))
+            actx = self.act.get_style_context()
+            (actx.remove_class if self.act_kind == "open" else actx.add_class)("sw-tile-act-main")
+        # its state ends where its own button begins
+        self.state.set_margin_end(self.act.get_preferred_width()[1] + 8 if self.act_kind else 0)
 
 
 class ToolCard:
@@ -724,8 +828,9 @@ class Shipwright:
         self.asking: Set[str] = set()
         self.filter = "all"
         self._spying = False
-        self._nav_target = None
         self._scroll_anim = None
+        self.pointed: Optional[str] = None      # the shelf the pointer is over, with every shelf shown
+        self.shelf: Optional[str] = None        # what the drawer over the ship shows: a shelf, "all", or it's shut
         self.page = ""      # none yet: the first goto() shows the overview
         self.card: Optional[ToolCard] = None     # a tile's card, while it's open
         self.card_from: Optional[Gtk.Widget] = None     # the tile it was opened from by keyboard
@@ -746,7 +851,7 @@ class Shipwright:
         dlg.set_size_request(860, 560)
         # 1480: the width it has always come out at (the Proton page's status row
         # held it there until 11-20, when that row learned to wrap on small screens)
-        dlg.set_default_size(max(860, min(1480, w - 80)), max(560, min(880, h - 60)))
+        dlg.set_default_size(max(860, min(1760, w - 80)), max(560, min(960, h - 60)))
         action_area = dlg.get_action_area()
         if action_area is not None:
             action_area.set_no_show_all(True)
@@ -762,21 +867,18 @@ class Shipwright:
         content.set_border_width(0)
         outer = Gtk.Overlay()
         content.pack_start(outer, True, True, 0)
-        body = Gtk.Box()
-        outer.add(body)
-        body.pack_start(self._sidebar(), False, False, 0)
-
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        right.pack_start(self._header(), False, False, 0)
+        outer.add(right)
+        right.pack_start(self._top_bar(), False, False, 0)
         self.stack = Gtk.Stack()
+        self.stack.set_hhomogeneous(False)
+        self.stack.set_vhomogeneous(False)
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.stack.set_transition_duration(150)
-        right.pack_start(self.stack, True, True, 0)
+        # the ship under everything; the pages come in the drawer beside it
+        right.pack_start(self._deck(), True, True, 0)
         right.pack_start(self._action_bar(), False, False, 0)
-        body.pack_start(right, True, True, 0)
 
-        self.overview_scroller = self._scroll(self._overview_page())
-        self.overview_scroller.get_vadjustment().connect("value-changed", self._on_scrolled)
         self.stack.add_named(self.overview_scroller, "overview")
         self.stack.add_named(self._scroll(self._inspection_page()), "inspection")
         self.updates_flow = self._flow()
@@ -809,8 +911,8 @@ class Shipwright:
         self.stack.add_named(self.fleet_holder, "fleet")
 
         content.show_all()
-        self._set_collapsed(not self.app.settings.get("shipwright_sidebar_open", True))
         self.nav_rows["updates"].hide()
+        self.tabs_room.connect("size-allocate", self._fit_tabs)
         self._refresh_tiles()
         dlg.connect("map", lambda *_: GLib.idle_add(lambda: dlg.get_window() is not None and dlg.set_focus(None)))
         app._enter_dimmed_dialog()
@@ -863,35 +965,16 @@ class Shipwright:
         scroller.get_style_context().add_class("settings-scroll")
         child.set_margin_start(28)
         child.set_margin_end(28)
-        child.set_margin_top(6)
+        child.set_margin_top(6 if child is getattr(self, "overview_box", None) else 22)
         child.set_margin_bottom(24)
         scroller.add(child)
         return scroller
 
-    def _sidebar(self) -> Gtk.Box:
+    def _top_bar(self) -> Gtk.Box:
+        """The one bar over everything: the name, the pages, search, close."""
         _ = self._
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        side.get_style_context().add_class("settings-sidebar")
-        side.set_size_request(250, -1)
-        brand = Gtk.Box(spacing=12)
-        brand.set_margin_top(20)
-        brand.set_margin_start(18)
-        brand.set_margin_bottom(6)
-        badge = Gtk.DrawingArea()
-        badge.set_size_request(42, 42)
-
-        def draw(widget, cr):
-            accent = _accent_rgb(widget)
-            cr.arc(21, 21, 20, 0, 2 * math.pi)
-            cr.set_source_rgba(*accent, 0.18)
-            cr.fill()
-            pb = get_icon_pixbuf("hammer-symbolic", 22, _hex(accent))
-            if pb is not None:
-                Gdk.cairo_set_source_pixbuf(cr, pb, 10, 10)
-                cr.paint()
-            return False
-        badge.connect("draw", draw)
-        brand.pack_start(badge, False, False, 0)
+        bar = Gtk.Box(spacing=16)
+        bar.get_style_context().add_class("sw-topbar")
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         titles.set_valign(Gtk.Align.CENTER)
         title = Gtk.Label(label=_("sw_title"), xalign=0)
@@ -900,121 +983,86 @@ class Shipwright:
         self.summary.get_style_context().add_class("settings-app-sub")
         titles.pack_start(title, False, False, 0)
         titles.pack_start(self.summary, False, False, 0)
-        brand.pack_start(titles, False, False, 0)
-        side.pack_start(brand, False, False, 0)
+        bar.pack_start(titles, False, False, 0)
 
-        self.immutable_note = None
-        self.nav = Gtk.ListBox()
-        self.nav.get_style_context().add_class("settings-nav")
-        self.nav.get_style_context().add_class("sw-nav")
-        self.nav.set_selection_mode(Gtk.SelectionMode.BROWSE)
-        self.nav_rows: Dict[str, Gtk.ListBoxRow] = {}
+        self.nav = NavStrip()
+        self.nav.set_valign(Gtk.Align.CENTER)
+        self.nav_rows: Dict[str, Gtk.Button] = {}
         self.nav_badges: Dict[str, Gtk.Label] = {}
         self.nav_icons: Dict[str, "NavIcon"] = {}
-        cats = list(CATEGORIES)
-        cats.insert(cats.index("inspection") + 1, "protons")
-        cats.insert(cats.index("protons") + 1, "fleet")
-        cats.insert(cats.index("fleet") + 1, "bilge")
-        for cat in cats:
-            row = Gtk.ListBoxRow()
-            row.page = cat
-            line = Gtk.Box(spacing=12)
-            icon = NavIcon(self.app._icon_pixbuf(CATEGORY_ICONS.get(cat, "wine-symbolic"), 18))
+        for cat in ["overview"] + TILE_CATEGORIES + ["all", "inspection", "updates", "protons", "fleet", "bilge"]:
+            row = Gtk.Button()
+            row.page, row.lit = cat, None
+            row.get_style_context().add_class("sw-tab")
+            row.set_focus_on_click(False)
+            line = Gtk.Box(spacing=8)
+            icon = NavIcon(self.app._icon_pixbuf({"overview": "anchor-symbolic", "all": "layout-dashboard-symbolic"}.get(
+                cat, CATEGORY_ICONS.get(cat, "wine-symbolic")), 18))
             line.pack_start(icon, False, False, 0)
             self.nav_icons[cat] = icon
             name = Gtk.Label(label=self._cat_title(cat), xalign=0)
-            line.pack_start(name, True, True, 0)
-            badge_label = Gtk.Label()
-            badge_label.get_style_context().add_class("sw-nav-count")
-            # shown only with something in it (see _set_badge)
-            badge_label.set_no_show_all(True)
-            line.pack_end(badge_label, False, False, 0)
+            line.pack_start(name, False, False, 0)
+            badge = Gtk.Label()
+            badge.get_style_context().add_class("sw-nav-count")
+            badge.set_no_show_all(True)         # only with something in it (see _set_badge)
+            line.pack_end(badge, False, False, 0)
             row.add(line)
-            row.sw_line, row.sw_name = line, name
-            self.nav.add(row)
-            self.nav_rows[cat] = row
-            self.nav_badges[cat] = badge_label
-            if cat in TILE_CATEGORIES and not self._in(cat):
-                # a shelf with nothing for this distribution (System off Arch)
-                row.set_no_show_all(True)
-            if cat == "updates":
-                # the pages, then a hairline, then the shelves
-                self.nav.add(self._nav_divider())
+            row.sw_name = name
+            row.set_tooltip_text(self._cat_title(cat))
+            self.nav_rows[cat], self.nav_badges[cat] = row, badge
+            if cat in TILE_CATEGORIES:
+                row.lit = self.nav_rows["overview"]
+                # one with nothing for this distribution (System off Arch) is skipped
+                row.set_visible(bool(self._in(cat)))
+            self.nav.add_row(row, cat not in TILE_CATEGORIES)
         self.nav.connect("row-selected", self._on_nav)
-        side.pack_start(self.nav, False, False, 0)
-        if self.immutable:
-            note = Gtk.Label(label=_("sw_immutable_note").format(system=self.immutable), xalign=0)
-            note.set_line_wrap(True)
-            note.set_max_width_chars(28)
-            note.get_style_context().add_class("settings-app-sub")
-            note.set_margin_start(18)
-            note.set_margin_end(14)
-            side.pack_end(note, False, False, 16)
-            self.immutable_note = note
-        self.collapse_btn = Gtk.Button()
-        self.collapse_btn.get_style_context().add_class("sw-collapse")
-        self.collapse_btn.set_relief(Gtk.ReliefStyle.NONE)
-        self.collapse_btn.set_focus_on_click(False)
-        self.collapse_btn.connect("clicked", lambda *_: self._set_collapsed(not self.collapsed, save=True))
-        side.pack_end(self.collapse_btn, False, False, 12)
-        self.side, self.brand, self.brand_titles = side, brand, titles
-        return side
+        # in a scroller only so the bar can be narrower than all the names (see _fit_tabs)
+        room = Gtk.ScrolledWindow()
+        room.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        room.set_propagate_natural_width(True)
+        room.set_propagate_natural_height(True)
+        room.add(self.nav)
+        self.nav.get_parent().set_shadow_type(Gtk.ShadowType.NONE)
+        self.tabs_room = room
+        bar.pack_start(room, True, True, 0)
 
-    @staticmethod
-    def _nav_divider() -> Gtk.ListBoxRow:
-        """A hairline between the sidebar's pages and its shelves - one
-        that nobody lands on."""
-        row = Gtk.ListBoxRow()
-        row.set_selectable(False)
-        row.set_activatable(False)
-        row.set_can_focus(False)
-        row.page = None
-        row.get_style_context().add_class("sw-nav-divider")
-        line = Gtk.Box()
-        line.set_size_request(-1, 1)
-        line.get_style_context().add_class("sw-nav-divider-line")
-        row.add(line)
-        return row
+        # closed from the top-right corner
+        self.close_btn = Gtk.Button()
+        self.close_btn.get_style_context().add_class("about-close")
+        cross = self._drawn_icon("window-close-symbolic", 16)
+        cross.set_halign(Gtk.Align.CENTER)
+        cross.set_valign(Gtk.Align.CENTER)
+        self.close_btn.add(cross)
+        self.close_btn.set_valign(Gtk.Align.CENTER)
+        self.close_btn.set_focus_on_click(False)
+        self.close_btn.set_tooltip_text(_("close_btn"))
+        self.close_btn.connect("clicked", lambda *_: self.close())
+        bar.pack_end(self.close_btn, False, False, 0)
+        self.search = Gtk.SearchEntry()
+        self.search.set_placeholder_text(_("sw_search"))
+        self.search.set_width_chars(13)
+        self.search.set_valign(Gtk.Align.CENTER)
+        self.search.connect("search-changed", self._on_search)
+        bar.pack_end(self.search, False, False, 0)
+        self._tabs_short, self._tabs_need = False, 0
+        return bar
 
-    def _set_collapsed(self, collapsed: bool, save: bool = False):
-        """The sidebar opened out with the shelves' names (the default),
-        or folded to its icons, counts and update markers."""
-        self.collapsed = collapsed
-        ctx = self.side.get_style_context()
-        (ctx.add_class if collapsed else ctx.remove_class)("sw-collapsed")
-        self.side.set_size_request(84 if collapsed else 250, -1)
-        self.brand_titles.set_visible(not collapsed)
-        self.brand.set_halign(Gtk.Align.CENTER if collapsed else Gtk.Align.FILL)
-        self.brand.set_margin_start(0 if collapsed else 18)
-        if self.immutable_note is not None:
-            self.immutable_note.set_visible(not collapsed)
-        for cat, row in self.nav_rows.items():
-            row.sw_name.set_visible(not collapsed)
-            row.sw_line.set_orientation(Gtk.Orientation.VERTICAL if collapsed else Gtk.Orientation.HORIZONTAL)
-            row.sw_line.set_spacing(3 if collapsed else 12)
-            row.sw_line.set_halign(Gtk.Align.CENTER if collapsed else Gtk.Align.FILL)
-            # Folded, every row is as tall as one with a count under its
-            # icon, content centred - Overview, with no count, has its
-            # icon in the middle of the same-sized highlight.
-            row.sw_line.set_valign(Gtk.Align.CENTER)
-            row.set_size_request(-1, 54 if collapsed else -1)
-            row.set_tooltip_text(self._cat_title(cat) if collapsed else None)
-        btn = self.collapse_btn
-        child = btn.get_child()
-        if child is not None:
-            btn.remove(child)
-        icon = self._drawn_icon("panel-left-open-symbolic" if collapsed else "panel-left-close-symbolic", 18)
-        # in the middle of the button, its hover highlight round it
-        icon.set_halign(Gtk.Align.CENTER)
-        icon.set_valign(Gtk.Align.CENTER)
-        btn.add(icon)
-        btn.show_all()
-        btn.set_halign(Gtk.Align.CENTER if collapsed else Gtk.Align.START)
-        btn.set_margin_start(0 if collapsed else 14)
-        btn.set_tooltip_text(self._("sw_sidebar_expand" if collapsed else "sw_sidebar_collapse"))
-        if save:
-            self.app.settings["shipwright_sidebar_open"] = not collapsed
-            save_settings(self.app.settings)
+    def _fit_tabs(self, _room, alloc):
+        """Where the pages' names don't fit (a small window, a long
+        language) only the page shown keeps its name, the rest their icons."""
+        if not self._tabs_short:
+            self._tabs_need = self.nav.get_preferred_width()[1]
+        short = self._tabs_need > alloc.width
+        if short != self._tabs_short:
+            self._tabs_short = short
+            GLib.idle_add(self._name_tabs)
+
+    def _name_tabs(self) -> bool:
+        if not self.closed:
+            now = self.nav.get_selected_row()
+            for cat, row in self.nav_rows.items():
+                row.sw_name.set_visible(not self._tabs_short or row is now)
+        return False
 
     def _cat_title(self, cat: str) -> str:
         if cat == "inspection":
@@ -1029,43 +1077,192 @@ class Shipwright:
             return self._("fo_title")
         if cat == "launchers":
             return self._("sources_header_launchers")
-        return self._(f"sw_group_{cat}" if cat != "overview" else "sw_overview")
+        if cat == "all":
+            return self._("nl_everything")
+        return self._(f"sw_group_{cat}" if cat != "overview" else "nl_the_ship")
 
-    def _header(self) -> Gtk.Box:
-        head = Gtk.Box(spacing=16)
+    def _deck(self) -> Gtk.Overlay:
+        """The ship over the whole window; what's to do floats on the water,
+        and a shelf slides in from the right when its part is pressed."""
+        from plunderhub.ui.ship_scene import ShipScene
+        deck = Gtk.Overlay()
+        self.ship = ShipScene({**CATEGORY_ICONS}, self._on_part)
+        deck.add(self.ship)
+        self.overview_scroller = self._scroll(self._overview_page())
+        self.overview_scroller.get_vadjustment().connect("value-changed", self._on_scrolled)
+
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        words.get_style_context().add_class("sw-ship-todo")
+        words.set_halign(Gtk.Align.START)
+        words.set_valign(Gtk.Align.START)
+        words.set_margin_start(30)
+        words.set_margin_top(24)
+        self.ship_title.set_line_wrap(True)
+        self.ship_title.set_max_width_chars(18)
+        words.pack_start(self.ship_title, False, False, 0)
+        self.ship_hint = Gtk.Label(xalign=0)
+        self.ship_hint.set_line_wrap(True)
+        self.ship_hint.set_max_width_chars(28)
+        words.pack_start(self.ship_hint, False, False, 0)
+        self.words = words
+        words.connect("size-allocate", lambda _w, a: self.ship.set_head(a.height + words.get_margin_top()))
+        self.ship.connect("size-allocate", lambda *_a: GLib.idle_add(self._words_fit))
+        if self.immutable:
+            note = Gtk.Label(label=self._("sw_immutable_note").format(system=self.immutable), xalign=0)
+            note.set_line_wrap(True)
+            note.set_max_width_chars(44)
+            words.pack_start(note, False, False, 6)
+            self.immutable_note = note
+        deck.add_overlay(words)
+        deck.set_overlay_pass_through(words, True)
+
+        self.dock_revealer = Gtk.Revealer()
+        self.dock_revealer.set_transition_type(Gtk.RevealerTransitionType.CROSSFADE)
+        self.dock_revealer.set_transition_duration(160)
+        self.dock_revealer.set_reveal_child(True)
+        self.dock_revealer.set_valign(Gtk.Align.END)
+        self.dock_revealer.add(self.dock)
+        deck.add_overlay(self.dock_revealer)
+        self.pg_btn = self._sister_link()
+        if self.pg_btn is not None:
+            deck.add_overlay(self.pg_btn)
+
+        drawer = Drawer()
+        drawer.get_style_context().add_class("sw-drawer")
+        head = Gtk.Box(spacing=10)
         head.set_margin_start(28)
-        head.set_margin_end(28)
-        head.set_margin_top(22)
-        head.set_margin_bottom(14)
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        self.page_title = Gtk.Label(xalign=0)
-        self.page_title.get_style_context().add_class("settings-page-title")
-        self.page_sub = Gtk.Label(xalign=0)
-        self.page_sub.set_line_wrap(True)
-        self.page_sub.set_max_width_chars(60)
-        self.page_sub.get_style_context().add_class("settings-page-sub")
-        texts.pack_start(self.page_title, False, False, 0)
-        texts.pack_start(self.page_sub, False, False, 0)
-        head.pack_start(texts, True, True, 0)
-        self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text(self._("sw_search"))
-        self.search.set_width_chars(22)
-        self.search.set_valign(Gtk.Align.CENTER)
-        self.search.connect("search-changed", self._on_search)
-        # closed from the top-right corner
-        self.close_btn = Gtk.Button()
-        self.close_btn.get_style_context().add_class("about-close")
-        cross = self._drawn_icon("window-close-symbolic", 16)
-        cross.set_halign(Gtk.Align.CENTER)
-        cross.set_valign(Gtk.Align.CENTER)
-        self.close_btn.add(cross)
-        self.close_btn.set_valign(Gtk.Align.CENTER)
-        self.close_btn.set_focus_on_click(False)
-        self.close_btn.set_tooltip_text(self._("close_btn"))
-        self.close_btn.connect("clicked", lambda *_: self.close())
-        head.pack_end(self.close_btn, False, False, 0)
-        head.pack_end(self.search, False, False, 0)
-        return head
+        head.set_margin_end(18)
+        head.set_margin_top(18)
+        head.set_margin_bottom(6)
+        self.drawer_head = head
+        head.pack_start(self.chips_box, True, True, 0)
+        self.drawer_close = Gtk.Button()
+        self.drawer_close.get_style_context().add_class("about-close")
+        self.drawer_close.add(Gtk.Label(label="›"))
+        self.drawer_close.set_valign(Gtk.Align.CENTER)
+        self.drawer_close.set_focus_on_click(False)
+        self.drawer_close.set_tooltip_text(self._("nl_back_to_ship"))
+        self.drawer_close.connect("clicked", lambda *_: self.goto("overview"))
+        head.pack_end(self.drawer_close, False, False, 0)
+        drawer.pack_start(head, False, False, 0)
+        drawer.pack_start(self.stack, True, True, 0)
+        self.drawer = drawer
+        self._shelf_before = None
+        self.drawer_revealer = Gtk.Revealer()
+        self.drawer_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_LEFT)
+        self.drawer_revealer.set_transition_duration(260)
+        self.drawer_revealer.set_halign(Gtk.Align.END)
+        self.drawer_revealer.add(drawer)
+        deck.add_overlay(self.drawer_revealer)
+        self.deck = deck
+        return deck
+
+    def _on_part(self, cat: str):
+        """A part of the ship was pressed: its shelf, or shut again."""
+        self.goto("overview" if self.shelf == cat else cat)
+
+    def _open_shelf(self, which: Optional[str]):
+        """The drawer with one shelf, with every shelf ("all"), or shut (None)."""
+        self.shelf = which
+        self.pointed = None
+        self.ship.set_open(which if which in TILE_CATEGORIES else None)
+        if which is not None:
+            one = which in TILE_CATEGORIES
+            for section in self.sections.values():
+                section.sw_flow.set_min_children_per_line(1 if one else 2)
+                section.sw_flow.set_max_children_per_line(1 if one else 2)
+            for tiles in self.tiles.values():
+                for tile in tiles:
+                    tile.about.set_visible(one and tile.is_ancestor(self.overview_box))
+            self._apply_filter()
+            self.overview_scroller.get_vadjustment().set_value(0)
+        self._lay_out()
+
+    def _lay_out(self):
+        """The drawer for what's shown, the ship turned to it, the words on the sky."""
+        page, which = self.page, self.shelf
+        on_page = page != "overview"
+        shown = on_page or which is not None
+        inset = 0
+        room = self.deck.get_allocated_width()
+        if room <= 1:
+            room = self.dialog.get_size()[0]
+        # a small or much enlarged screen: what's to be read and pressed comes before the ship
+        small = room < 1000
+        self.search.set_width_chars(8 if small else 13)
+        if shown:
+            width = 480 if which in TILE_CATEGORIES and not on_page else max(620, int(room * 0.62))
+            self.drawer_head.set_visible(not on_page)
+            if page == "fleet" or small and (on_page or which == "all"):
+                width = room            # a long form: all the room is its own
+            self.drawer.set_wide(width)
+            inset = min(room, self.drawer.get_preferred_width()[0])
+        view = PAGE_VIEWS.get(page, "rest") if on_page else which if which in TILE_CATEGORIES else "rest"
+        # beside a part of the ship its shelf slides in as she turns; a page melts in, and out with the picture behind it
+        shelf = not on_page and (which in TILE_CATEGORIES or which is None and self._shelf_before in TILE_CATEGORIES)
+        self._shelf_before = None if on_page else which
+        kind = Gtk.RevealerTransitionType
+        self.drawer_revealer.set_transition_type(kind.SLIDE_LEFT if shelf else kind.CROSSFADE if shown else kind.NONE)
+        going = self.drawer_revealer.get_reveal_child() and not shown and not shelf and self.drawer.get_mapped()
+        self.ship.leaving = self.drawer if going else None
+        self.ship.show_view(view, inset, not on_page)
+        self.ship.leaving = None
+        self.drawer_revealer.set_reveal_child(shown)
+        self.dock_revealer.set_reveal_child(not shown)
+        self._fit_sister()
+        _ = self._
+        if on_page:
+            self.ship_title.set_text(self._cat_title(page))
+            self.ship_hint.set_text(self.proton_page.SUB if page == "protons" else _("bg_sub") if page == "bilge"
+                                    else _("fo_sub") if page == "fleet" else _(f"sw_cat_sub_{page}"))
+        else:
+            self.ship_hint.set_text(_("nl_ship_hint"))
+            self._update_heroes()
+        # beside a shelf the ship's labels stand there
+        self.words.set_visible(not shown and not self.ship.low() or on_page and self.deck.get_allocated_width() - inset > 330)
+        if self.immutable:
+            self.immutable_note.set_visible(not shown)
+
+    def _fit_dock(self):
+        """The cards under the ship, in a small window only those with something
+        to do and Proton: the inspection has its tab, PlunderGear is on the System shelf."""
+        _, width = self._, self.dialog.get_size()[0]
+        waiting = self.rec_card.get_visible() + bool(self.updates)
+        crowd = waiting == 2 and width < 1400 or waiting == 1 and width < 1100
+        fix = self.strip_fix.get_visible()
+        self.strip.set_visible(fix or not crowd)
+        tight = crowd and fix
+        for card in (self.rec_card, self.update_card, self.proton_card):
+            card.mark.set_visible(not tight)
+        self.strip_look.set_label("›" if tight else _("sw_open") + "  ›")
+        self.proton_btn.set_label("›" if tight else _("sw_open") + "  ›")
+        self._fit_sister()
+
+    def _words_fit(self):
+        """The words on the sky, once the ship's room is known."""
+        width = self.dialog.get_size()[0] if not self.closed else 0
+        if width and width != getattr(self, "_dock_for", None):
+            self._dock_for = width
+            self._fit_dock()
+        if not self.closed and self.page == "overview" and self.shelf is None:
+            fits = not self.ship.low()
+            if self.words.get_visible() != fits:
+                self.words.set_visible(fits)
+        return False
+
+    def _look(self, cat: str):
+        """The pointer (or the keyboard) is on a tile of the whole list: the
+        ship turns to its part - once it stays there, not at every tile passed."""
+        if self.shelf != "all" or self.page != "overview" or cat == self.pointed:
+            return
+        self.pointed = cat
+
+        def turn():
+            if not self.closed and self.pointed == cat and self.shelf == "all" and self.page == "overview":
+                self.ship.set_open(cat)
+                self.ship.show_view(cat)
+            return False
+        GLib.timeout_add(140, turn)
 
     @staticmethod
     def _flow() -> Gtk.FlowBox:
@@ -1142,6 +1339,36 @@ class Shipwright:
             widget.show_all()
         return card
 
+    @staticmethod
+    def _ship_card(icon: str, words: Gtk.Label, button: Gtk.Button, sub: Optional[Gtk.Label] = None) -> Gtk.Box:
+        """Something to do, on the water: an icon, a line and its button."""
+        card = Gtk.Box(spacing=14)
+        card.get_style_context().add_class("sw-dock-card")
+        mark = _bare_icon(icon, 26)
+        mark.set_valign(Gtk.Align.CENTER)
+        card.pack_start(mark, False, False, 0)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        texts.set_valign(Gtk.Align.CENTER)
+        words.set_ellipsize(Pango.EllipsizeMode.END)
+        words.set_max_width_chars(30)
+        words.get_style_context().add_class("sw-strip-title")
+        texts.pack_start(words, False, False, 0)
+        if sub is not None:
+            sub.set_ellipsize(Pango.EllipsizeMode.END)
+            sub.set_max_width_chars(30)
+            sub.get_style_context().add_class("settings-row-sub")
+            texts.pack_start(sub, False, False, 0)
+        card.pack_start(texts, True, True, 0)
+        button.set_valign(Gtk.Align.CENTER)
+        button.set_focus_on_click(False)
+        card.pack_end(button, False, False, 0)
+        card.mark = mark
+        card.set_no_show_all(True)
+        mark.show()
+        texts.show_all()
+        button.show_all()
+        return card
+
     def _overview_page(self) -> Gtk.Box:
         """Everything on one list: the inspection in a line, cards only
         for what's waiting (the missing part of the Recommended kit,
@@ -1150,9 +1377,17 @@ class Shipwright:
         _ = self._
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
 
+        self.ship_title = Gtk.Label(xalign=0)
+        self.ship_title.get_style_context().add_class("sw-ship-title")
+        # what there is to do, floating on the water under the ship
+        self.dock = todo = Gtk.Box(spacing=14)
+        todo.get_style_context().add_class("sw-ship-todo")
+        for side in ("start", "end", "bottom"):
+            getattr(todo, f"set_margin_{side}")(24)
+        todo.set_halign(Gtk.Align.CENTER)       # as wide as what they say, together in the middle
+
         # the Ship inspection at a glance - a card of its own only with warnings
         strip = Gtk.Box(spacing=14)
-        strip.get_style_context().add_class("sw-strip")
         ring = Gtk.DrawingArea()
         ring.set_size_request(40, 40)
         ring.set_valign(Gtk.Align.CENTER)
@@ -1167,17 +1402,20 @@ class Shipwright:
         self.strip_title = t
         self.score_text = Gtk.Label(label=_("insp_running"), xalign=0)
         self.score_text.set_ellipsize(Pango.EllipsizeMode.END)
+        self.score_text.set_max_width_chars(36)
         self.score_text.get_style_context().add_class("settings-row-sub")
         texts.pack_start(t, False, False, 0)
         texts.pack_start(self.score_text, False, False, 0)
-        strip.pack_start(texts, True, True, 0)
-        look = Gtk.Button(label=_("sw_open_inspection") + "  ›")
+        look = Gtk.Button(label=_("sw_open") + "  ›")
         look.get_style_context().add_class("sw-link")
         look.set_relief(Gtk.ReliefStyle.NONE)
         look.set_focus_on_click(False)
         look.set_valign(Gtk.Align.CENTER)
         look.connect("clicked", lambda *_: self.goto("inspection"))
-        strip.pack_end(look, False, False, 0)
+        acts = Gtk.Box(spacing=6)
+        acts.pack_start(look, False, False, 0)
+        strip.pack_start(texts, True, True, 0)
+        strip.pack_end(acts, False, False, 0)
         self.strip_look = look
         # with warnings: fixed from right here
         self.strip_fix = self.app._dialog_button(_("insp_fix"), "accent")
@@ -1186,29 +1424,38 @@ class Shipwright:
         self.strip_fix.connect("clicked", lambda *_: self._run_fixes(self._fixable()))
         self.strip_fix.get_child().show_all()
         self.strip_fix.set_no_show_all(True)
-        strip.pack_end(self.strip_fix, False, False, 0)
+        acts.pack_start(self.strip_fix, False, False, 0)
+        acts.reorder_child(self.strip_fix, 0)
         self.strip = strip
-        box.pack_start(strip, False, False, 0)
-        self.pg_card = self._sister_card()
-        if self.pg_card is not None:
-            box.pack_start(self.pg_card, False, False, 0)
 
         # the Recommended kit - while some of it is missing
+        self.rec_title = Gtk.Label(label=_("nl_kit_missing"), xalign=0)
         self.rec_sub = Gtk.Label(xalign=0)
         self.rec_btn = self.app._dialog_button(_("sw_recommended_pick"), "accent")
-        self.rec_btn.connect("clicked", lambda *_: self._pick_recommended())
-        self.rec_card = self._hero("sparkles-symbolic", Gtk.Label(label=_("sw_recommended"), xalign=0),
-                                   self.rec_sub, self.rec_btn)
-        box.pack_start(self.rec_card, False, False, 0)
+        # straight to installing: what's missing is named beside it (user 12-29: few steps)
+        self.rec_btn.connect("clicked", lambda *_: self.run_keys(self._missing_recommended(), "install"))
+        self.rec_card = self._ship_card("package-symbolic", self.rec_title, self.rec_btn, self.rec_sub)
+        todo.pack_start(self.rec_card, True, True, 0)
 
         # updates, while some wait
         self.update_card_title = Gtk.Label(xalign=0)
         self.update_card_sub = Gtk.Label(xalign=0)
         self.update_card_btn = self.app._dialog_button(self._update_label(None), "accent")
         self.update_card_btn.connect("clicked", lambda *_: self._run_updates(list(self.updates)))
-        self.update_card = self._hero("view-refresh-symbolic", self.update_card_title,
-                                      self.update_card_sub, self.update_card_btn)
-        box.pack_start(self.update_card, False, False, 0)
+        self.update_card = self._ship_card("view-refresh-symbolic", self.update_card_title, self.update_card_btn, self.update_card_sub)
+        todo.pack_start(self.update_card, True, True, 0)
+        strip.get_style_context().add_class("sw-dock-card")
+        todo.pack_start(strip, True, True, 0)
+        # Proton, what every Windows game runs on (user 12-29: as near as the inspection)
+        self.proton_sub = Gtk.Label(xalign=0)
+        self.proton_btn = Gtk.Button(label=_("sw_open") + "  ›")
+        self.proton_btn.get_style_context().add_class("sw-link")
+        self.proton_btn.set_relief(Gtk.ReliefStyle.NONE)
+        self.proton_btn.connect("clicked", lambda *_: self.goto("protons"))
+        self.proton_card = self._ship_card("wine-symbolic", Gtk.Label(label=self._cat_title("protons"), xalign=0),
+                                           self.proton_btn, self.proton_sub)
+        self.proton_card.show()
+        todo.pack_start(self.proton_card, True, True, 0)
 
         chips = Gtk.Box(spacing=8)
         chips.set_margin_top(6)
@@ -1223,8 +1470,7 @@ class Shipwright:
             chips.pack_start(chip, False, False, 0)
             self.chips[key] = chip
         self.chips["updates"].set_no_show_all(True)
-        box.pack_start(chips, False, False, 0)
-        self.chips_box = chips
+        self.chips_box = chips      # on the drawer's head, over the list
 
         for cat in TILE_CATEGORIES:
             box.pack_start(self._section(cat), False, False, 0)
@@ -1265,9 +1511,22 @@ class Shipwright:
         return False
 
     def _inspection_page(self) -> Gtk.Box:
+        """How the ship stands, large, then every check as its own card -
+        what needs a hand first."""
         _ = self._
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        buttons = Gtk.Box(spacing=8)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        top = Gtk.Box(spacing=20)
+        top.get_style_context().add_class("sw-page-hero")
+        ring = Gtk.DrawingArea()
+        ring.set_size_request(76, 76)
+        ring.set_valign(Gtk.Align.CENTER)
+        ring.connect("draw", self._draw_score)
+        self.page_ring = ring
+        top.pack_start(ring, False, False, 0)
+        self.inspect_head = Gtk.Label(label=_("insp_running"), xalign=0)
+        self.inspect_head.set_line_wrap(True)
+        self.inspect_head.get_style_context().add_class("bg-status-title")
+        top.pack_start(self.inspect_head, True, True, 0)
         self.fix_all = self.app._dialog_button(_("sw_fix_all"), "accent")
         self.fix_all.connect("clicked", lambda *_: self._run_fixes(self._fixable()))
         # only there while something can be fixed
@@ -1275,11 +1534,11 @@ class Shipwright:
         self.fix_all.set_no_show_all(True)
         self.inspect_again = self.app._dialog_button(_("insp_again"), "ghost")
         self.inspect_again.connect("clicked", lambda *_: self._run_inspection())
-        buttons.pack_start(self.inspect_again, False, False, 0)
-        buttons.pack_start(self.fix_all, False, False, 0)
-        box.pack_start(buttons, False, False, 0)
-        self.inspect_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self.inspect_card.get_style_context().add_class("settings-card")
+        for b in (self.fix_all, self.inspect_again):
+            b.set_valign(Gtk.Align.CENTER)
+            top.pack_end(b, False, False, 0)
+        box.pack_start(top, False, False, 0)
+        self.inspect_card = CardGrid()
         box.pack_start(self.inspect_card, False, False, 0)
         return box
 
@@ -1329,7 +1588,7 @@ class Shipwright:
         """A page - or a shelf, which is a stretch of the overview's list."""
         if page not in self.nav_rows:
             return
-        if page not in TILE_CATEGORIES and page != "overview" and self.search.get_text():
+        if page != "all" and self.search.get_text():
             self.search.set_text("")
         row = self.nav_rows[page]
         if self.nav.get_selected_row() is not row:
@@ -1351,15 +1610,21 @@ class Shipwright:
     def _on_nav(self, _list, row):
         if row is None or self._spying:
             return
-        page = "overview" if row.page in TILE_CATEGORIES else row.page
+        page = "overview" if row.page in TILE_CATEGORIES or row.page == "all" else row.page
+        if page == self.page == "overview" and row.page != "overview":
+            self.stack.set_visible_child_name("overview")
         if page != self.page:
             # what was picked on the other page isn't carried over
             self._clear()
             self._show_page(page)
-        if row.page in TILE_CATEGORIES:
-            self._scroll_to_section(row.page)
-        elif row.page == "overview":
-            self._animate_scroll(self.overview_scroller.get_vadjustment(), 0)
+        if page == "overview":
+            self._open_shelf(None if row.page == "overview" else row.page)
+        else:
+            self.shelf = None
+            self.ship.set_open(None)
+            self._lay_out()
+        if self._tabs_short:
+            self._name_tabs()
 
     def _show_page(self, page: str):
         _ = self._
@@ -1371,32 +1636,12 @@ class Shipwright:
             self.fleet_page.show_all()
             for b in (self.fleet_page.undo_btn,) if self.fleet_page.tab is not None else ():
                 b.set_visible(False)
-        self.stack.set_visible_child_name(page)
-        self.page_title.set_text(_("sw_headline") if page == "overview" else self._cat_title(page))
-        self.page_sub.set_text(self.proton_page.SUB if page == "protons" else _("bg_sub") if page == "bilge"
-                               else _("fo_sub") if page == "fleet" else _(f"sw_cat_sub_{page}"))
+        # going back to the ship the drawer leaves with what it showed
+        if page != "overview" or self.nav.get_selected_row() is not self.nav_rows["overview"]:
+            self.stack.set_visible_child_name(page)
         self._update_action_bar()
 
     # --- the list: jumping to a shelf, the sidebar following the scrolling ----------------
-
-    def _section_top(self, cat: str) -> Optional[int]:
-        coords = self.sections[cat].translate_coordinates(self.overview_box, 0, 0)
-        return None if coords is None else coords[1]
-
-    def _scroll_to_section(self, cat: str):
-        if not self.sections[cat].get_visible():
-            return
-        if self.overview_box.get_allocated_height() <= 1:
-            # not laid out yet (just opened)
-            GLib.idle_add(lambda: (self._scroll_to_section(cat), False)[1])
-            return
-        adj = self.overview_scroller.get_vadjustment()
-        top = self._section_top(cat)
-        if top is None:
-            return
-        target = max(adj.get_lower(), min(top - 6, adj.get_upper() - adj.get_page_size()))
-        self._nav_target = (cat, target)
-        self._animate_scroll(adj, target)
 
     def _animate_scroll(self, adj: Gtk.Adjustment, target: float, ms: int = 260):
         """Glides to target, easing out."""
@@ -1417,30 +1662,13 @@ class Shipwright:
         self._scroll_anim = GLib.timeout_add(16, step)
 
     def _on_scrolled(self, adj):
-        """The sidebar marks the shelf at the top of the view - or the one
-        just jumped to, when the list can't scroll it all the way up."""
-        if self.page != "overview" or self.closed:
+        """With every shelf in the drawer, the ship shows the part whose
+        shelf is stood on by keyboard (the pointer: Tile)."""
+        if self.shelf != "all" or self.closed:
             return
-        value = adj.get_value()
-        stood = self._stood_on_shelf()
-        if stood is not None:
-            # the keyboard or a controller is on the list: its shelf, not the scroll's
-            current = stood
-        elif self._nav_target and abs(value - self._nav_target[1]) < 2:
-            current = self._nav_target[0]
-        else:
-            if self._nav_target and self._scroll_anim is None:
-                self._nav_target = None
-            current = "overview"
-            for cat in TILE_CATEGORIES:
-                top = self._section_top(cat) if self.sections[cat].get_visible() else None
-                if top is not None and top - 40 <= value:
-                    current = cat
-        row = self.nav_rows[current]
-        if self.nav.get_selected_row() is not row:
-            self._spying = True
-            self.nav.select_row(row)
-            self._spying = False
+        current = self._stood_on_shelf()
+        if current in TILE_CATEGORIES:
+            self._look(current)
 
     def _stood_on_shelf(self) -> Optional[str]:
         """The shelf of what the focus is on in the list (the cards and
@@ -1451,17 +1679,14 @@ class Shipwright:
         return getattr(focus, "sw_cat", None) or "overview"
 
     def _mark_stood_shelf(self):
-        cat = self._stood_on_shelf()
-        if cat is not None and cat in self.nav_rows and self.nav.get_selected_row() is not self.nav_rows[cat]:
-            self._spying = True
-            self.nav.select_row(self.nav_rows[cat])
-            self._spying = False
+        if self.shelf == "all":
+            self._on_scrolled(self.overview_scroller.get_vadjustment())
 
     # --- searching and the filters --------------------------------------------------------
 
     def _on_search(self, entry):
-        if self.page != "overview":
-            self.goto("overview")
+        if entry.get_text().strip() and (self.page != "overview" or self.shelf != "all"):
+            self.goto("all")
         self._apply_filter()
 
     def _on_chip(self, chip, key: str):
@@ -1493,18 +1718,16 @@ class Shipwright:
     def _apply_filter(self):
         """Shows what the search and the filter let through; shelves left
         empty go, and so do the cards above while searching."""
-        searching = bool(self.search.get_text().strip())
         any_shown = False
         for cat, section in self.sections.items():
             shown = False
             for child in section.sw_flow.get_children():
-                visible = self._shown(child.get_child().item)
+                visible = self.shelf in (None, "all", cat) and self._shown(child.get_child().item)
                 child.set_visible(visible)
                 shown = shown or visible
             section.set_visible(shown)
             any_shown = any_shown or shown
         self.list_empty.set_visible(not any_shown)
-        self.strip.set_visible(not searching)
         self._update_heroes()
 
     # --- picking ----------------------------------------------------------------------
@@ -1635,10 +1858,6 @@ class Shipwright:
         return [k for k in RECOMMENDED if k in self.items and k in self.states and not self._installed(k)
                 and not self.states[k].get("unavailable")]
 
-    def _pick_recommended(self):
-        for key in self._missing_recommended():
-            self.set_selected(key, True)
-
     def _clear(self):
         for key in list(self.selected):
             self.set_selected(key, False)
@@ -1681,16 +1900,19 @@ class Shipwright:
         """The cards above the list and the shelves' Pick missing - each
         only while it has something to do."""
         _ = self._
-        searching = bool(self.search.get_text().strip())
         missing = self._missing_recommended()
-        unpicked = [k for k in missing if k not in self.selected]
-        self.rec_card.set_visible(bool(missing) and not searching)
+        self.rec_card.set_visible(bool(missing))
         if missing:
             names = ", ".join(self.items[k].name for k in missing)
-            self.rec_sub.set_text(_("sw_recommended_missing").format(n=len(missing), names=names))
-            self._set_label(self.rec_btn, _("sw_recommended_pick_n").format(n=len(unpicked)))
-        self.rec_btn.set_visible(bool(unpicked))
-        self.update_card.set_visible(bool(self.updates) and not searching)
+            self.rec_sub.set_text(names)
+            self._set_label(self.rec_btn, f"{_('install_btn')} ({len(missing)})")
+        self.rec_btn.set_visible(bool(missing))
+        self.rec_btn.set_sensitive(not self.busy)
+        if self.page in ("", "overview"):
+            self.ship_title.set_text(_("nl_ship_fit") if missing else _("nl_ship_updates") if self.updates
+                                     else _("nl_ship_ready"))
+        self.update_card.set_visible(bool(self.updates))
+        self._fit_dock()
         for section in self.sections.values():
             section.sw_pick.set_visible(any(
                 c.get_visible() and c.get_child().item.key in self.states
@@ -1699,49 +1921,45 @@ class Shipwright:
 
     # --- state --------------------------------------------------------------------------
 
-    def _sister_card(self) -> Optional[Gtk.Box]:
-        """PlunderGear, from the same makers (user 12-10): in sight, not pushy - one
-        slim line under the inspection, only where it works (Arch + KDE,
-        tools.offered). It can't be put away (user 12-10: no x)."""
-        _ = self._
+    def _sister_link(self) -> Optional[Gtk.Button]:
+        """PlunderGear, from the same makers: its name in the corner of the
+        water, no more (user 12-29: it isn't that important) - only where it
+        works (Arch + KDE, tools.offered). It's on the System shelf too."""
         if "plundergear" not in self.items:
             return None
-        row = Gtk.Box(spacing=14)
-        row.get_style_context().add_class("sw-strip")
-        logo = _item_icon(self.items["plundergear"], 40)
-        logo.set_valign(Gtk.Align.CENTER)
-        row.pack_start(logo, False, False, 0)
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        texts.set_valign(Gtk.Align.CENTER)
-        title = Gtk.Label(label=_("sw_pg_title"), xalign=0)
-        title.set_ellipsize(Pango.EllipsizeMode.END)
-        title.get_style_context().add_class("sw-strip-title")
-        self.pg_sub = Gtk.Label(label=_("sw_pg_sub"), xalign=0)
-        self.pg_sub.set_ellipsize(Pango.EllipsizeMode.END)
-        self.pg_sub.get_style_context().add_class("settings-row-sub")
-        texts.pack_start(title, False, False, 0)
-        texts.pack_start(self.pg_sub, False, False, 0)
-        row.pack_start(texts, True, True, 0)
-        self.pg_btn = Gtk.Button(label=_("sw_pg_look") + "  ›")
-        self.pg_btn.get_style_context().add_class("sw-link")
-        self.pg_btn.set_relief(Gtk.ReliefStyle.NONE)
-        self.pg_btn.set_focus_on_click(False)
-        self.pg_btn.set_valign(Gtk.Align.CENTER)
-        self.pg_btn.connect("clicked", lambda *_: self._open(self.items["plundergear"])
-                            if self._installed("plundergear") else self.show_card("plundergear"))
-        row.pack_end(self.pg_btn, False, False, 0)
-        return row
+        link = Gtk.Button()
+        link.get_style_context().add_class("sw-sister")
+        link.set_relief(Gtk.ReliefStyle.NONE)
+        link.set_focus_on_click(False)
+        line = Gtk.Box(spacing=7)
+        line.pack_start(_item_icon(self.items["plundergear"], 20), False, False, 0)
+        line.pack_start(Gtk.Label(label="PlunderGear"), False, False, 0)
+        link.add(line)
+        link.set_halign(Gtk.Align.END)
+        link.set_valign(Gtk.Align.END)
+        link.set_margin_end(18)
+        link.set_margin_bottom(12)
+        line.show_all()
+        link.set_no_show_all(True)          # shown by _fit_sister alone
+        link.connect("clicked", lambda *_: self._open(self.items["plundergear"])
+                     if self._installed("plundergear") else self.show_card("plundergear"))
+        return link
 
-    def _refresh_sister_card(self):
-        if getattr(self, "pg_card", None) is None or "plundergear" not in self.states:
-            return
-        here = self._installed("plundergear")
-        _ = self._
-        self.pg_sub.set_text(_("sw_pg_sub_installed") if here else _("sw_pg_sub"))
-        self.pg_btn.set_label((_("sw_open") if here else _("sw_pg_look")) + "  ›")
+    def _fit_sister(self):
+        """In the corner only where the cards under the ship leave it alone."""
+        if self.pg_btn is not None and self.pg_btn.get_child() is not None:       # None: the window was closed meanwhile
+            room = (self.dialog.get_size()[0] - self.dock.get_preferred_width()[1]) / 2
+            self.pg_btn.set_visible(self.dock_revealer.get_reveal_child()
+                                    and room > self.pg_btn.get_child().get_preferred_width()[1] + 48)     # a hidden button measures 0
+
+    def proton_told(self, status: Dict):
+        """The Proton page's line, on its card under the ship."""
+        parts = status["line"].split("  ·  ")
+        while len(parts) > 1 and len("  ·  ".join(parts)) > 32:
+            parts.pop()         # the version first; the rest is on the page
+        self.proton_sub.set_text("  ·  ".join(parts))
 
     def _refresh_tiles(self):
-        self._refresh_sister_card()
         for tiles in self.tiles.values():
             for tile in tiles:
                 tile.refresh()
@@ -1769,7 +1987,10 @@ class Shipwright:
                 self.cat_tiles[cat].set_text(text)
             total += len(items)
             installed += have
+        # no "3/5" on the ship: it read as if everything were to be installed (user 12-29)
+        self.ship.set_shelves({cat: self._cat_title(cat) for cat in TILE_CATEGORIES if self._in(cat)})
         self.summary.set_text(_("sw_summary").format(n=installed, total=total))
+        self._set_badge("all", str(total))
         # its icon says what they are: just how many, in the accent
         updates_badge = self._set_badge("updates", str(len(self.updates)) if self.updates else "")
         updates_badge.get_style_context().add_class("sw-nav-accent")
@@ -1956,7 +2177,7 @@ class Shipwright:
             return
         if item.launcher:
             self.focus = None
-        self.goto("overview")
+        self.goto(item.category)
         if not item.launcher:
             self.set_selected(item.key, True)
         tile = next((t for t in self.tiles.get(item.key, []) if t.is_ancestor(self.overview_box)), None)
@@ -1984,11 +2205,7 @@ class Shipwright:
         card = self.inspect_card
         for child in card.get_children():
             child.destroy()
-        waiting = Gtk.Label(label=self._("insp_running"), xalign=0)
-        waiting.get_style_context().add_class("settings-row-sub")
-        waiting.get_style_context().add_class("settings-row")
-        card.pack_start(waiting, False, False, 0)
-        card.show_all()
+        self.inspect_head.set_text(self._("insp_running"))
         self.inspect_again.set_sensitive(False)
         self.fix_all.set_sensitive(False)
 
@@ -2017,39 +2234,10 @@ class Shipwright:
         card = self.inspect_card
         for child in card.get_children():
             child.destroy()
-        passed = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         n_passed = 0
         for check in sorted(checks, key=lambda c: {inspection.WARN: 0, inspection.INFO: 1}.get(c.status, 2)):
-            row = self._check_row(check)
-            if check.status == inspection.OK:
-                self._add_row(passed, row)
-                n_passed += 1
-            else:
-                self._add_row(card, row)
-        if n_passed:
-            revealer = Gtk.Revealer()
-            revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-            revealer.add(passed)
-            toggle = Gtk.Button()
-            toggle.set_relief(Gtk.ReliefStyle.NONE)
-            toggle.get_style_context().add_class("settings-row")
-            toggle.get_style_context().add_class("insp-passed")
-            inner = Gtk.Box(spacing=10)
-            inner.pack_start(self._drawn_icon("emblem-ok-symbolic", 16), False, False, 0)
-            label = Gtk.Label(label=_("insp_passed").format(n=n_passed), xalign=0)
-            label.get_style_context().add_class("settings-status-on")
-            inner.pack_start(label, True, True, 0)
-            chevron = Gtk.Label(label="▾")
-            inner.pack_end(chevron, False, False, 0)
-            toggle.add(inner)
-
-            def flip(_b):
-                shown = not revealer.get_reveal_child()
-                revealer.set_reveal_child(shown)
-                chevron.set_text("▴" if shown else "▾")
-            toggle.connect("clicked", flip)
-            self._add_row(card, toggle)
-            card.pack_start(revealer, False, False, 0)
+            card.put(self._check_row(check), "sw-cell-warn" if check.status == inspection.WARN else None)
+            n_passed += check.status == inspection.OK
         card.show_all()
         self.inspect_again.set_sensitive(True)
         fixable = self._fixable()
@@ -2069,9 +2257,12 @@ class Shipwright:
             self.strip_title.set_text(_("insp_title"))
             self.score_text.set_text(_("insp_passed").format(n=n_passed))
         self.strip_fix.set_visible(bool(warnings and fixable))
+        self._fit_dock()
         self.strip_fix.set_sensitive(not self.busy)
         self._set_label(self.strip_fix, _("insp_fix") if len(fixable) == 1 else _("sw_fix_all_n").format(n=len(fixable)))
         self.score_ring.queue_draw()
+        self.page_ring.queue_draw()
+        self.inspect_head.set_text(_("insp_summary_warn").format(n=warnings) if warnings else _("insp_passed").format(n=n_passed))
         ctx = self.strip.get_style_context()
         (ctx.add_class if warnings else ctx.remove_class)("sw-strip-warn")
         self._update_counts()
@@ -2092,7 +2283,8 @@ class Shipwright:
         _ = self._
         row = Gtk.Box(spacing=14)
         row.get_style_context().add_class("settings-row")
-        tile = _icon_tile(STATUS_ICONS[check.status], 42, AMBER if check.status == inspection.WARN else None)
+        tile = _bare_icon(STATUS_ICONS[check.status], 26, AMBER if check.status == inspection.WARN else None)
+        tile.set_valign(Gtk.Align.CENTER)
         if check.status == inspection.INFO:
             tile.set_opacity(0.6)
         row.pack_start(tile, False, False, 0)
@@ -2100,18 +2292,18 @@ class Shipwright:
         texts.set_valign(Gtk.Align.CENTER)
         title = Gtk.Label(label=_(check.title_key).format(**check.args), xalign=0)
         title.set_line_wrap(True)       # a long card name mustn't widen the window
-        title.set_max_width_chars(60)
+        title.set_max_width_chars(28)
         title.get_style_context().add_class("settings-row-title")
         texts.pack_start(title, False, False, 0)
         text = Gtk.Label(label=_(check.text_key).format(**check.args), xalign=0)
         text.set_line_wrap(True)
-        text.set_max_width_chars(60)
+        text.set_max_width_chars(28)
         text.get_style_context().add_class("settings-row-sub")
         texts.pack_start(text, False, False, 0)
         if check.blocked_key:
             blocked = Gtk.Label(label=_(check.blocked_key), xalign=0)
             blocked.set_line_wrap(True)
-            blocked.set_max_width_chars(60)
+            blocked.set_max_width_chars(28)
             blocked.get_style_context().add_class("settings-status-off")
             texts.pack_start(blocked, False, False, 0)
         row.pack_start(texts, True, True, 0)
@@ -2237,7 +2429,10 @@ class Shipwright:
             if self.search.get_text():
                 self.search.set_text("")
             else:
-                self.close()
+                self._back()
+            return True
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space) and self.ship.has_focus():
+            self._press_part()
             return True
         if event.keyval == Gdk.KEY_space and self._toggle_focused():
             return True
@@ -2256,6 +2451,19 @@ class Shipwright:
             return True
         return False
 
+    def _back(self):
+        """Esc / B: the drawer shuts first, then Shipwright."""
+        if self.page != "overview" or self.shelf is not None:
+            self.goto("overview")
+            self.ship.grab_focus()
+        else:
+            self.close()
+
+    def _press_part(self):
+        if self.ship.hot:
+            self.goto(self.ship.hot)
+            GLib.timeout_add(260, lambda: (not self.closed and self._enter_page(self.shelf), False)[1])
+
     def _nav(self, action: str) -> bool:
         """The controller (and the arrow keys): the d-pad moves inside the
         page showing - Left from its edge onto the sidebar, where Up /
@@ -2268,12 +2476,14 @@ class Shipwright:
             focus = self.dialog.get_focus()
             if focus is None:
                 self._move("down")
+            elif focus is self.ship:
+                self._press_part()
             else:
                 focus.activate()
                 # what was pressed may be gone now (Pick missing): onto the page again
                 GLib.idle_add(self._refocus)
         elif action == "back":
-            self.close()
+            self._back()
         elif action in ("prev_tab", "next_tab"):
             self._step_page(1 if action == "next_tab" else -1)
         elif action == "settings":
@@ -2283,7 +2493,7 @@ class Shipwright:
         return True
 
     def _page_widget(self) -> Gtk.Widget:
-        return self.stack.get_visible_child()
+        return self.deck if self.page == "overview" else self.stack.get_visible_child()
 
     def _step_page(self, step: int):
         visible = [c for c in self.nav_rows if self.nav_rows[c].get_visible()]
@@ -2291,7 +2501,11 @@ class Shipwright:
         current = row.page if row is not None else self.page
         i = visible.index(current) if current in visible else 0
         self.goto(visible[(i + step) % len(visible)])
-        self.nav_rows[visible[(i + step) % len(visible)]].grab_focus()
+        now = visible[(i + step) % len(visible)]
+        if now in TILE_CATEGORIES:
+            GLib.timeout_add(260, lambda: (not self.closed and self.shelf == now and self._enter_page(now), False)[1])
+        else:
+            self.nav_rows[now].grab_focus()
 
     def _move(self, action: str):
         keynav.on(self.dialog)
@@ -2302,9 +2516,14 @@ class Shipwright:
         focus = self.dialog.get_focus()
         page = self._page_widget()
         if focus is not None and focus.is_ancestor(self.nav):
-            if action in ("up", "down"):
-                self._step_page(1 if action == "down" else -1)
-            elif action == "right":
+            if action in ("left", "right"):
+                tabs = [b for b in self.nav.get_children() if b.get_visible()]
+                i = tabs.index(focus) + (1 if action == "right" else -1)
+                if 0 <= i < len(tabs):
+                    tabs[i].grab_focus()
+                    self.goto(tabs[i].page)
+                    tabs[i].grab_focus()
+            elif action == "down":
                 self._enter_page(focus.page)
             return
         if focus is None or not focus.is_ancestor(page):
@@ -2315,18 +2534,21 @@ class Shipwright:
             return
         if self.page == "overview" and self._overview_move(focus, action):
             return
-        if not page.child_focus(direction) and action == "left":
+        if not page.child_focus(direction) and action in ("left", "up"):
             self._to_sidebar()
 
     def _to_sidebar(self):
         row = self.nav.get_selected_row()
         if row is not None:
-            row.grab_focus()
+            (row.lit or row).grab_focus()
 
     def _enter_page(self, cat: Optional[str]):
         """Into the page from the sidebar (or from nowhere): a shelf's - or
         the list's - first tile; another page's first control."""
         if self.page == "overview":
+            if self.shelf is None:
+                self.ship.grab_focus()
+                return
             rows = self._overview_rows()
             for widgets, where in rows:
                 if where == "tiles" and (cat not in TILE_CATEGORIES or widgets[0].sw_cat == cat):
@@ -2341,9 +2563,11 @@ class Shipwright:
         above them)."""
         def usable(w):
             return w.get_visible() and w.get_mapped() and w.is_sensitive() and w.get_can_focus()
-        rows = []
-        for group in ([self.strip_fix, self.strip_look], [self.rec_btn], [self.update_card_btn],
-                      list(self.chips.values())):
+        rows = [([self.ship], "ship")] if self.shelf is None else []
+        # on the water side by side; in the drawer the filters over the tiles
+        dock = [self.rec_btn, self.update_card_btn, self.strip_fix, self.strip_look, self.proton_btn] + (
+            [self.pg_btn] if self.pg_btn is not None else [])
+        for group in ([dock] if self.shelf is None else [list(self.chips.values()) + [self.drawer_close]]):
             widgets = [w for w in group if usable(w)]
             if widgets:
                 rows.append((widgets, "top"))
@@ -2374,7 +2598,12 @@ class Shipwright:
         if at is None:
             return False
         r, c = at
+        if focus is self.ship and self.ship.move(action):
+            return True
         widgets = rows[r][0]
+        if action == "left" and c == 0 and self.shelf is not None:
+            self._back()
+            return True
         if action in ("left", "right"):
             j = c + (1 if action == "right" else -1)
             if 0 <= j < len(widgets):
@@ -2383,6 +2612,8 @@ class Shipwright:
                 self._to_sidebar()
             return True
         nr = r + (1 if action == "down" else -1)
+        if nr < 0:
+            self._to_sidebar()
         if not 0 <= nr < len(rows):
             return True
 

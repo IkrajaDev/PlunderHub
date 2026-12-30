@@ -26,6 +26,7 @@ own login, settings and save folders, the way Heroic's Sync button does."""
 
 import json
 import os
+import re
 import shlex
 import subprocess
 from dataclasses import dataclass, field
@@ -46,6 +47,10 @@ SYNC_MODES: List[Tuple[str, str]] = [
 
 _FLATPAK_IDS = ("com.heroicgameslauncher.hgl", "io.github.heroicgameslauncher.hgl")
 _FLATPAK_RESOURCES = "/app/bin/heroic/resources"
+
+_GOGDL_TROUBLE = re.compile(
+    r"Files in conflict|Refused to (?:upload|download) files|There was an error uploading a file|"
+    r"Downloading file failed|Failed to commit|\[SAVES\] ERROR:|Traceback \(most recent call last\)", re.I)
 
 
 @dataclass
@@ -201,10 +206,15 @@ def run_sync(saves: CloudSaves, mode: str) -> Tuple[bool, str]:
                "--name", name, flag]
         worked, out, stdout = _run(cmd, env)
         output.append(out)
+        # gogdl says it's done (and prints a timestamp) after a conflict or a
+        # failed file too: keeping that one would let the next sync overwrite
+        # the newer saves (Heroic 3.0 checks the same)
+        worked = worked and not _GOGDL_TROUBLE.search(out)
         ok = ok and worked
-        if worked and stdout.strip():
+        stamp_lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+        if worked and stamp_lines and re.fullmatch(r"\d+(?:\.\d+)?", stamp_lines[-1]):
             # the new timestamp, as Heroic keeps it for the next sync
-            stamps.setdefault(saves.app_name, {})[name] = stdout.strip()
+            stamps.setdefault(saves.app_name, {})[name] = stamp_lines[-1]
     # each location that worked keeps its new stamp, as Heroic does, even if another failed
     if stamps != (_load(stamps_path) or {}):
         try:

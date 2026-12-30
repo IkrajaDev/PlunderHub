@@ -32,9 +32,11 @@ import threading
 import webbrowser
 from typing import Callable, Dict, List, Optional, Tuple
 
+import cairo
+
 from plunderhub.constants import (
     APP_AUTHOR, APP_CHANNEL, APP_VERSION, CONFIG_DIR, KOFI_URL,
-    FONT_SCALE_LABEL_KEYS, FONT_SCALE_ORDER, GAME_ICON_SIZE_LABEL_KEYS,
+    FONT_SCALE_LABEL_KEYS, FONT_SCALE_ORDER, GAME_ICON_SIZE_LABEL_KEYS, GRID_COVER_SIZES,
 )
 from plunderhub.core import dlss, fsr4, hdr_detect
 from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, pixbuf_at_size
@@ -81,6 +83,7 @@ class SettingsWindow:
         self.theme_flow: Optional[Gtk.FlowBox] = None
         self._apply_id: Optional[int] = None
         self._building = True
+        self._closed = False
         self._reopen_on: Optional[str] = None
         self._page_id = "general"
 
@@ -129,6 +132,18 @@ class SettingsWindow:
 
         self.goto(initial_tab)
         self._building = False
+        self.dialog.connect("destroy", self._on_destroyed)
+
+    def _on_destroyed(self, *_args):
+        """The controls are gone: a list answers -1, a slider 0. Nothing may be
+        saved from them any more - a launcher installed later turned its old
+        switch here on, and that saved the last language (Ukrainian) and the
+        smallest covers."""
+        self._closed = True
+        if self._apply_id is not None:
+            GLib.source_remove(self._apply_id)
+            self._apply_id = None
+        self.app.source_toggles = {}
 
     # --- running -------------------------------------------------------------
 
@@ -201,7 +216,7 @@ class SettingsWindow:
     def changed(self, *_args):
         """Every control calls this. Saving waits for a short pause, so a
         dragged slider applies once rather than on every pixel."""
-        if self._building:
+        if self._building or self._closed:
             return
         if self._apply_id is not None:
             GLib.source_remove(self._apply_id)
@@ -599,11 +614,12 @@ class SettingsWindow:
                  [self.slider(app.font_scale_scale, app.font_scale_label)], icon="type-symbolic")
 
         card = self.group(col, self._("settings_group_cards"))
-        app.cover_size_adj = Gtk.Adjustment(value=app.cover_size, lower=200, upper=500, step_increment=50,
-                                            page_increment=50, page_size=0)
+        app.cover_size_adj = Gtk.Adjustment(value=GRID_COVER_SIZES.index(app.cover_size), lower=0,
+                                            upper=len(GRID_COVER_SIZES) - 1, step_increment=1,
+                                            page_increment=1, page_size=0)
         app.cover_size_scale = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=app.cover_size_adj)
         app.cover_size_scale.set_digits(0)
-        app.cover_size_label = Gtk.Label(label=app._cover_size_label_text(app.cover_size))
+        app.cover_size_label = Gtk.Label(label=app._grid_cover_label_text(app.cover_size))
         app.cover_size_scale.connect("change-value", app._on_cover_scale_change_value)
         app.cover_size_scale.connect("value-changed", app._on_cover_scale_value_changed)
         self.row(card, self._("settings_cover_size"), self._("settings_cover_size_sub"),
@@ -634,6 +650,9 @@ class SettingsWindow:
         app.show_protondb_badge_check.set_sensitive(app.settings.get("protondb_enabled", True))
         self.row(card, self._("show_protondb_badge_check"), self._("show_protondb_badge_sub"),
                  [app.show_protondb_badge_check], icon="circle-dashed-check-symbolic")
+        app.show_anticheat_badge_check = self.switch(app.show_anticheat_badge)
+        self.row(card, self._("show_anticheat_badge_check"), self._("show_anticheat_badge_sub"),
+                 [app.show_anticheat_badge_check], icon="shield-check-symbolic")
         app.show_fsr4_badge_check = self.switch(app.show_fsr4_badge)
         if fsr4.card() is not None:     # nothing to show on any other card
             self.row(card, self._("show_fsr4_badge_check"), self._("show_fsr4_badge_sub"),
@@ -693,7 +712,7 @@ class SettingsWindow:
         label = Gtk.Label(label=self._(f"theme_{name}"))
         label.get_style_context().add_class("settings-swatch-name")
         box.pack_start(label, False, False, 0)
-        child.name_label = label
+        child.name_label, child.swatch = label, area
         child.add(box)
         return child
 
@@ -709,7 +728,10 @@ class SettingsWindow:
         current = self.app._settings_theme_choice
         for child in self.theme_flow.get_children():
             is_current = child.theme_name == current
-            child.name_label.set_text(("✓ " if is_current else "") + self._(f"theme_{child.theme_name}"))
+            # the tick is on the picture: before the name it made the longest one (Catppuccin Mocha)
+            # wider than its place, and with it every column and the whole window
+            child.swatch.is_current = is_current
+            child.swatch.queue_draw()
             ctx = child.name_label.get_style_context()
             (ctx.add_class if is_current else ctx.remove_class)("settings-swatch-current")
             if is_current:
@@ -764,6 +786,15 @@ class SettingsWindow:
         protondb.connect("notify::active", protondb_toggled)
         self.row(card, self._("pdb_setting_title"), self._("pdb_setting_sub"), [protondb],
                  icon="starred-symbolic")
+        auto_backup = self.switch(self.app.settings.get(self.app.AUTO_BACKUP, True))
+
+        def auto_backup_toggled(switch, _pspec):
+            from plunderhub.core.persistence import save_settings
+            self.app.settings[self.app.AUTO_BACKUP] = switch.get_active()
+            save_settings(self.app.settings)
+        auto_backup.connect("notify::active", auto_backup_toggled)
+        self.row(card, self._("auto_backup_title"), self._("auto_backup_sub"), [auto_backup],
+                 icon="document-save-symbolic")
         from plunderhub.ui import whats_changed
         wc_switch = self.switch(self.app.settings.get(whats_changed.SETTING, True))
 
@@ -923,6 +954,8 @@ class SettingsWindow:
         launcher_tasks.start(self.app, name, action, self.dialog, on_finished=self._after_task)
 
     def _after_task(self):
+        if self._closed:
+            return
         self._refresh_launcher_rows()
         self.changed()
 
@@ -1666,4 +1699,16 @@ def _draw_swatch(widget: Gtk.Widget, cr, palette: Optional[Dict]) -> bool:
     cr.set_source_rgb(*colors["accent"])
     cr.rectangle(38, 42, 44, 12)
     cr.fill()
+    if getattr(widget, "is_current", False):
+        x, y = w - 16, h - 16
+        cr.arc(x, y, 10, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_source_rgb(*colors["bg"])
+        cr.set_line_width(2.2)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        cr.move_to(x - 4.5, y + 0.3)
+        cr.line_to(x - 1.3, y + 3.5)
+        cr.line_to(x + 4.7, y - 3.2)
+        cr.stroke()
     return False

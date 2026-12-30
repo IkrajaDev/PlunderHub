@@ -43,15 +43,15 @@ from plunderhub.constants import (
     APP_AUTHOR, APP_ICON_NAME, APP_ID, APP_NAME, APP_VERSION, KOFI_URL,
     CONSOLE_UI_SCALE_CSS_PERCENT, COVERS_DIR,
     FONT_SCALE_CSS_PERCENT, FONT_SCALE_ORDER,
-    GAME_ICONS_DIR, GAME_ICON_SIZE_LABEL_KEYS, HEROES_DIR, ICONS_DIR,
-    RESOLUTION_TIER_CONSOLE_UI_SCALE, RESOLUTION_TIER_COVER_SIZE, RESOLUTION_TIER_GAME_ICON_SIZE,
+    GAME_ICONS_DIR, GAME_ICON_SIZE_LABEL_KEYS, GRID_COVER_SIZES, HEROES_DIR, ICONS_DIR,
+    RESOLUTION_TIER_CONSOLE_UI_SCALE, RESOLUTION_TIER_CONSOLE_COVER_SIZE, RESOLUTION_TIER_GAME_ICON_SIZE,
     RESOLUTION_TIER_FONT_SCALE, REVEAL_FADE_DURATION_MS, REVEAL_FADE_STEP_MS,
 )
 from plunderhub.core.models import GameItem, resolve_protondb_url, resolve_store_url
 from plunderhub.core.steam_launch_status import STALL_SECONDS, eula_accepted_since
 from plunderhub.core.heroic_cloud import CloudSaves, cloud_saves_all, run_sync as run_cloud_sync
 from plunderhub.core.save_backup import back_up as back_up_saves, list_backups as list_save_backups
-from plunderhub.core.save_backup import backup_dir as save_backup_dir, restore as restore_saves
+from plunderhub.core.save_backup import NoRoom, TooBig, auto_back_up as auto_back_up_saves, note_failure as note_backup_failure, backup_dir as save_backup_dir, restore as restore_saves
 from plunderhub.core.launch_options import SteamBackend, launcher_pids
 from plunderhub.core.heroic_launch import HeroicLaunch, HeroicLaunchStage, heroic_running, updates_before_launch
 from plunderhub.core.battlenet_launch import BattleNetLaunch
@@ -67,7 +67,7 @@ from plunderhub.core.persistence import (
     save_known_titles, save_playtime, save_playtime_history, save_recent, save_settings,
 )
 from plunderhub.core.scan_paths import (
-    HEROIC_CONFIG_ROOTS, LAUNCHER_FLATPAK_IDS, bottles_library_path, faugus_games_path,
+    HEROIC_CONFIG_ROOTS, LAUNCHER_FLATPAK_IDS, bottles_library_path, faugus_config_dir, faugus_games_path,
     lutris_db_path, lutris_game_config_path, resolve_launcher_invocation,
 )
 from plunderhub.core.scanner import (
@@ -83,10 +83,11 @@ from plunderhub.core.utils import (
     process_start_time, run, split_minutes_by_day,
 )
 from plunderhub.core.update_check import (
-    fetch_latest_release_tag, is_newer_version, release_page_url,
+    CHECK_EVERY_S, CHECK_OPENED_S, GitHubLimit, fetch_latest_release_tag, is_newer_version, look_due,
+    release_page_url,
 )
 from plunderhub.gi_setup import AppIndicator3, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, _INDICATOR_BACKEND, logical_size, pixbuf_at_size, theme_icon_pixbuf
-from plunderhub.i18n import AI_TRANSLATED_LANGUAGES, LANGUAGE_NATIVE_NAMES, LANGUAGE_ORDER, STRINGS
+from plunderhub.i18n import LANGUAGE_NATIVE_NAMES, LANGUAGE_ORDER, STRINGS
 from plunderhub.icons import get_icon_pixbuf
 from plunderhub.input.joystick import JoystickManager
 from plunderhub.launchers.registry import (
@@ -169,6 +170,66 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             logger.debug(f"Main window: couldn't read the monitor size: {e}")
         self.set_default_size(width, height)
 
+    # --- the window opens as it was left -----------------------------------------------------
+
+    def _open_as_left(self):
+        """At the size it had when it was last used, maximized if it was;
+        1620 x 900 the first time. Where it stood isn't kept: on Wayland a
+        window can't tell, nor choose."""
+        from plunderhub.gi_setup import IN_GAMESCOPE
+        self._size_wait: Optional[int] = None
+        left = self.settings.get("window")
+        size = [left.get(k) for k in ("width", "height")] if isinstance(left, dict) else []
+        if IN_GAMESCOPE or not size or not all(type(v) is int and v > 0 for v in size):
+            self._fit_default_size(1620, 900)
+        else:
+            width, height = max(640, size[0]), max(480, size[1])
+            try:
+                # used on a bigger screen since unplugged: never past the edges of the ones there are
+                display = Gdk.Display.get_default()
+                areas = [display.get_monitor(i).get_workarea() for i in range(display.get_n_monitors())]
+                areas = [a for a in areas if a.width > 0 and a.height > 0]
+                if areas and not any(width <= a.width and height <= a.height for a in areas):
+                    big = max(areas, key=lambda a: a.width * a.height)
+                    width, height = min(width, big.width), min(height, big.height)
+            except Exception as e:
+                logger.debug(f"Main window: couldn't read the monitors' size: {e}")
+            self.set_default_size(width, height)
+            if left.get("maximized") is True:
+                self.maximize()
+        if not IN_GAMESCOPE and "--self-test" not in sys.argv:
+            self.connect("configure-event", self._size_changed)
+            self.connect("window-state-event", self._size_changed)
+            self.connect("unmap", lambda *_: self._size_wait is not None and self._note_size())
+
+    def _size_changed(self, *_args) -> bool:
+        """Noted once it has stayed for a moment, not at every step of a drag."""
+        if self._size_wait is not None:
+            GLib.source_remove(self._size_wait)
+        self._size_wait = GLib.timeout_add(500, self._note_size)
+        return False
+
+    def _note_size(self) -> bool:
+        if self._size_wait is not None:
+            GLib.source_remove(self._size_wait)
+            self._size_wait = None
+        window = self.get_window()
+        if window is None:
+            return False
+        state = window.get_state()
+        if state & (Gdk.WindowState.FULLSCREEN | Gdk.WindowState.ICONIFIED):
+            return False            # Console Mode, or out of sight: not a size picked for it
+        before = self.settings.get("window")
+        now = dict(before) if isinstance(before, dict) else {}
+        now["maximized"] = bool(state & Gdk.WindowState.MAXIMIZED)
+        if not now["maximized"] or "width" not in now:
+            # maximized from the very first: what it goes back to is the default
+            now["width"], now["height"] = self.get_default_size() if now["maximized"] else self.get_size()
+        if now != before:
+            self.settings["window"] = now
+            save_settings(self.settings)
+        return False
+
     def _fit_bubbles_to_screen(self):
         """The bubbles' size follows the monitor's height (see
         BubbleField.set_screen_height): the one the window is on once it's
@@ -195,11 +256,11 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
     def __init__(self):
         super().__init__(title=APP_NAME)
         register_bundled_fonts()
-        self._fit_default_size(1620, 900)
+        self.settings = load_settings()
+        self._open_as_left()
         self.set_border_width(0)
         self._apply_window_icon()
 
-        self.settings = load_settings()
         self._options_dialog: Optional[Gtk.Dialog] = None
         self._options_dialog_goto_tab: Optional[Callable] = None
         # The Settings tab last open, for this run only: a fresh start opens General.
@@ -207,7 +268,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self._active_picker_dialog: Optional[Gtk.Dialog] = None
         self._theme_css_provider: Optional[Gtk.CssProvider] = None
         self._load_settings_into_attrs()
-        self._maybe_prompt_first_run_language()
+        self._first_run_language()
         _capture_original_theme_preference()
         self._bubble_field = BubbleField()
         self._fit_bubbles_to_screen()
@@ -405,6 +466,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         outer.set_margin_start(8)
         right.pack_start(outer, True, True, 0)
+        right.connect("draw", self._draw_sea_between)
 
         self.info = Gtk.Label(label="")
         self.info.set_xalign(0)
@@ -425,6 +487,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self._available_update_tag: Optional[str] = None
         self._update_check_in_progress = False
         self._last_update_check_failed = False
+        self._update_check_limited = ""         # "HH:MM": GitHub refuses requests until then
+        self._update_check_answered = self._update_check_tried = 0.0
         self.update_banner_bar = self._build_update_banner()
         self.update_banner_bar.set_no_show_all(True)
         self.update_banner_bar.hide()
@@ -534,7 +598,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self.scroll_top_revealer.set_margin_bottom(0)
         self.scroll_top_revealer.set_reveal_child(False)
 
-        # A floating pill: an accent arrow and "Back to top".
+        # A round button with an arrow; what it does shows on hover.
         self.scroll_top_btn = Gtk.Button()
         self.scroll_top_btn.get_style_context().add_class("scroll-top-btn")
         self.scroll_top_btn.get_style_context().add_class("home-top-btn")
@@ -544,14 +608,11 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self.scroll_top_btn.set_margin_top(30)
         self.scroll_top_btn.set_margin_end(20)
         self.scroll_top_btn.set_margin_bottom(20)
-        top_row = Gtk.Box(spacing=8)
         self.scroll_top_arrow = Gtk.Image()
-        self.scroll_top_arrow.set_valign(Gtk.Align.CENTER)
         self.scroll_top_arrow.connect("style-updated", self._tint_scroll_top_arrow)
-        top_row.pack_start(self.scroll_top_arrow, False, False, 0)
-        self.scroll_top_label = Gtk.Label(label=self._("scroll_top_btn_tooltip"))
-        top_row.pack_start(self.scroll_top_label, False, False, 0)
-        self.scroll_top_btn.add(top_row)
+        self.scroll_top_btn.add(self.scroll_top_arrow)
+        self.scroll_top_btn.set_tooltip_text(self._("scroll_top_btn_tooltip"))
+        self.scroll_top_btn.get_accessible().set_name(self._("scroll_top_btn_tooltip"))
         self.scroll_top_btn.connect("clicked", self._on_scroll_top_clicked)
         self.scroll_top_revealer.add(self.scroll_top_btn)
 
@@ -579,6 +640,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self.content.set_margin_start(16)
         self.content.set_margin_end(24)
         self.content.set_margin_bottom(24)
+        self.content.connect("draw", self._draw_hero_shadow)
+        self.scroller.connect("size-allocate", self._grid_room_changed)
         self.scroller.add(self.content)
         self.content.set_focus_vadjustment(self.scroller.get_vadjustment())
 
@@ -617,6 +680,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         # must be set before reload() below - reload() calls
         # _maybe_check_for_updates(), which reads this immediately
         self.update_check_enabled = self.settings.get("update_check_enabled", True)
+        GLib.timeout_add_seconds(600, lambda: self._look_for_updates_if_due(CHECK_EVERY_S) or True)
 
         self._maybe_show_soft_deps_banner()
 
@@ -876,10 +940,13 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
 
 
     def _tint_scroll_top_arrow(self, image: Gtk.Image):
-        found, colour = image.get_style_context().lookup_color("accent_color")
-        hex_colour = ("#%02x%02x%02x" % (round(colour.red * 255), round(colour.green * 255), round(colour.blue * 255))
-                      if found else "#22d3ac")
-        pb = get_icon_pixbuf("arrow-up-to-line-symbolic", 18, hex_colour)
+        ctx = image.get_style_context()
+        colour = ctx.get_color(ctx.get_state())
+        hex_colour = "#%02x%02x%02x" % (round(colour.red * 255), round(colour.green * 255), round(colour.blue * 255))
+        if getattr(image, "plunderhub_tint", None) == hex_colour:
+            return
+        image.plunderhub_tint = hex_colour
+        pb = get_icon_pixbuf("go-up-symbolic", 20, hex_colour)
         if pb is not None:
             image.set_from_pixbuf(pb)
 
@@ -1274,7 +1341,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             getattr(self, attr).get_accessible().set_name(self._(key))
         self.bulk_done_btn.set_label(self._("bulk_done_btn"))
         self._update_bulk_bar()
-        self.scroll_top_label.set_text(self._("scroll_top_btn_tooltip"))
+        self.scroll_top_btn.set_tooltip_text(self._("scroll_top_btn_tooltip"))
+        self.scroll_top_btn.get_accessible().set_name(self._("scroll_top_btn_tooltip"))
         self.soft_deps_banner_close_btn.set_tooltip_text(self._("dismiss_tooltip"))
         self.soft_deps_banner_close_btn.get_accessible().set_name(self._("dismiss_tooltip"))
         self.update_banner_close_btn.set_tooltip_text(self._("dismiss_tooltip"))
@@ -1792,6 +1860,23 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             return "medium"
         return "large"
 
+    @staticmethod
+    def _grid_cover_step(saved) -> int:
+        """The library's cover size: the one picked, or - nothing picked yet - what suits the window, not the screen's
+        resolution: it opens 1620 x 900 on a huge one too, and the first row should be seen whole under the banner."""
+        if isinstance(saved, (int, float)) and not isinstance(saved, bool):
+            # 350, 450 and 500 were steps up to 1.5: the largest now
+            return next((size for size in GRID_COVER_SIZES if saved <= size), GRID_COVER_SIZES[-1])
+        try:
+            display = Gdk.Display.get_default()
+            screen = (display.get_primary_monitor() or display.get_monitor(0)).get_geometry()
+        except Exception as e:
+            logger.debug(f"Couldn't read the monitor's size for the covers: {e}")
+            return 300
+        if screen.width >= 1660 and screen.height >= 940:       # the 1620 x 900 window fits (_fit_default_size)
+            return 300
+        return 250 if screen.width >= 1280 and screen.height >= 720 else 200
+
     def _detect_monitor_refresh_rate_hz(self) -> int:
         # az én gépemen 144 jön vissza, de nálad lehet más
         try:
@@ -1864,10 +1949,9 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self._init_strings()
         self.show_covers = self.settings.get("show_covers", True)
         size_tier = self._detect_resolution_size_tier()
-        self.cover_size = max(200, self.settings.get(
-            "cover_size", RESOLUTION_TIER_COVER_SIZE[size_tier]))
+        self.cover_size = self._grid_cover_step(self.settings.get("cover_size"))
         self.console_cover_size = max(200, self.settings.get(
-            "console_cover_size", RESOLUTION_TIER_COVER_SIZE[size_tier]))
+            "console_cover_size", RESOLUTION_TIER_CONSOLE_COVER_SIZE[size_tier]))
         self.console_ui_scale = self.settings.get(
             "console_ui_scale", RESOLUTION_TIER_CONSOLE_UI_SCALE[size_tier])
         if self.console_ui_scale not in CONSOLE_UI_SCALE_CSS_PERCENT:
@@ -1891,6 +1975,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self.show_fsr4_badge = self.settings.get("show_fsr4_badge", True)
         self.show_dlss_badge = self.settings.get("show_dlss_badge", True)
         self.show_hdr_badge = self.settings.get("show_hdr_badge", True)
+        self.show_anticheat_badge = self.settings.get("show_anticheat_badge", True)
         self.show_protondb_badge = self.settings.get("show_protondb_badge", True)
         self.show_game_titles = self.settings.get("show_game_titles", True)
         self.auto_close = self.settings.get("auto_close", False)
@@ -1932,84 +2017,28 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
     def _(self, key: str) -> str:
         return self.strings.get(key, key)
 
-    def _maybe_prompt_first_run_language(self):
-        """The very first start: a card with the languages as tiles. The
-        system's language is picked to begin with, and the card's own
-        words follow whichever one is picked."""
-        # (a self-test on a fresh profile would wait on it for good)
-        if "lang" in self.settings or "--self-test" in sys.argv:
+    def _first_run_language(self):
+        """The very first start speaks the system's language; the welcome
+        window's first page is where another is picked."""
+        if "lang" in self.settings:
             return
-        self._load_css()
-        self._apply_theme(self.theme)
-        dlg, column = card_dialog(None, "Language")
-        column.set_spacing(8)
-        icon = Gtk.Image()
-        mark_logo(icon, 72)
-        column.pack_start(icon, False, False, 0)
-        title = Gtk.Label()
-        title.get_style_context().add_class("home-dialog-title")
-        column.pack_start(title, False, False, 0)
-        sub = Gtk.Label()
-        sub.get_style_context().add_class("dim-label")
-        column.pack_start(sub, False, False, 0)
-
-        system = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "")
-        system = system.split(".")[0].lower()
-        picked = {"code": next((c for c in (system, system.split("_")[0]) if c in LANGUAGE_NATIVE_NAMES), "en")}
-        grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
-        grid.set_margin_top(14)
-        tiles: Dict[str, Gtk.ToggleButton] = {}
-        note = Gtk.Label()
-        note.set_line_wrap(True)
-        note.get_style_context().add_class("dim-label")
-        note.get_style_context().add_class("welcome-small")
-        go = self._dialog_button("", "accent")
-
-        def show(code: str):
-            picked["code"] = code
-            strings = STRINGS.get(code, STRINGS["en"])
-            title.set_text(strings.get("welcome_lang_title", STRINGS["en"]["welcome_lang_title"]))
-            sub.set_text(strings.get("welcome_lang_sub", STRINGS["en"]["welcome_lang_sub"]))
-            note.set_text(strings.get("ai_translation_note", "") if code in AI_TRANSLATED_LANGUAGES else "")
-            go.get_child().get_children()[0].set_text(strings.get("welcome_continue", "Continue"))
-            for other, tile in tiles.items():
-                if tile.get_active() != (other == code):
-                    tile.set_active(other == code)
-
-        for i, code in enumerate(LANGUAGE_ORDER):
-            tile = Gtk.ToggleButton(label=LANGUAGE_NATIVE_NAMES[code])
-            tile.get_style_context().add_class("install-choice")
-            tile.get_style_context().add_class("lang-tile")
-            tile.connect("toggled", lambda b, c=code: b.get_active() and c != picked["code"] and show(c)
-                         or (not b.get_active() and c == picked["code"] and b.set_active(True)))
-            tiles[code] = tile
-            grid.attach(tile, i % 3, i // 3, 1, 1)
-        column.pack_start(grid, False, False, 0)
-        foot = Gtk.Box(spacing=12)
-        foot.set_margin_top(14)
-        note.set_xalign(0)
-        foot.pack_start(note, True, True, 0)
-        go.connect("clicked", lambda *_: dlg.response(Gtk.ResponseType.OK))
-        foot.pack_end(go, False, False, 0)
-        column.pack_start(foot, False, False, 0)
-        tiles[picked["code"]].set_active(True)
-        show(picked["code"])
-
-        def on_key(_w, event) -> bool:
-            if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_Escape):
-                dlg.response(Gtk.ResponseType.OK)
-                return True
-            return False
-        dlg.connect("key-press-event", on_key)
-        dlg.get_content_area().show_all()
-        dlg.run()
-        chosen = picked["code"]
-        dlg.destroy()
-
-        self.lang = chosen
-        self.settings["lang"] = chosen
+        system = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+        system = system.split(".")[0].split("@")[0].lower()
+        self.lang = next((c for c in (system, system.split("_")[0], {"pt": "pt_br"}.get(system.split("_")[0]))
+                          if c in LANGUAGE_NATIVE_NAMES), "en")
+        self.settings["lang"] = self.lang
         save_settings(self.settings)
         self._init_strings()
+
+    def _change_language(self, code: str):
+        """The whole program in another language, at once (the welcome window's choice)."""
+        if code not in LANGUAGE_NATIVE_NAMES or code == self.lang:
+            return
+        self.lang = self.settings["lang"] = code
+        save_settings(self.settings)
+        self._init_strings()
+        self._refresh_static_ui_language()
+        self._render_launchers()
 
     def _maybe_show_first_run_tip(self):
         """The welcome card, by itself once: on the very first start (or
@@ -2087,6 +2116,39 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self._refresh_icon_tints(theme)
         self._set_bubble_colours(palette)
 
+    def _sea_floor(self):
+        if getattr(self, "_deep_sea", None) is None:
+            from plunderhub.ui.deep_sea import DeepSea
+            self._deep_sea = DeepSea(self._sea_changed)
+        return self._deep_sea
+
+    def _sea_changed(self):
+        self._redraw_all_bubbles()
+        self._home_topbar.queue_draw()
+
+    def _draw_sea_between(self, column, cr):
+        """The sea where neither the top bar nor the bubbles' canvas paints it:
+        round a notice between them, and down the canvas' left edge."""
+        w, h = column.get_allocated_width(), column.get_allocated_height()
+        bar = self._home_topbar.get_allocated_height()
+        x, y = self.main_overlay.translate_coordinates(column, 0, 0) or (0, bar)
+        cr.save()
+        cr.rectangle(0, bar, w, y - bar)
+        cr.rectangle(0, y, x, h - y)
+        cr.clip()
+        self._sea_floor().draw(cr, column.get_window(), w, h)
+        cr.restore()
+        return False
+
+    def draw_sea(self, widget, cr):
+        """The sea behind the widget: its part of the one picture that goes
+        from the top of the window to its bottom, beside the sidebar."""
+        column = self._home_topbar.get_parent()
+        x, y = widget.translate_coordinates(column, 0, 0) or (0, 0)
+        self._sea_floor().draw(cr, widget.get_window(), column.get_allocated_width(),
+                               column.get_allocated_height(), x, y)
+        return False
+
     def _set_bubble_colours(self, palette: Optional[Dict]):
         """The bubbles take the theme's accent - tinted glass on a dark
         theme, the accent itself on a light one. The system theme lends
@@ -2104,6 +2166,12 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             fg = (text.red, text.green, text.blue)
             # Light text means a dark theme.
             dark = 0.2126 * fg[0] + 0.7152 * fg[1] + 0.0722 * fg[2] > 0.5
+        if palette is not None:
+            page = rgb(palette["bg"])
+        else:
+            found, colour = self.get_style_context().lookup_color("theme_bg_color")
+            page = (colour.red, colour.green, colour.blue) if found else (0.1, 0.1, 0.1) if dark else (0.95, 0.95, 0.95)
+        self._sea_floor().set_theme(page, accent, dark)
         field = getattr(self, "_bubble_field", None)
         if field is None:
             # Too early: the very first start themes the language prompt
@@ -2423,6 +2491,9 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self._maybe_enable_anim_pause_debug_logging()
         logger.debug(f"[ANIM_PAUSE_DEBUG] notify::is-active fired: is_active={self.is_active()}")
         self._update_decorative_animation_pause_state()
+        if self.is_active():
+            # opened from the tray or brought back from behind other windows
+            self._look_for_updates_if_due(CHECK_OPENED_S)
 
     def _on_scroll_value_changed(self, adjustment):
         # Back to top's glide included: the bubbles follow it down.
@@ -2503,7 +2574,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
 
     @staticmethod
     def _draw_scroll_top_shadow(widget, cr) -> bool:
-        """The "Back to top" pill's shadow (CSS 0 8px 22px, hovered 0 11px
+        """The "Back to top" button's shadow (CSS 0 8px 22px, hovered 0 11px
         26px - theme.py keeps only the room for it) from a blur made once:
         GTK blurred it again on every repaint, and the grid scrolling under
         the pill repaints it every frame (~1 ms each)."""
@@ -2598,11 +2669,12 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             return self._draw_bubble_field(widget, cr)
 
     def _draw_bubble_field(self, widget, cr):
-        if not self.show_bubbles:
-            return False
         w = widget.get_allocated_width()
         h = widget.get_allocated_height()
         if w <= 0 or h <= 0:
+            return False
+        self.draw_sea(widget, cr)
+        if not self.show_bubbles:
             return False
         self._bubble_field.draw(cr, self._bubble_frame_t, w, h)
         return False
@@ -3640,6 +3712,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
                     and getattr(self.game_index.get(uid), "store_platform", None) in ("store-launcher", "launcher-game") else None
                 mover.watch(uid, process_match or GameProcessMatch(directory=install_dir, wineprefix=prefix),
                             workspace)
+            self._to_the_continue_card()
             self._render_launchers()
         if self.console_mode_active:
             self._console_hidden_for_game = True
@@ -3648,6 +3721,21 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             self._close_to_tray_or_quit()
         elif self.minimize_on_launch:
             self.iconify()
+
+    def _to_the_continue_card(self):
+        """A game started on a page over the library (the Treasure Map): back to
+        All Plunder, whose Continue playing card tells the most about how the
+        start goes (user 12-29). The caller builds the library again."""
+        from plunderhub.ui import bounty_board, loading_dock, treasure_map
+        if self.console_mode_active or not any(page.shown(self) for page in (treasure_map, loading_dock, bounty_board)):
+            return
+        if self.reorder_mode:
+            self._exit_reorder_mode()
+        if self.home_nav != "all":
+            self.home_nav = self.settings["home_nav"] = "all"
+            save_settings(self.settings)
+        self._set_home_nav("all")
+        self.scroller.get_vadjustment().set_value(0)
 
     def _follow_launcher_start(self, uid: str, mover):
         """A store launcher in Faugus: how far it has got starting up, for
@@ -4084,9 +4172,48 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         threading.Thread(target=work, name="plunderhub-store-games", daemon=True).start()
         return True
 
-    def _end_detected_session(self, uid: str) -> None:
+    AUTO_BACKUP = "auto_save_backup"
+    _AUTO_BACKUP_DELAYS = (12, 30, 90)      # seconds: launchers copy saves about as the game closes
+
+    def _session_over(self, uid: str) -> None:
+        """A game quit, however it was started."""
         from plunderhub.ui import perf_tab
         perf_tab.after_session(self, uid)
+        self._back_up_after_session(uid)
+
+    def _back_up_after_session(self, uid: str, attempt: int = 0) -> None:
+        """Its saves are backed up by themselves, for every launcher; again a
+        little later while they're still being written."""
+        game = self.game_index.get(uid)
+        if game is None or game.store_platform == "store-launcher" or attempt >= len(self._AUTO_BACKUP_DELAYS) \
+                or not self.settings.get(self.AUTO_BACKUP, True) or "--self-test" in sys.argv:
+            return
+
+        def work():
+            why = ""
+            for choice in self.save_location_choices(game):
+                try:
+                    auto_back_up_saves(uid, game.title, choice.locations, choice.variant)
+                except BlockingIOError as e:
+                    if attempt + 1 < len(self._AUTO_BACKUP_DELAYS):
+                        GLib.idle_add(lambda: self._back_up_after_session(uid, attempt + 1) and False)
+                        return
+                    why = "error"
+                    logger.warning(f"{game.title}'s saves weren't backed up: {e}")
+                except Exception as e:
+                    why = "room" if isinstance(e, NoRoom) else "big" if isinstance(e, TooBig) else "error"
+                    logger.warning(f"{game.title}'s saves weren't backed up: {e}")
+            note_backup_failure(uid, why)       # the game's menu says it
+
+        def later() -> bool:
+            # playing again, or a sync / restore at them: the next session's end does it
+            if not self._is_game_running(uid) and uid not in self.launching_uids and not self._saves_busy(uid):
+                threading.Thread(target=work, daemon=True, name="plunderhub-auto-backup").start()
+            return False
+        GLib.timeout_add_seconds(self._AUTO_BACKUP_DELAYS[attempt], later)
+
+    def _end_detected_session(self, uid: str) -> None:
+        self._session_over(uid)
         started_at = self.running_since.pop(uid, None)
         # Only Bottles keeps no playtime of its own; the rest are synced
         # from the launcher, so crediting here would count them twice.
@@ -4279,6 +4406,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
 
         def job():
             made.append(back_up_saves(game.uid, game.title, choice.locations, variant=choice.variant))
+            note_backup_failure(game.uid, "")
             return True, ""
 
         def done():
@@ -4316,6 +4444,10 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             row.pack_start(when, True, True, 0)
             if backup.before_restore:
                 tag = Gtk.Label(label=self._("saves_before_restore_tag"))
+                tag.get_style_context().add_class("dim-label")
+                row.pack_start(tag, False, False, 0)
+            if backup.auto:
+                tag = Gtk.Label(label=self._("saves_auto_tag"))
                 tag.get_style_context().add_class("dim-label")
                 row.pack_start(tag, False, False, 0)
             if both and backup.variant:
@@ -4652,11 +4784,10 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         if finished or expired_launching:
             from plunderhub.ui import whats_changed
             errors = dict(failed_launches)
-            from plunderhub.ui import perf_tab
             for uid in finished:
                 whats_changed.launch_ended(self, uid, failed=uid in errors, crashed=uid in crashed,
                                            error=errors.get(uid, ""))
-                perf_tab.after_session(self, uid)
+                self._session_over(uid)
             for uid in finished:
                 gone_at = self._gone_since.pop(uid, None)
                 if gone_at is not None:
@@ -4736,9 +4867,9 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
                     self._terminate_game_processes(match, resync_playtime=True)
             self._render_launchers()
             return
-        from plunderhub.ui import perf_tab, whats_changed
+        from plunderhub.ui import whats_changed
         whats_changed.launch_closed(self, game.uid)
-        perf_tab.after_session(self, game.uid)
+        self._session_over(game.uid)
         proc = self.running_procs.pop(game.uid, None)
         started_at = self.running_since.pop(game.uid, None)
         self.launching_uids.pop(game.uid, None)
@@ -5327,18 +5458,21 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
                     d2 = d1 / name2
                     if d2.is_dir():
                         self._match_title_candidate(name2, target, d2, exact_matches, substring_matches)
-        unique_exact = list({str(m): m for m in exact_matches}.values())
-        if len(unique_exact) == 1:
-            return self._prefer_save_subfolder(unique_exact[0])
-        unique_substring = list({str(m): m for m in substring_matches}.values())
-        return self._prefer_save_subfolder(unique_substring[0]) if len(unique_substring) == 1 else None
+        for matches in (exact_matches, substring_matches):
+            unique = [self._prefer_save_subfolder(m) for m in {str(m): m for m in matches}.values()]
+            if len(unique) > 1:
+                # The Witcher 3 has one in Documents and one in AppData: the one with a save folder in it
+                unique = [found for found, m in zip(unique, {str(m): m for m in matches}.values()) if found != m]
+            if len(unique) == 1:
+                return unique[0]
+        return None
 
     def _prefer_save_subfolder(self, path: Path) -> Path:
         try:
             entries = os.listdir(path)
         except OSError:
             return path
-        save_names = ("savegames", "save games", "saves", "save", "savedata", "save data")
+        save_names = ("savegames", "save games", "saves", "save", "savedata", "save data", "gamesaves")
         candidates = [path / e for e in entries
                       if (path / e).is_dir() and e.lower().replace(" ", "") in
                       {n.replace(" ", "") for n in save_names}]
@@ -5917,28 +6051,34 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         should always do something, even with automatic checks turned
         off.
 
-        Otherwise this is the automatic check - called only once, from
-        the app's own startup reload() (see is_startup there), never
-        from a Resupply click or any other reload() during the
-        session. It simply respects the toggle, with no time-based
-        throttle at all: every fresh launch of the app means a fresh
-        check, if enabled - not "once a day" regardless of how many
-        times you've actually started the app since."""
+        Otherwise this is the automatic check, which respects the toggle:
+        at every start (reload()'s is_startup), and when it's due while
+        the app stays open (_look_for_updates_if_due)."""
         if self._update_check_in_progress:
             return
         if not force and not self.update_check_enabled:
             return
         self._update_check_in_progress = True
+        self._update_check_tried = time.time()
         thread = threading.Thread(target=self._update_check_thread, daemon=True)
         thread.start()
 
+    def _look_for_updates_if_due(self, older_than: float):
+        """The automatic check again when the last answer is older than this
+        (seconds): PlunderHub may stay open in the tray for days."""
+        if getattr(self, "update_check_enabled", False) and not getattr(self, "_auto_update_running", False) \
+                and look_due(time.time(), self._update_check_answered, self._update_check_tried, older_than):
+            self._maybe_check_for_updates()
+
     def _update_check_thread(self):
+        limited = ""
         try:
             tag = fetch_latest_release_tag()
+        except GitHubLimit as e:
+            tag, limited = None, e.until
         except Exception as e:
-            # fetch_latest_release_tag()/http_get_json() are already
-            # careful (retries, catches everything, returns None on
-            # failure), so this is a cheap extra net rather than a fix
+            # fetch_latest_release_tag() is already careful (catches
+            # everything, returns None on failure), so this is a cheap extra net rather than a fix
             # for a known failure - but self._update_check_in_progress
             # is only ever reset inside _on_update_check_finished
             # below, so without it, any future change that let an
@@ -5947,9 +6087,9 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             # rest of the session.
             logger.warning(f"Update check failed unexpectedly: {e}")
             tag = None
-        GLib.idle_add(self._on_update_check_finished, tag)
+        GLib.idle_add(self._on_update_check_finished, tag, limited)
 
-    def _on_update_check_finished(self, tag: Optional[str]) -> bool:
+    def _on_update_check_finished(self, tag: Optional[str], limited: str = "") -> bool:
         self._update_check_in_progress = False
         # tag is None specifically means fetch_latest_release_tag()
         # couldn't complete the request at all (no connection, GitHub
@@ -5961,16 +6101,20 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         # "You're on the latest version." - only bump the "last
         # successful check" timestamp when a check actually succeeded.
         self._last_update_check_failed = tag is None
+        self._update_check_limited = limited
         if tag is not None:
+            self._update_check_answered = time.time()
             self.settings["last_update_check_ts"] = time.time()
             save_settings(self.settings)
         if tag and is_newer_version(tag, APP_VERSION):
+            shown = self._available_update_tag == tag       # found by an earlier check: its card is up or put away
             self._available_update_tag = tag
             dismissed = self.settings.get("dismissed_update_version", "")
-            if tag != dismissed:
+            if tag != dismissed and not shown:
                 self._show_update_banner(tag)
-        else:
+        elif tag:
             self._available_update_tag = None
+        # (no answer: a version found earlier is still there to install)
         self._refresh_update_check_status_label()
         self._refresh_update_check_button()
         return False
@@ -5985,6 +6129,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         try:
             if self._available_update_tag:
                 text = self._("update_check_available_status_text").format(version=self._available_update_tag)
+            elif self._update_check_limited:
+                text = self._("update_check_limited_text").format(time=self._update_check_limited)
             elif self._last_update_check_failed:
                 text = self._("update_check_error_text")
             elif self.settings.get("last_update_check_ts", 0) > 0:
@@ -7674,6 +7820,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         getattr(self, "_home_new_tags", {}).clear()
         self._home_hero_play = None
         self._home_hero_area = None
+        self._sea_floor().let_go()
         self._home_hero_anim = None
         self._home_hero_wanted = self._home_hero_last = None
         for name in ("_home_hero_cache", "_list_hero_cache", "_list_hero_surfaces"):
@@ -7827,6 +7974,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             p for p in (faugus_games_path(), lutris_db_path(), bottles_library_path()) if p is not None
         ]
         single_file_watches.extend(heroic_roots())
+        if faugus_games_path() is not None:         # what Faugus installs from the stores itself
+            single_file_watches.extend(p for p in faugus_config_dir(faugus_games_path()).glob("*/installed.json"))
         for p in single_file_watches:
             added |= self._watch_path(p, self._on_watched_file_changed)
 

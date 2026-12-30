@@ -1,9 +1,9 @@
 <h2 align="center">Bilge cleaning</h2>
 
 <p align="center">
-  <a href="23-plundergear.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 18 / 23 &nbsp;·&nbsp;
-  <a href="14-captains-dashboard.md"><b>Next →</b></a>
+  <a href="24-fleet-orders.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 11 / 23 &nbsp;·&nbsp;
+  <a href="07-game-menu.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

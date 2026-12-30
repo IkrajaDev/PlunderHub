@@ -21,9 +21,6 @@ msgstr ""
 msgid "about_author"
 msgstr "Captained by {author}"
 
-msgid "about_license"
-msgstr "License: GNU GPL v3.0 or later"
-
 msgid "about_report_bug"
 msgstr "Report bug"
 
@@ -35,6 +32,42 @@ msgstr "Version {version}"
 
 msgid "about_view_github"
 msgstr "View on GitHub"
+
+msgid "ac_credit"
+msgstr "From AreWeAntiCheatYet, a list kept by volunteers. The notes are in English, and a game's update can change things overnight."
+
+msgid "ac_fails"
+msgstr "Doesn't work"
+
+msgid "ac_history"
+msgstr "What happened"
+
+msgid "ac_long_fails"
+msgstr "Its anti-cheat doesn't let you play on Linux, at least not online. Single player may still work."
+
+msgid "ac_long_planned"
+msgstr "Linux support for its anti-cheat has been announced, but it isn't there yet."
+
+msgid "ac_long_works"
+msgstr "Its anti-cheat lets you play on Linux."
+
+msgid "ac_notes"
+msgstr "Good to know"
+
+msgid "ac_planned"
+msgstr "Planned"
+
+msgid "ac_source"
+msgstr "Source"
+
+msgid "ac_title"
+msgstr "Anti-cheat"
+
+msgid "ac_which"
+msgstr "What it uses"
+
+msgid "ac_works"
+msgstr "Works"
 
 msgid "ach_all_unlocked"
 msgstr "All of them unlocked – well sailed, captain!"
@@ -197,6 +230,12 @@ msgstr "Download the missing art?"
 
 msgid "art_fill_yes"
 msgstr "Download"
+
+msgid "auto_backup_sub"
+msgstr "For every launcher, when they changed. The last 5 stay, and one a day of 5 earlier days. All games together take about 5 GB at most. Restore them from a game's menu"
+
+msgid "auto_backup_title"
+msgstr "Back up saves when a game quits"
 
 msgid "auto_close_check"
 msgstr "Close window after setting sail"
@@ -1249,7 +1288,7 @@ msgid "fo_no_games"
 msgstr "No installed games whose launch options PlunderHub can set."
 
 msgid "fo_nothing"
-msgstr "Set what you want below – a row you touch is marked, and only those are applied."
+msgstr "Set what you want above – a row you touch is marked, and only those are applied."
 
 msgid "fo_nothing_to_save"
 msgstr "Nothing to save: the picked games already have these settings, or their launchers can't store them."
@@ -1344,17 +1383,8 @@ msgstr "Generate API Key"
 msgid "getting_started_install_hint"
 msgstr "Looks like none of the supported launchers (Steam, Heroic, Faugus, Lutris, Bottles) have dropped anchor here yet - you can install one from right here."
 
-msgid "gm_backup"
-msgstr "Backup Saves"
-
-msgid "gm_backup_sub"
-msgstr "Back up and restore the saves"
-
 msgid "gm_cloud"
 msgstr "Cloud Sync"
-
-msgid "gm_cloud_sub"
-msgstr "Heroic's cloud saves"
 
 msgid "gm_deselect"
 msgstr "Deselect"
@@ -1374,9 +1404,6 @@ msgstr "Nothing to open"
 msgid "gm_open"
 msgstr "Open"
 
-msgid "gm_open_sub"
-msgstr "Folder, saves, prefix"
-
 msgid "gm_patch_notes_sub"
 msgstr "What changed lately"
 
@@ -1385,12 +1412,6 @@ msgstr "How it runs on Linux"
 
 msgid "gm_select"
 msgstr "Select"
-
-msgid "gm_settings"
-msgstr "Game settings…"
-
-msgid "gm_settings_sub"
-msgstr "Art, details, launch options"
 
 msgid "gm_store"
 msgstr "Store page"
@@ -1403,9 +1424,6 @@ msgstr "Unfavorite"
 
 msgid "gm_web"
 msgstr "On the web"
-
-msgid "gm_web_sub"
-msgstr "Store, ProtonDB, news"
 
 msgid "gp_change"
 msgstr "Change"
@@ -1422,20 +1440,14 @@ msgstr "Choose from SteamGridDB…"
 msgid "gp_goverlay_tooltip"
 msgstr "Set up MangoHud and vkBasalt in GOverlay"
 
-msgid "gp_holds"
-msgstr "Holds"
-
 msgid "gp_installed_in"
 msgstr "Installed in"
 
-msgid "gp_last_played"
-msgstr "Last played"
-
-msgid "gp_launcher"
-msgstr "Launcher"
-
 msgid "gp_lo_battleye_sub"
 msgstr "For games protected by BattlEye"
+
+msgid "gp_lo_cnc_ddraw_sub"
+msgstr "For DirectDraw games of the 90s with a black screen, wrong colours or a tiny picture"
 
 msgid "gp_lo_dlss_indicator_sub"
 msgstr "Shows on screen which DLSS is running. You can switch it off afterwards"
@@ -1482,6 +1494,9 @@ msgstr "Sets both resolutions from your monitor"
 msgid "gp_lo_hdr_sub"
 msgstr "HDR output, on a monitor and desktop that support it"
 
+msgid "gp_lo_low_latency_sub"
+msgstr "Lets a game's own low latency setting work on any graphics card. Switch it on in the game too"
+
 msgid "gp_lo_mangohud_sub"
 msgstr "FPS, CPU and GPU overlay"
 
@@ -1503,6 +1518,9 @@ msgstr "Sharpening and colour post-processing (Vulkan)"
 msgid "gp_lo_wayland_sub"
 msgstr "A native Wayland window instead of XWayland"
 
+msgid "gp_lo_xinput_async_sub"
+msgstr "Reads the controller beside the game. For games that stutter when a controller is connected"
+
 msgid "gp_measuring"
 msgstr "measuring…"
 
@@ -1511,9 +1529,6 @@ msgstr "native"
 
 msgid "gp_open_hint"
 msgstr "Open  ›"
-
-msgid "gp_playtime"
-msgstr "Playtime"
 
 msgid "gp_prefix"
 msgstr "Wine prefix"
@@ -2163,6 +2178,9 @@ msgstr "Close {launcher}"
 msgid "lo_close_launcher_game_running"
 msgstr "A {launcher} game is running – closing {launcher} may close the game too. Close it anyway?"
 
+msgid "lo_cnc_ddraw"
+msgstr "Old 2D games (cnc-ddraw)"
+
 msgid "lo_dlss"
 msgstr "Latest DLSS"
 
@@ -2319,8 +2337,14 @@ msgstr "{launcher} didn't close."
 msgid "lo_locked_pill"
 msgstr "Not available"
 
+msgid "lo_low_latency"
+msgstr "Low latency (Reflex / Anti-Lag 2)"
+
 msgid "lo_mangohud"
 msgstr "MangoHud"
+
+msgid "lo_needs_new_ge"
+msgstr "The Proton picked doesn't know this: it needs a new Proton-GE"
 
 msgid "lo_new_apply"
 msgstr "Apply"
@@ -2502,6 +2526,9 @@ msgstr "Fullscreen"
 msgid "lo_win_fullscreen_sub"
 msgstr "Asks the game to start fullscreen"
 
+msgid "lo_xinput_async"
+msgstr "Smoother controller input"
+
 msgid "log_all"
 msgstr "Every release on GitHub"
 
@@ -2531,6 +2558,81 @@ msgstr "Open games on the next workspace"
 
 msgid "next_workspace_sub"
 msgstr "{wm}: the game's window goes to the workspace right of PlunderHub's"
+
+msgid "nl_back_to_ship"
+msgstr "Back to the ship"
+
+msgid "nl_compat"
+msgstr "Compatibility"
+
+msgid "nl_everything"
+msgstr "Everything"
+
+msgid "nl_game_settings"
+msgstr "Game settings"
+
+msgid "nl_install_recommended"
+msgstr "Install what's missing ({n})"
+
+msgid "nl_kit_missing"
+msgstr "Still missing"
+
+msgid "nl_more"
+msgstr "More"
+
+msgid "nl_open_folder"
+msgstr "Open a folder"
+
+msgid "nl_order_for"
+msgstr "For your {n} games"
+
+msgid "nl_part_controls"
+msgstr "At the helm"
+
+msgid "nl_part_controls_sub"
+msgstr "Controllers and input lag"
+
+msgid "nl_part_picture"
+msgstr "Picture"
+
+msgid "nl_part_picture_sub"
+msgstr "How it reaches your monitor"
+
+msgid "nl_part_sync"
+msgstr "Smooth sailing"
+
+msgid "nl_part_sync_sub"
+msgstr "Less stutter in busy scenes"
+
+msgid "nl_part_trouble"
+msgstr "Rough waters"
+
+msgid "nl_part_trouble_sub"
+msgstr "Old games, and finding out what's wrong"
+
+msgid "nl_part_upscaling"
+msgstr "Upscaling"
+
+msgid "nl_part_upscaling_sub"
+msgstr "More frames, sharper picture"
+
+msgid "nl_saves_overwrite"
+msgstr "Overwrite one with the other"
+
+msgid "nl_ship_fit"
+msgstr "Almost ready to sail"
+
+msgid "nl_ship_hint"
+msgstr "Pick a part of the ship to fit it out"
+
+msgid "nl_ship_ready"
+msgstr "Ready to sail"
+
+msgid "nl_ship_updates"
+msgstr "New parts have come"
+
+msgid "nl_the_ship"
+msgstr "The ship"
 
 msgid "no_api_key"
 msgstr "Enter an API key first!"
@@ -3225,6 +3327,9 @@ msgstr "Run on startup, minimized"
 msgid "save_btn"
 msgstr "Save"
 
+msgid "saves_auto_tag"
+msgstr "automatic"
+
 msgid "saves_backed_up_text"
 msgstr "Saved to:\n{path}"
 
@@ -3248,6 +3353,15 @@ msgstr "before restore"
 
 msgid "saves_close_steam"
 msgstr "Close Steam"
+
+msgid "saves_failed_big"
+msgstr "Not backed up automatically: the save folder is larger than 2 GB"
+
+msgid "saves_failed_error"
+msgstr "The last automatic backup failed"
+
+msgid "saves_failed_room"
+msgstr "The last automatic backup wasn't made: too little free disk space"
 
 msgid "saves_last_backup"
 msgstr "Last backup: {when}"
@@ -3308,6 +3422,9 @@ msgstr "Couldn't sync {title}'s saves"
 
 msgid "saves_sync_failed_text"
 msgstr "Heroic's sync tool reported an error."
+
+msgid "saves_unfound"
+msgstr "The save folder wasn't found, so there's no automatic backup"
 
 msgid "saves_variant_flatpak"
 msgstr "Flatpak"
@@ -3641,6 +3758,12 @@ msgstr "Controller"
 
 msgid "shortcuts_keyboard_heading"
 msgstr "Keyboard"
+
+msgid "show_anticheat_badge_check"
+msgstr "Show anti-cheat"
+
+msgid "show_anticheat_badge_sub"
+msgstr "A shield on the cards and a tile on the game page, for games that have one. Tick: playable on Linux. Cross: not"
 
 msgid "show_bubbles_check"
 msgstr "Show background bubbles"
@@ -4080,9 +4203,6 @@ msgstr "Proton & Wine"
 msgid "sw_group_system"
 msgstr "System"
 
-msgid "sw_headline"
-msgstr "Fit out your ship"
-
 msgid "sw_immutable_note"
 msgstr "{system} keeps its system read-only: tools come as Flatpaks here, and most of the rest is already built in."
 
@@ -4125,12 +4245,6 @@ msgstr "Open"
 msgid "sw_open_btn"
 msgstr "Open Shipwright"
 
-msgid "sw_open_inspection"
-msgstr "Open inspection"
-
-msgid "sw_overview"
-msgstr "Overview"
-
 msgid "sw_partly"
 msgstr "Partly installed"
 
@@ -4139,9 +4253,6 @@ msgstr "From the makers of PlunderHub"
 
 msgid "sw_pg_github"
 msgstr "View on GitHub"
-
-msgid "sw_pg_look"
-msgstr "Take a look"
 
 msgid "sw_pg_point1"
 msgstr "Updates with snapshots - one click back if something breaks"
@@ -4152,17 +4263,8 @@ msgstr "Not just for games: any program, kernels, firmware and system tweaks"
 msgid "sw_pg_point3"
 msgstr "Fixes, clean-up and the look of your KDE desktop"
 
-msgid "sw_pg_sub"
-msgstr "Set up, update, fix and theme your Arch Linux KDE desktop"
-
-msgid "sw_pg_sub_installed"
-msgstr "Installed - updates, snapshots and fixes for your system"
-
 msgid "sw_pg_tagline"
 msgstr "All the gear your ship needs."
-
-msgid "sw_pg_title"
-msgstr "PlunderGear · from the makers of PlunderHub"
 
 msgid "sw_pick_missing"
 msgstr "Pick missing"
@@ -4185,9 +4287,6 @@ msgstr "{n} still missing: {names}"
 msgid "sw_recommended_pick"
 msgstr "Pick recommended"
 
-msgid "sw_recommended_pick_n"
-msgstr "Pick {n}"
-
 msgid "sw_remove_n"
 msgstr "Remove ({n})"
 
@@ -4199,12 +4298,6 @@ msgstr "Tools"
 
 msgid "sw_settings_sub"
 msgstr "GameMode, MangoHud, gamescope, ProtonPlus and more - install what Launch options switches on."
-
-msgid "sw_sidebar_collapse"
-msgstr "Collapse sidebar"
-
-msgid "sw_sidebar_expand"
-msgstr "Expand sidebar"
 
 msgid "sw_source_flatpak"
 msgstr "Flatpak"
@@ -4526,9 +4619,6 @@ msgstr "Tokyo Night"
 
 msgid "tip_got_it"
 msgstr "Got it, Captain!"
-
-msgid "tip_title"
-msgstr "Ahoy! Welcome to PlunderHub!"
 
 msgid "tm_aboard"
 msgstr "Aboard"
@@ -5184,9 +5274,6 @@ msgstr "Uninstall"
 msgid "tm_uninstall_failed"
 msgstr "{game} couldn't be removed"
 
-msgid "tm_uninstall_sub"
-msgstr "With {launcher}"
-
 msgid "tm_unreadable"
 msgstr "Steam changed its files - only the installed Steam games show until PlunderHub catches up."
 
@@ -5346,6 +5433,9 @@ msgstr "Looks for a new version on GitHub at startup."
 msgid "update_check_error_text"
 msgstr "Connection error"
 
+msgid "update_check_limited_text"
+msgstr "GitHub takes no more requests from this network for now. Try again after {time}"
+
 msgid "update_check_now_btn"
 msgstr "Check for updates"
 
@@ -5375,6 +5465,9 @@ msgstr "Couldn't download the update."
 
 msgid "update_error_install"
 msgstr "Installing the update failed. See Details."
+
+msgid "update_error_no_checksum"
+msgstr "GitHub gave no checksum to verify the download with, so nothing was installed. Try again later."
 
 msgid "update_error_pull"
 msgstr "Couldn't fetch the changes with git. See Details."
@@ -5505,9 +5598,6 @@ msgstr "Proton's log"
 msgid "wc_menu"
 msgstr "What changed?"
 
-msgid "wc_menu_sub"
-msgstr "Since the last good launch"
-
 msgid "wc_minutes"
 msgstr "{n} min"
 
@@ -5598,51 +5688,6 @@ msgstr "Put back as they were"
 msgid "wc_yesterday"
 msgstr "yesterday {time}"
 
-msgid "welcome_continue"
-msgstr "Continue"
-
-msgid "welcome_intro"
-msgstr "Steam, Heroic, Faugus, Lutris and Bottles - PlunderHub brings all your installed games into one place, in the theme you like."
-
-msgid "welcome_lang_sub"
-msgstr "You can change it later in the settings."
-
-msgid "welcome_lang_title"
-msgstr "Choose your language"
-
-msgid "welcome_leaks"
-msgstr "The ship is still being built, so a few leaks may appear along the way."
-
-msgid "wf_console_s"
-msgstr "A big-screen view, made for the controller"
-
-msgid "wf_console_t"
-msgstr "Console Mode"
-
-msgid "wf_covers_s"
-msgstr "Covers, banners and icons from SteamGridDB, fetched for you"
-
-msgid "wf_covers_t"
-msgstr "Covers & artwork"
-
-msgid "wf_dash_s"
-msgstr "Playtime stats and your top games"
-
-msgid "wf_dash_t"
-msgstr "Captain's Dashboard"
-
-msgid "wf_inspection_s"
-msgstr "Finds what your games are missing, fixes it in a click"
-
-msgid "wf_launch_s"
-msgstr "Proton, gamescope, MangoHud and more, per game"
-
-msgid "wf_shipwright_s"
-msgstr "Launchers, tools and fixes for your games, in one place"
-
-msgid "wf_shipwright_t"
-msgstr "Shipwright"
-
 msgid "window_close_tooltip"
 msgstr "Close"
 
@@ -5662,7 +5707,7 @@ msgid "ws_ask_title"
 msgstr "Where should your games open?"
 
 msgid "wt_ahoy"
-msgstr "Ahoy! Welcome to PlunderHub!"
+msgstr "Ahoy! Welcome aboard"
 
 msgid "wt_back"
 msgstr "Back"
@@ -5671,58 +5716,52 @@ msgid "wt_close"
 msgstr "Close"
 
 msgid "wt_couch_s"
-msgstr "Console Mode for controllers, 15 themes and animated covers."
+msgstr "Console Mode is made for the big screen and a controller. The look is yours to choose: 15 themes and animated covers await."
 
 msgid "wt_couch_t"
-msgstr "From the couch, your way"
+msgstr "Comfortably, from the couch"
 
 msgid "wt_fix_s"
-msgstr "Launch options for each game. If one won't start, What changed? shows what changed and what broke it. Performance logs its FPS."
+msgstr "Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting."
 
 msgid "wt_fix_t"
 msgstr "When a game acts up"
 
 msgid "wt_games_s"
-msgstr "Steam, Heroic, Lutris, Bottles and Faugus, found on their own - launchers installed with Faugus in Harbors. Click a cover to play."
+msgstr "PlunderHub finds your installed games on its own, whichever launcher they came from. Click a cover and off you sail."
 
 msgid "wt_games_t"
-msgstr "All your games, one place"
+msgstr "All your games in one place"
 
 msgid "wt_get_s"
-msgstr "Treasure Map: every game you own, installed with a click. Bounty Board: games free to keep right now."
+msgstr "The Treasure Map shows every game you own and installs it with one click. The Bounty Board collects the games you can claim for free right now."
 
 msgid "wt_get_t"
-msgstr "Find new plunder"
+msgstr "New plunder on the horizon"
 
-msgid "wt_key_all"
-msgstr "All shortcuts"
+msgid "wt_helm"
+msgstr "The helm is yours, Captain."
+
+msgid "wt_land"
+msgstr "Land ho!"
 
 msgid "wt_next"
 msgstr "Next"
 
-msgid "wt_ready_s"
-msgstr "A few keys worth knowing - F1 shows them all."
-
-msgid "wt_ready_t"
-msgstr "Ready to sail"
+msgid "wt_no_launcher"
+msgstr "Your ship has no launcher yet. The Shipwright will fit one."
 
 msgid "wt_set_sail"
 msgstr "Set sail!"
 
 msgid "wt_ship_s"
-msgstr "Shipwright installs launchers, tools and Proton, fixes missing drivers and cleans up what removed games left behind."
+msgstr "Shipwright installs launchers, tools and Proton. If something is wrong, it finds it and fixes it."
 
 msgid "wt_ship_t"
-msgstr "Keep the ship in shape"
-
-msgid "wt_show_around"
-msgstr "Show me around"
+msgstr "Your ship in good hands"
 
 msgid "wt_skip"
-msgstr "Skip tour"
-
-msgid "wt_slogan"
-msgstr "One ship for all your plunder."
+msgstr "Skip"
 
 msgid "wt_tagline"
-msgstr "A Linux game launcher for your Steam, Heroic, Lutris, Bottles and Faugus games."
+msgstr "One ship for all your plunder: your Steam, Heroic, Faugus, Lutris and Bottles games on one deck."

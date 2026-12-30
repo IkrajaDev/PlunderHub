@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="15-cargo-hold.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 21 / 23 &nbsp;·&nbsp;
-  <a href="17-themes.md"><b>Next →</b></a>
+  &nbsp;·&nbsp; 23 / 23 &nbsp;·&nbsp;
+  <a href="01-library-grid.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

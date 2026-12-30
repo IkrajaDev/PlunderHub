@@ -98,10 +98,10 @@ class _Tick(Gtk.DrawingArea):
 
 class DlcTab(Gtk.Box):
     def __init__(self, app, game, page):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.app, self.game, self.page = app, game, page
         self._ = app._
-        self.set_border_width(28)
+        self.set_border_width(22)
         self.accent = app._home_accent_hex()
         self.list: Optional[core.DlcList] = None
         self.rows: Dict[str, Gtk.ToggleButton] = {}

@@ -353,7 +353,8 @@ class LaunchOptionsMixin:
         if ui["proton"].get_active_id() is None:
             ui["proton"].set_active(0)
         for key in ("gamemode", "mangohud", "vkbasalt", "esync", "fsync", "wayland", "hdr", "fsr", "fsr4",
-                    "fsr4_indicator", "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac"):
+                    "fsr4_indicator", "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac",
+                    "xinput_async", "cnc_ddraw", "low_latency"):
             if key in ui:
                 ui[key].set_active(getattr(opts, key))
         ui["fps_check"].set_active(bool(opts.fps_limit))
@@ -389,7 +390,8 @@ class LaunchOptionsMixin:
         opts.native = ui["native"].get_active() if "native" in ui else previous.native
         opts.proton = ui["proton"].get_active_id() or None
         for key in ("gamemode", "mangohud", "vkbasalt", "esync", "fsync", "wayland", "hdr", "fsr", "fsr4",
-                    "fsr4_indicator", "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac"):
+                    "fsr4_indicator", "nvapi", "dlss", "dlss_indicator", "proton_log", "battleye", "eac",
+                    "xinput_async", "cnc_ddraw", "low_latency"):
             if key in ui:
                 setattr(opts, key, ui[key].get_active())
             else:

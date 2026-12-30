@@ -22,10 +22,6 @@ msgstr ""
 msgid "about_author"
 msgstr "Capitaneado por {author}"
 
-#. English: License: GNU GPL v3.0 or later
-msgid "about_license"
-msgstr "Licença: GNU GPL v3.0 ou posterior"
-
 #. English: Report bug
 msgid "about_report_bug"
 msgstr "Relatar bug"
@@ -41,6 +37,54 @@ msgstr "Versão {version}"
 #. English: View on GitHub
 msgid "about_view_github"
 msgstr "Ver no GitHub"
+
+#. English: From AreWeAntiCheatYet, a list kept by volunteers. The notes are in English, and a game's update can change things overnight.
+msgid "ac_credit"
+msgstr "Do AreWeAntiCheatYet, uma lista mantida por voluntários. As notas estão em inglês, e uma atualização do jogo pode mudar tudo da noite para o dia."
+
+#. English: Doesn't work
+msgid "ac_fails"
+msgstr "Não funciona"
+
+#. English: What happened
+msgid "ac_history"
+msgstr "O que aconteceu"
+
+#. English: Its anti-cheat doesn't let you play on Linux, at least not online. Single player may still work.
+msgid "ac_long_fails"
+msgstr "O anti-cheat dele não permite jogar no Linux, pelo menos on-line. O modo de um jogador ainda pode funcionar."
+
+#. English: Linux support for its anti-cheat has been announced, but it isn't there yet.
+msgid "ac_long_planned"
+msgstr "O suporte do anti-cheat dele ao Linux foi anunciado, mas ainda não chegou."
+
+#. English: Its anti-cheat lets you play on Linux.
+msgid "ac_long_works"
+msgstr "O anti-cheat dele permite jogar no Linux."
+
+#. English: Good to know
+msgid "ac_notes"
+msgstr "Bom saber"
+
+#. English: Planned
+msgid "ac_planned"
+msgstr "Planejado"
+
+#. English: Source
+msgid "ac_source"
+msgstr "Fonte"
+
+#. English: Anti-cheat
+msgid "ac_title"
+msgstr "Anti-cheat"
+
+#. English: What it uses
+msgid "ac_which"
+msgstr "O que ele usa"
+
+#. English: Works
+msgid "ac_works"
+msgstr "Funciona"
 
 #. English: All of them unlocked – well sailed, captain!
 msgid "ach_all_unlocked"
@@ -257,6 +301,14 @@ msgstr "Baixar as imagens que faltam?"
 #. English: Download
 msgid "art_fill_yes"
 msgstr "Baixar"
+
+#. English: For every launcher, when they changed. The last 5 stay, and one a day of 5 earlier days. All games together take about 5 GB at most. Restore them from a game's menu
+msgid "auto_backup_sub"
+msgstr "Em todos os launchers, quando mudaram. Ficam os 5 últimos e um por dia de 5 dias anteriores. Todos os jogos juntos ocupam cerca de 5 GB no máximo. Restaure pelo menu do jogo"
+
+#. English: Back up saves when a game quits
+msgid "auto_backup_title"
+msgstr "Fazer backup dos saves ao fechar o jogo"
 
 #. English: Close window after setting sail
 msgid "auto_close_check"
@@ -1658,9 +1710,9 @@ msgstr "Não é compatível com FSR 4"
 msgid "fo_no_games"
 msgstr "Nenhum jogo instalado cujas opções de inicialização o PlunderHub possa ajustar."
 
-#. English: Set what you want below – a row you touch is marked, and only those are applied.
+#. English: Set what you want above – a row you touch is marked, and only those are applied.
 msgid "fo_nothing"
-msgstr "Ajuste abaixo o que quiser – o que você mexer fica marcado, e só isso é aplicado."
+msgstr "Ajuste acima o que quiser – o que você mexer fica marcado, e só isso é aplicado."
 
 #. English: Nothing to save: the picked games already have these settings, or their launchers can't store them.
 msgid "fo_nothing_to_save"
@@ -1786,21 +1838,9 @@ msgstr "Gerar chave de API"
 msgid "getting_started_install_hint"
 msgstr "Nenhum dos launchers compatíveis (Steam, Heroic, Faugus, Lutris, Bottles) parece ter ancorado por aqui ainda - você pode instalar um por aqui."
 
-#. English: Backup Saves
-msgid "gm_backup"
-msgstr "Backup dos saves"
-
-#. English: Back up and restore the saves
-msgid "gm_backup_sub"
-msgstr "Fazer backup e restaurar os saves"
-
 #. English: Cloud Sync
 msgid "gm_cloud"
 msgstr "Sincronização na nuvem"
-
-#. English: Heroic's cloud saves
-msgid "gm_cloud_sub"
-msgstr "Saves na nuvem do Heroic"
 
 #. English: Deselect
 msgid "gm_deselect"
@@ -1826,10 +1866,6 @@ msgstr "Nada para abrir"
 msgid "gm_open"
 msgstr "Abrir"
 
-#. English: Folder, saves, prefix
-msgid "gm_open_sub"
-msgstr "Pasta, saves, prefixo"
-
 #. English: What changed lately
 msgid "gm_patch_notes_sub"
 msgstr "O que mudou recentemente"
@@ -1841,14 +1877,6 @@ msgstr "Como roda no Linux"
 #. English: Select
 msgid "gm_select"
 msgstr "Selecionar"
-
-#. English: Game settings…
-msgid "gm_settings"
-msgstr "Configurações do jogo…"
-
-#. English: Art, details, launch options
-msgid "gm_settings_sub"
-msgstr "Imagens, detalhes, opções de inicialização"
 
 #. English: Store page
 msgid "gm_store"
@@ -1865,10 +1893,6 @@ msgstr "Desfavoritar"
 #. English: On the web
 msgid "gm_web"
 msgstr "Na web"
-
-#. English: Store, ProtonDB, news
-msgid "gm_web_sub"
-msgstr "Loja, ProtonDB, notícias"
 
 #. English: Change
 msgid "gp_change"
@@ -1890,25 +1914,17 @@ msgstr "Escolher no SteamGridDB…"
 msgid "gp_goverlay_tooltip"
 msgstr "Configurar o MangoHud e o vkBasalt no GOverlay"
 
-#. English: Holds
-msgid "gp_holds"
-msgstr "Contém"
-
 #. English: Installed in
 msgid "gp_installed_in"
 msgstr "Instalado em"
 
-#. English: Last played
-msgid "gp_last_played"
-msgstr "Jogado por último"
-
-#. English: Launcher
-msgid "gp_launcher"
-msgstr "Launcher"
-
 #. English: For games protected by BattlEye
 msgid "gp_lo_battleye_sub"
 msgstr "Para jogos protegidos pelo BattlEye"
+
+#. English: For DirectDraw games of the 90s with a black screen, wrong colours or a tiny picture
+msgid "gp_lo_cnc_ddraw_sub"
+msgstr "Para jogos DirectDraw dos anos 90 com tela preta, cores erradas ou imagem minúscula"
 
 #. English: Shows on screen which DLSS is running. You can switch it off afterwards
 msgid "gp_lo_dlss_indicator_sub"
@@ -1970,6 +1986,10 @@ msgstr "Define as duas resoluções a partir do seu monitor"
 msgid "gp_lo_hdr_sub"
 msgstr "Saída HDR, em um monitor e desktop compatíveis"
 
+#. English: Lets a game's own low latency setting work on any graphics card. Switch it on in the game too
+msgid "gp_lo_low_latency_sub"
+msgstr "Faz a opção de baixa latência do jogo funcionar em qualquer placa. Ative-a também no jogo"
+
 #. English: FPS, CPU and GPU overlay
 msgid "gp_lo_mangohud_sub"
 msgstr "Sobreposição de FPS, CPU e GPU"
@@ -1998,6 +2018,10 @@ msgstr "Nitidez e pós-processamento de cor (Vulkan)"
 msgid "gp_lo_wayland_sub"
 msgstr "Uma janela Wayland nativa em vez do XWayland"
 
+#. English: Reads the controller beside the game. For games that stutter when a controller is connected
+msgid "gp_lo_xinput_async_sub"
+msgstr "Lê o controle fora do jogo. Para jogos que engasgam com um controle conectado"
+
 #. English: measuring…
 msgid "gp_measuring"
 msgstr "medindo…"
@@ -2009,10 +2033,6 @@ msgstr "nativo"
 #. English: Open  ›
 msgid "gp_open_hint"
 msgstr "Abrir  ›"
-
-#. English: Playtime
-msgid "gp_playtime"
-msgstr "Tempo de jogo"
 
 #. English: Wine prefix
 msgid "gp_prefix"
@@ -2878,6 +2898,10 @@ msgstr "Fechar o {launcher}"
 msgid "lo_close_launcher_game_running"
 msgstr "Um jogo do {launcher} está em execução – fechar o {launcher} pode fechar o jogo também. Fechar mesmo assim?"
 
+#. English: Old 2D games (cnc-ddraw)
+msgid "lo_cnc_ddraw"
+msgstr "Jogos 2D antigos (cnc-ddraw)"
+
 #. English: Latest DLSS
 msgid "lo_dlss"
 msgstr "DLSS mais recente"
@@ -3086,9 +3110,17 @@ msgstr "O {launcher} não fechou."
 msgid "lo_locked_pill"
 msgstr "Indisponível"
 
+#. English: Low latency (Reflex / Anti-Lag 2)
+msgid "lo_low_latency"
+msgstr "Baixa latência (Reflex / Anti-Lag 2)"
+
 #. English: MangoHud
 msgid "lo_mangohud"
 msgstr "MangoHud"
+
+#. English: The Proton picked doesn't know this: it needs a new Proton-GE
+msgid "lo_needs_new_ge"
+msgstr "O Proton escolhido não conhece isto: precisa de um Proton-GE recente"
 
 #. English: Apply
 msgid "lo_new_apply"
@@ -3330,6 +3362,10 @@ msgstr "Tela cheia"
 msgid "lo_win_fullscreen_sub"
 msgstr "Pede ao jogo para iniciar em tela cheia"
 
+#. English: Smoother controller input
+msgid "lo_xinput_async"
+msgstr "Controle mais fluido"
+
 #. English: Every release on GitHub
 msgid "log_all"
 msgstr "Todas as versões no GitHub"
@@ -3369,6 +3405,106 @@ msgstr "Abrir jogos na próxima área de trabalho"
 #. English: {wm}: the game's window goes to the workspace right of PlunderHub's
 msgid "next_workspace_sub"
 msgstr "{wm}: a janela do jogo vai para a área de trabalho à direita da do PlunderHub"
+
+#. English: Back to the ship
+msgid "nl_back_to_ship"
+msgstr "Voltar ao navio"
+
+#. English: Compatibility
+msgid "nl_compat"
+msgstr "Compatibilidade"
+
+#. English: Everything
+msgid "nl_everything"
+msgstr "Tudo"
+
+#. English: Game settings
+msgid "nl_game_settings"
+msgstr "Configurações do jogo"
+
+#. English: Install what's missing ({n})
+msgid "nl_install_recommended"
+msgstr "Instalar o que falta ({n})"
+
+#. English: Still missing
+msgid "nl_kit_missing"
+msgstr "Ainda falta"
+
+#. English: More
+msgid "nl_more"
+msgstr "Mais"
+
+#. English: Open a folder
+msgid "nl_open_folder"
+msgstr "Abrir uma pasta"
+
+#. English: For your {n} games
+msgid "nl_order_for"
+msgstr "Para seus {n} jogos"
+
+#. English: At the helm
+msgid "nl_part_controls"
+msgstr "No leme"
+
+#. English: Controllers and input lag
+msgid "nl_part_controls_sub"
+msgstr "Controles e atraso de entrada"
+
+#. English: Picture
+msgid "nl_part_picture"
+msgstr "Imagem"
+
+#. English: How it reaches your monitor
+msgid "nl_part_picture_sub"
+msgstr "Como ela chega ao seu monitor"
+
+#. English: Smooth sailing
+msgid "nl_part_sync"
+msgstr "Mar calmo"
+
+#. English: Less stutter in busy scenes
+msgid "nl_part_sync_sub"
+msgstr "Menos travadinhas em cenas pesadas"
+
+#. English: Rough waters
+msgid "nl_part_trouble"
+msgstr "Mar agitado"
+
+#. English: Old games, and finding out what's wrong
+msgid "nl_part_trouble_sub"
+msgstr "Jogos antigos e busca de problemas"
+
+#. English: Upscaling
+msgid "nl_part_upscaling"
+msgstr "Upscaling"
+
+#. English: More frames, sharper picture
+msgid "nl_part_upscaling_sub"
+msgstr "Mais quadros, imagem mais nítida"
+
+#. English: Overwrite one with the other
+msgid "nl_saves_overwrite"
+msgstr "Sobrescrever um com o outro"
+
+#. English: Almost ready to sail
+msgid "nl_ship_fit"
+msgstr "Quase pronto para zarpar"
+
+#. English: Pick a part of the ship to fit it out
+msgid "nl_ship_hint"
+msgstr "Escolha uma parte do navio para equipá-la"
+
+#. English: Ready to sail
+msgid "nl_ship_ready"
+msgstr "Pronto para zarpar"
+
+#. English: New parts have come
+msgid "nl_ship_updates"
+msgstr "Chegaram peças novas"
+
+#. English: The ship
+msgid "nl_the_ship"
+msgstr "O navio"
 
 #. English: Enter an API key first!
 msgid "no_api_key"
@@ -4294,6 +4430,10 @@ msgstr "Iniciar com o sistema, minimizado"
 msgid "save_btn"
 msgstr "Salvar"
 
+#. English: automatic
+msgid "saves_auto_tag"
+msgstr "automático"
+
 #. English: Saved to:\n{path}
 msgid "saves_backed_up_text"
 msgstr "Salvo em:\n{path}"
@@ -4325,6 +4465,18 @@ msgstr "antes de restaurar"
 #. English: Close Steam
 msgid "saves_close_steam"
 msgstr "Fechar o Steam"
+
+#. English: Not backed up automatically: the save folder is larger than 2 GB
+msgid "saves_failed_big"
+msgstr "Sem backup automático: a pasta de saves tem mais de 2 GB"
+
+#. English: The last automatic backup failed
+msgid "saves_failed_error"
+msgstr "O último backup automático falhou"
+
+#. English: The last automatic backup wasn't made: too little free disk space
+msgid "saves_failed_room"
+msgstr "O último backup automático não foi feito: pouco espaço livre no disco"
 
 #. English: Last backup: {when}
 msgid "saves_last_backup"
@@ -4405,6 +4557,10 @@ msgstr "Não foi possível sincronizar os saves de {title}"
 #. English: Heroic's sync tool reported an error.
 msgid "saves_sync_failed_text"
 msgstr "A ferramenta de sincronização do Heroic relatou um erro."
+
+#. English: The save folder wasn't found, so there's no automatic backup
+msgid "saves_unfound"
+msgstr "A pasta de saves não foi encontrada, por isso não há backup automático"
 
 #. English: Flatpak
 msgid "saves_variant_flatpak"
@@ -4849,6 +5005,14 @@ msgstr "Controle"
 #. English: Keyboard
 msgid "shortcuts_keyboard_heading"
 msgstr "Teclado"
+
+#. English: Show anti-cheat
+msgid "show_anticheat_badge_check"
+msgstr "Mostrar o anti-cheat"
+
+#. English: A shield on the cards and a tile on the game page, for games that have one. Tick: playable on Linux. Cross: not
+msgid "show_anticheat_badge_sub"
+msgstr "Um escudo nos cards e um bloco na página do jogo, se ele tiver um. Visto: dá para jogar no Linux. X: não"
 
 #. English: Show background bubbles
 msgid "show_bubbles_check"
@@ -5434,10 +5598,6 @@ msgstr "Proton e Wine"
 msgid "sw_group_system"
 msgstr "Sistema"
 
-#. English: Fit out your ship
-msgid "sw_headline"
-msgstr "Equipe o seu navio"
-
 #. English: {system} keeps its system read-only: tools come as Flatpaks here, and most of the rest is already built in.
 msgid "sw_immutable_note"
 msgstr "{system} mantém o sistema somente leitura: aqui as ferramentas vêm como Flatpak, e quase todo o resto já vem embutido."
@@ -5494,14 +5654,6 @@ msgstr "Abrir"
 msgid "sw_open_btn"
 msgstr "Abrir o Estaleiro"
 
-#. English: Open inspection
-msgid "sw_open_inspection"
-msgstr "Abrir inspeção"
-
-#. English: Overview
-msgid "sw_overview"
-msgstr "Visão geral"
-
 #. English: Partly installed
 msgid "sw_partly"
 msgstr "Instalado em parte"
@@ -5513,10 +5665,6 @@ msgstr "Dos criadores do PlunderHub"
 #. English: View on GitHub
 msgid "sw_pg_github"
 msgstr "Ver no GitHub"
-
-#. English: Take a look
-msgid "sw_pg_look"
-msgstr "Dar uma olhada"
 
 #. English: Updates with snapshots - one click back if something breaks
 msgid "sw_pg_point1"
@@ -5530,21 +5678,9 @@ msgstr "Não só para jogos: qualquer programa, kernels, firmware e ajustes do s
 msgid "sw_pg_point3"
 msgstr "Correções, limpeza e a aparência do seu desktop KDE"
 
-#. English: Set up, update, fix and theme your Arch Linux KDE desktop
-msgid "sw_pg_sub"
-msgstr "Configure, atualize, conserte e personalize seu Arch Linux com KDE"
-
-#. English: Installed - updates, snapshots and fixes for your system
-msgid "sw_pg_sub_installed"
-msgstr "Instalado - atualizações, snapshots e correções para o seu sistema"
-
 #. English: All the gear your ship needs.
 msgid "sw_pg_tagline"
 msgstr "Todo o equipamento que o seu navio precisa."
-
-#. English: PlunderGear · from the makers of PlunderHub
-msgid "sw_pg_title"
-msgstr "PlunderGear · dos criadores do PlunderHub"
 
 #. English: Pick missing
 msgid "sw_pick_missing"
@@ -5574,10 +5710,6 @@ msgstr "Ainda faltam {n}: {names}"
 msgid "sw_recommended_pick"
 msgstr "Escolher recomendados"
 
-#. English: Pick {n}
-msgid "sw_recommended_pick_n"
-msgstr "Escolher {n}"
-
 #. English: Remove ({n})
 msgid "sw_remove_n"
 msgstr "Remover ({n})"
@@ -5593,14 +5725,6 @@ msgstr "Ferramentas"
 #. English: GameMode, MangoHud, gamescope, ProtonPlus and more - install what Launch options switches on.
 msgid "sw_settings_sub"
 msgstr "GameMode, MangoHud, gamescope, ProtonPlus e mais - instale o que as opções de inicialização ativam."
-
-#. English: Collapse sidebar
-msgid "sw_sidebar_collapse"
-msgstr "Recolher barra lateral"
-
-#. English: Expand sidebar
-msgid "sw_sidebar_expand"
-msgstr "Expandir barra lateral"
 
 #. English: Flatpak
 msgid "sw_source_flatpak"
@@ -6029,10 +6153,6 @@ msgstr "Tokyo Night"
 #. English: Got it, Captain!
 msgid "tip_got_it"
 msgstr "Entendi, Capitão!"
-
-#. English: Ahoy! Welcome to PlunderHub!
-msgid "tip_title"
-msgstr "Ahoy! Bem-vindo ao PlunderHub!"
 
 #. English: Aboard
 msgid "tm_aboard"
@@ -6906,10 +7026,6 @@ msgstr "Desinstalar"
 msgid "tm_uninstall_failed"
 msgstr "Não foi possível remover {game}"
 
-#. English: With {launcher}
-msgid "tm_uninstall_sub"
-msgstr "Com {launcher}"
-
 #. English: Steam changed its files - only the installed Steam games show until PlunderHub catches up.
 msgid "tm_unreadable"
 msgstr "A Steam mudou seus arquivos - só os jogos da Steam instalados aparecem até o PlunderHub se atualizar."
@@ -7122,6 +7238,10 @@ msgstr "Procura uma nova versão no GitHub ao iniciar."
 msgid "update_check_error_text"
 msgstr "Erro de conexão"
 
+#. English: GitHub takes no more requests from this network for now. Try again after {time}
+msgid "update_check_limited_text"
+msgstr "O GitHub não aceita mais pedidos desta rede por enquanto. Tente de novo depois das {time}"
+
 #. English: Check for updates
 msgid "update_check_now_btn"
 msgstr "Verificar atualizações"
@@ -7161,6 +7281,10 @@ msgstr "Não foi possível baixar a atualização."
 #. English: Installing the update failed. See Details.
 msgid "update_error_install"
 msgstr "Não foi possível instalar a atualização. Veja os Detalhes."
+
+#. English: GitHub gave no checksum to verify the download with, so nothing was installed. Try again later.
+msgid "update_error_no_checksum"
+msgstr "O GitHub não forneceu uma soma de verificação para o download, então nada foi instalado. Tente mais tarde."
 
 #. English: Couldn't fetch the changes with git. See Details.
 msgid "update_error_pull"
@@ -7334,10 +7458,6 @@ msgstr "Log do Proton"
 msgid "wc_menu"
 msgstr "O que mudou?"
 
-#. English: Since the last good launch
-msgid "wc_menu_sub"
-msgstr "Desde a última boa execução"
-
 #. English: {n} min
 msgid "wc_minutes"
 msgstr "{n} min"
@@ -7458,66 +7578,6 @@ msgstr "Restauradas"
 msgid "wc_yesterday"
 msgstr "ontem {time}"
 
-#. English: Continue
-msgid "welcome_continue"
-msgstr "Continuar"
-
-#. English: Steam, Heroic, Faugus, Lutris and Bottles - PlunderHub brings all your installed games into one place, in the theme you like.
-msgid "welcome_intro"
-msgstr "Steam, Heroic, Faugus, Lutris e Bottles - o PlunderHub reúne todos os seus jogos instalados em um só lugar, no tema que você preferir."
-
-#. English: You can change it later in the settings.
-msgid "welcome_lang_sub"
-msgstr "Você pode mudar depois nas configurações."
-
-#. English: Choose your language
-msgid "welcome_lang_title"
-msgstr "Escolha seu idioma"
-
-#. English: The ship is still being built, so a few leaks may appear along the way.
-msgid "welcome_leaks"
-msgstr "O navio ainda está sendo construído, então alguns vazamentos podem aparecer pelo caminho."
-
-#. English: A big-screen view, made for the controller
-msgid "wf_console_s"
-msgstr "Uma visão de tela grande, feita para o controle"
-
-#. English: Console Mode
-msgid "wf_console_t"
-msgstr "Modo console"
-
-#. English: Covers, banners and icons from SteamGridDB, fetched for you
-msgid "wf_covers_s"
-msgstr "Capas, banners e ícones do SteamGridDB, baixados para você"
-
-#. English: Covers & artwork
-msgid "wf_covers_t"
-msgstr "Capas e artes"
-
-#. English: Playtime stats and your top games
-msgid "wf_dash_s"
-msgstr "Estatísticas de jogo e seus jogos mais jogados"
-
-#. English: Captain's Dashboard
-msgid "wf_dash_t"
-msgstr "Painel do Capitão"
-
-#. English: Finds what your games are missing, fixes it in a click
-msgid "wf_inspection_s"
-msgstr "Encontra o que falta para os seus jogos e corrige com um clique"
-
-#. English: Proton, gamescope, MangoHud and more, per game
-msgid "wf_launch_s"
-msgstr "Proton, gamescope, MangoHud e mais, para cada jogo"
-
-#. English: Launchers, tools and fixes for your games, in one place
-msgid "wf_shipwright_s"
-msgstr "Launchers, ferramentas e correções para seus jogos, em um só lugar"
-
-#. English: Shipwright
-msgid "wf_shipwright_t"
-msgstr "Estaleiro"
-
 #. English: Close
 msgid "window_close_tooltip"
 msgstr "Fechar"
@@ -7542,9 +7602,9 @@ msgstr "Você pode mudar isso a qualquer momento em {settings}."
 msgid "ws_ask_title"
 msgstr "Onde seus jogos devem abrir?"
 
-#. English: Ahoy! Welcome to PlunderHub!
+#. English: Ahoy! Welcome aboard
 msgid "wt_ahoy"
-msgstr "Ahoy! Bem-vindo ao PlunderHub!"
+msgstr "Ahoy! Boas-vindas a bordo"
 
 #. English: Back
 msgid "wt_back"
@@ -7554,78 +7614,70 @@ msgstr "Voltar"
 msgid "wt_close"
 msgstr "Fechar"
 
-#. English: Console Mode for controllers, 15 themes and animated covers.
+#. English: Console Mode is made for the big screen and a controller. The look is yours to choose: 15 themes and animated covers await.
 msgid "wt_couch_s"
-msgstr "Modo console para controles, 15 temas e capas animadas."
+msgstr "O Modo console foi feito para a tela grande e o controle. O visual é você quem escolhe: 15 temas e capas animadas."
 
-#. English: From the couch, your way
+#. English: Comfortably, from the couch
 msgid "wt_couch_t"
-msgstr "Do sofá, do seu jeito"
+msgstr "No conforto do sofá"
 
-#. English: Launch options for each game. If one won't start, What changed? shows what changed and what broke it. Performance logs its FPS.
+#. English: Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting.
 msgid "wt_fix_s"
-msgstr "Opções de inicialização para cada jogo. Se um não abrir, O que mudou? mostra o que mudou e o que o quebrou. Desempenho registra o FPS."
+msgstr "Proton, opções de inicialização e backups dos saves ficam em um só lugar. Na dúvida, use a configuração recomendada."
 
 #. English: When a game acts up
 msgid "wt_fix_t"
-msgstr "Quando um jogo dá problema"
+msgstr "Quando um jogo dá trabalho"
 
-#. English: Steam, Heroic, Lutris, Bottles and Faugus, found on their own - launchers installed with Faugus in Harbors. Click a cover to play.
+#. English: PlunderHub finds your installed games on its own, whichever launcher they came from. Click a cover and off you sail.
 msgid "wt_games_s"
-msgstr "Steam, Heroic, Lutris, Bottles e Faugus, encontrados sozinhos - lançadores instalados com o Faugus em Portos. Clique numa capa para jogar."
+msgstr "O PlunderHub encontra sozinho os jogos instalados, venham do launcher que vierem. Clique em uma capa e boa viagem."
 
-#. English: All your games, one place
+#. English: All your games in one place
 msgid "wt_games_t"
 msgstr "Todos os seus jogos em um só lugar"
 
-#. English: Treasure Map: every game you own, installed with a click. Bounty Board: games free to keep right now.
+#. English: The Treasure Map shows every game you own and installs it with one click. The Bounty Board collects the games you can claim for free right now.
 msgid "wt_get_s"
-msgstr "Mapa do tesouro: todos os seus jogos, instalados com um clique. Bounty Board: jogos grátis para manter agora."
+msgstr "O Mapa do tesouro mostra todos os jogos que você tem e instala com um clique. O Bounty Board reúne os que dá para resgatar de graça agora."
 
-#. English: Find new plunder
+#. English: New plunder on the horizon
 msgid "wt_get_t"
-msgstr "Encontre novos saques"
+msgstr "Novo saque no horizonte"
 
-#. English: All shortcuts
-msgid "wt_key_all"
-msgstr "Todos os atalhos"
+#. English: The helm is yours, Captain.
+msgid "wt_helm"
+msgstr "O leme é seu, capitão."
+
+#. English: Land ho!
+msgid "wt_land"
+msgstr "Terra à vista!"
 
 #. English: Next
 msgid "wt_next"
 msgstr "Próximo"
 
-#. English: A few keys worth knowing - F1 shows them all.
-msgid "wt_ready_s"
-msgstr "Algumas teclas úteis - F1 mostra todas."
-
-#. English: Ready to sail
-msgid "wt_ready_t"
-msgstr "Pronto para zarpar"
+#. English: Your ship has no launcher yet. The Shipwright will fit one.
+msgid "wt_no_launcher"
+msgstr "Seu navio ainda não tem nenhum launcher. O Estaleiro instala um para você."
 
 #. English: Set sail!
 msgid "wt_set_sail"
-msgstr "Zarpar!"
+msgstr "Içar velas!"
 
-#. English: Shipwright installs launchers, tools and Proton, fixes missing drivers and cleans up what removed games left behind.
+#. English: Shipwright installs launchers, tools and Proton. If something is wrong, it finds it and fixes it.
 msgid "wt_ship_s"
-msgstr "O Estaleiro instala lançadores, ferramentas e Proton, corrige drivers que faltam e limpa o que jogos removidos deixaram."
+msgstr "O Estaleiro instala launchers, ferramentas e o Proton. Se algo estiver errado, ele encontra e conserta."
 
-#. English: Keep the ship in shape
+#. English: Your ship in good hands
 msgid "wt_ship_t"
-msgstr "Mantenha o navio em forma"
+msgstr "Seu navio em boas mãos"
 
-#. English: Show me around
-msgid "wt_show_around"
-msgstr "Me mostre tudo"
-
-#. English: Skip tour
+#. English: Skip
 msgid "wt_skip"
-msgstr "Pular o tour"
+msgstr "Pular"
 
-#. English: One ship for all your plunder.
-msgid "wt_slogan"
-msgstr "Um navio para todo o seu butim."
-
-#. English: A Linux game launcher for your Steam, Heroic, Lutris, Bottles and Faugus games.
+#. English: One ship for all your plunder: your Steam, Heroic, Faugus, Lutris and Bottles games on one deck.
 msgid "wt_tagline"
-msgstr "Um lançador de jogos para Linux para seus jogos da Steam, Heroic, Lutris, Bottles e Faugus."
+msgstr "Um navio para todo o seu saque: seus jogos da Steam, do Heroic, do Faugus, do Lutris e do Bottles no mesmo convés."

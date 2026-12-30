@@ -22,10 +22,6 @@ msgstr ""
 msgid "about_author"
 msgstr "Капітан: {author}"
 
-#. English: License: GNU GPL v3.0 or later
-msgid "about_license"
-msgstr "Ліцензія: GNU GPL v3.0 або новіша"
-
 #. English: Report bug
 msgid "about_report_bug"
 msgstr "Повідомити про помилку"
@@ -41,6 +37,54 @@ msgstr "Версія {version}"
 #. English: View on GitHub
 msgid "about_view_github"
 msgstr "Переглянути на GitHub"
+
+#. English: From AreWeAntiCheatYet, a list kept by volunteers. The notes are in English, and a game's update can change things overnight.
+msgid "ac_credit"
+msgstr "З AreWeAntiCheatYet - списку, який ведуть добровольці. Нотатки англійською, а оновлення гри може все змінити за ніч."
+
+#. English: Doesn't work
+msgid "ac_fails"
+msgstr "Не працює"
+
+#. English: What happened
+msgid "ac_history"
+msgstr "Що відбувалося"
+
+#. English: Its anti-cheat doesn't let you play on Linux, at least not online. Single player may still work.
+msgid "ac_long_fails"
+msgstr "Його античит не дозволяє грати в Linux, принаймні в мережі. Одиночний режим може працювати."
+
+#. English: Linux support for its anti-cheat has been announced, but it isn't there yet.
+msgid "ac_long_planned"
+msgstr "Підтримку Linux його античитом оголошено, але її ще немає."
+
+#. English: Its anti-cheat lets you play on Linux.
+msgid "ac_long_works"
+msgstr "Його античит дозволяє грати в Linux."
+
+#. English: Good to know
+msgid "ac_notes"
+msgstr "Варто знати"
+
+#. English: Planned
+msgid "ac_planned"
+msgstr "Планується"
+
+#. English: Source
+msgid "ac_source"
+msgstr "Джерело"
+
+#. English: Anti-cheat
+msgid "ac_title"
+msgstr "Античит"
+
+#. English: What it uses
+msgid "ac_which"
+msgstr "Що використовує"
+
+#. English: Works
+msgid "ac_works"
+msgstr "Працює"
 
 #. English: All of them unlocked – well sailed, captain!
 msgid "ach_all_unlocked"
@@ -257,6 +301,14 @@ msgstr "Завантажити відсутні зображення?"
 #. English: Download
 msgid "art_fill_yes"
 msgstr "Завантажити"
+
+#. English: For every launcher, when they changed. The last 5 stay, and one a day of 5 earlier days. All games together take about 5 GB at most. Restore them from a game's menu
+msgid "auto_backup_sub"
+msgstr "Для всіх лаунчерів, якщо вони змінилися. Зберігаються 5 останніх і по одній за 5 раніших днів. Усі ігри разом займають щонайбільше близько 5 ГБ. Відновлення - у меню гри"
+
+#. English: Back up saves when a game quits
+msgid "auto_backup_title"
+msgstr "Копіювати збереження при виході з гри"
 
 #. English: Close window after setting sail
 msgid "auto_close_check"
@@ -1658,9 +1710,9 @@ msgstr "Не підтримує FSR 4"
 msgid "fo_no_games"
 msgstr "Немає встановлених ігор, параметри запуску яких PlunderHub може налаштувати."
 
-#. English: Set what you want below – a row you touch is marked, and only those are applied.
+#. English: Set what you want above – a row you touch is marked, and only those are applied.
 msgid "fo_nothing"
-msgstr "Налаштуйте нижче що потрібно – те, що ви чіпаєте, позначається, і застосовується лише це."
+msgstr "Налаштуйте вище що потрібно – те, що ви чіпаєте, позначається, і застосовується лише це."
 
 #. English: Nothing to save: the picked games already have these settings, or their launchers can't store them.
 msgid "fo_nothing_to_save"
@@ -1786,21 +1838,9 @@ msgstr "Створити API-ключ"
 msgid "getting_started_install_hint"
 msgstr "Схоже, жоден з підтримуваних лаунчерів (Steam, Heroic, Faugus, Lutris, Bottles) ще не кинув якір у вас - ви можете встановити його звідси."
 
-#. English: Backup Saves
-msgid "gm_backup"
-msgstr "Копія збережень"
-
-#. English: Back up and restore the saves
-msgid "gm_backup_sub"
-msgstr "Копіювання та відновлення збережень"
-
 #. English: Cloud Sync
 msgid "gm_cloud"
 msgstr "Хмарна синхронізація"
-
-#. English: Heroic's cloud saves
-msgid "gm_cloud_sub"
-msgstr "Хмарні збереження Heroic"
 
 #. English: Deselect
 msgid "gm_deselect"
@@ -1826,10 +1866,6 @@ msgstr "Нічого відкрити"
 msgid "gm_open"
 msgstr "Відкрити"
 
-#. English: Folder, saves, prefix
-msgid "gm_open_sub"
-msgstr "Тека, збереження, префікс"
-
 #. English: What changed lately
 msgid "gm_patch_notes_sub"
 msgstr "Що змінилося нещодавно"
@@ -1841,14 +1877,6 @@ msgstr "Як працює в Linux"
 #. English: Select
 msgid "gm_select"
 msgstr "Вибрати"
-
-#. English: Game settings…
-msgid "gm_settings"
-msgstr "Налаштування гри…"
-
-#. English: Art, details, launch options
-msgid "gm_settings_sub"
-msgstr "Обкладинки, відомості, параметри запуску"
 
 #. English: Store page
 msgid "gm_store"
@@ -1865,10 +1893,6 @@ msgstr "Прибрати з обраного"
 #. English: On the web
 msgid "gm_web"
 msgstr "В інтернеті"
-
-#. English: Store, ProtonDB, news
-msgid "gm_web_sub"
-msgstr "Магазин, ProtonDB, новини"
 
 #. English: Change
 msgid "gp_change"
@@ -1890,25 +1914,17 @@ msgstr "Вибрати в SteamGridDB…"
 msgid "gp_goverlay_tooltip"
 msgstr "Налаштувати MangoHud і vkBasalt у GOverlay"
 
-#. English: Holds
-msgid "gp_holds"
-msgstr "Усередині"
-
 #. English: Installed in
 msgid "gp_installed_in"
 msgstr "Встановлено в"
 
-#. English: Last played
-msgid "gp_last_played"
-msgstr "Останній запуск"
-
-#. English: Launcher
-msgid "gp_launcher"
-msgstr "Лаунчер"
-
 #. English: For games protected by BattlEye
 msgid "gp_lo_battleye_sub"
 msgstr "Для ігор із захистом BattlEye"
+
+#. English: For DirectDraw games of the 90s with a black screen, wrong colours or a tiny picture
+msgid "gp_lo_cnc_ddraw_sub"
+msgstr "Для DirectDraw-ігор 90-х із чорним екраном, хибними кольорами чи крихітною картинкою"
 
 #. English: Shows on screen which DLSS is running. You can switch it off afterwards
 msgid "gp_lo_dlss_indicator_sub"
@@ -1970,6 +1986,10 @@ msgstr "Задає обидві роздільності за вашим мон�
 msgid "gp_lo_hdr_sub"
 msgstr "Вивід HDR на моніторі й робочому столі з підтримкою"
 
+#. English: Lets a game's own low latency setting work on any graphics card. Switch it on in the game too
+msgid "gp_lo_low_latency_sub"
+msgstr "Налаштування низької затримки в грі запрацює на будь-якій відеокарті. Увімкніть його й у грі"
+
 #. English: FPS, CPU and GPU overlay
 msgid "gp_lo_mangohud_sub"
 msgstr "Оверлей FPS, CPU і GPU"
@@ -1998,6 +2018,10 @@ msgstr "Різкість і кольорова постобробка (Vulkan)"
 msgid "gp_lo_wayland_sub"
 msgstr "Нативне вікно Wayland замість XWayland"
 
+#. English: Reads the controller beside the game. For games that stutter when a controller is connected
+msgid "gp_lo_xinput_async_sub"
+msgstr "Опитує геймпад окремо від гри. Для ігор, що пригальмовують із геймпадом"
+
 #. English: measuring…
 msgid "gp_measuring"
 msgstr "вимірювання…"
@@ -2009,10 +2033,6 @@ msgstr "нативно"
 #. English: Open  ›
 msgid "gp_open_hint"
 msgstr "Відкрити  ›"
-
-#. English: Playtime
-msgid "gp_playtime"
-msgstr "Час у грі"
 
 #. English: Wine prefix
 msgid "gp_prefix"
@@ -2878,6 +2898,10 @@ msgstr "Закрити {launcher}"
 msgid "lo_close_launcher_game_running"
 msgstr "Запущено гру з {launcher} – закриття {launcher} може закрити й гру. Однаково закрити?"
 
+#. English: Old 2D games (cnc-ddraw)
+msgid "lo_cnc_ddraw"
+msgstr "Старі 2D-ігри (cnc-ddraw)"
+
 #. English: Latest DLSS
 msgid "lo_dlss"
 msgstr "Найновіший DLSS"
@@ -3086,9 +3110,17 @@ msgstr "{launcher} не закрився."
 msgid "lo_locked_pill"
 msgstr "Недоступно"
 
+#. English: Low latency (Reflex / Anti-Lag 2)
+msgid "lo_low_latency"
+msgstr "Низька затримка (Reflex / Anti-Lag 2)"
+
 #. English: MangoHud
 msgid "lo_mangohud"
 msgstr "MangoHud"
+
+#. English: The Proton picked doesn't know this: it needs a new Proton-GE
+msgid "lo_needs_new_ge"
+msgstr "Вибраний Proton цього не вміє: потрібен новий Proton-GE"
 
 #. English: Apply
 msgid "lo_new_apply"
@@ -3330,6 +3362,10 @@ msgstr "Повноекранний режим"
 msgid "lo_win_fullscreen_sub"
 msgstr "Просить гру запуститися на весь екран"
 
+#. English: Smoother controller input
+msgid "lo_xinput_async"
+msgstr "Плавне опитування геймпада"
+
 #. English: Every release on GitHub
 msgid "log_all"
 msgstr "Усі випуски на GitHub"
@@ -3369,6 +3405,106 @@ msgstr "Відкривати ігри на наступному робочому
 #. English: {wm}: the game's window goes to the workspace right of PlunderHub's
 msgid "next_workspace_sub"
 msgstr "{wm}: вікно гри потрапляє на робочий стіл праворуч від PlunderHub"
+
+#. English: Back to the ship
+msgid "nl_back_to_ship"
+msgstr "Назад до корабля"
+
+#. English: Compatibility
+msgid "nl_compat"
+msgstr "Сумісність"
+
+#. English: Everything
+msgid "nl_everything"
+msgstr "Усе"
+
+#. English: Game settings
+msgid "nl_game_settings"
+msgstr "Налаштування гри"
+
+#. English: Install what's missing ({n})
+msgid "nl_install_recommended"
+msgstr "Встановити відсутнє ({n})"
+
+#. English: Still missing
+msgid "nl_kit_missing"
+msgstr "Ще бракує"
+
+#. English: More
+msgid "nl_more"
+msgstr "Ще"
+
+#. English: Open a folder
+msgid "nl_open_folder"
+msgstr "Відкрити папку"
+
+#. English: For your {n} games
+msgid "nl_order_for"
+msgstr "Для ваших ігор: {n}"
+
+#. English: At the helm
+msgid "nl_part_controls"
+msgstr "Біля штурвала"
+
+#. English: Controllers and input lag
+msgid "nl_part_controls_sub"
+msgstr "Контролери й затримка вводу"
+
+#. English: Picture
+msgid "nl_part_picture"
+msgstr "Зображення"
+
+#. English: How it reaches your monitor
+msgid "nl_part_picture_sub"
+msgstr "Як воно потрапляє на монітор"
+
+#. English: Smooth sailing
+msgid "nl_part_sync"
+msgstr "Спокійне плавання"
+
+#. English: Less stutter in busy scenes
+msgid "nl_part_sync_sub"
+msgstr "Менше ривків у насичених сценах"
+
+#. English: Rough waters
+msgid "nl_part_trouble"
+msgstr "Бурхливі води"
+
+#. English: Old games, and finding out what's wrong
+msgid "nl_part_trouble_sub"
+msgstr "Старі ігри та пошук причин несправностей"
+
+#. English: Upscaling
+msgid "nl_part_upscaling"
+msgstr "Масштабування"
+
+#. English: More frames, sharper picture
+msgid "nl_part_upscaling_sub"
+msgstr "Більше кадрів, чіткіша картинка"
+
+#. English: Overwrite one with the other
+msgid "nl_saves_overwrite"
+msgstr "Замінити одне іншим"
+
+#. English: Almost ready to sail
+msgid "nl_ship_fit"
+msgstr "Майже готовий до відплиття"
+
+#. English: Pick a part of the ship to fit it out
+msgid "nl_ship_hint"
+msgstr "Виберіть частину корабля, щоб оснастити її"
+
+#. English: Ready to sail
+msgid "nl_ship_ready"
+msgstr "Готовий до відплиття"
+
+#. English: New parts have come
+msgid "nl_ship_updates"
+msgstr "Прибули нові деталі"
+
+#. English: The ship
+msgid "nl_the_ship"
+msgstr "Корабель"
 
 #. English: Enter an API key first!
 msgid "no_api_key"
@@ -4294,6 +4430,10 @@ msgstr "Запускати під час старту системи, згорн
 msgid "save_btn"
 msgstr "Зберегти"
 
+#. English: automatic
+msgid "saves_auto_tag"
+msgstr "автоматично"
+
 #. English: Saved to:\n{path}
 msgid "saves_backed_up_text"
 msgstr "Збережено в:\n{path}"
@@ -4325,6 +4465,18 @@ msgstr "до відновлення"
 #. English: Close Steam
 msgid "saves_close_steam"
 msgstr "Закрити Steam"
+
+#. English: Not backed up automatically: the save folder is larger than 2 GB
+msgid "saves_failed_big"
+msgstr "Автоматичної копії немає: папка збережень більша за 2 ГБ"
+
+#. English: The last automatic backup failed
+msgid "saves_failed_error"
+msgstr "Остання автоматична копія не вдалася"
+
+#. English: The last automatic backup wasn't made: too little free disk space
+msgid "saves_failed_room"
+msgstr "Останню автоматичну копію не створено: мало вільного місця на диску"
 
 #. English: Last backup: {when}
 msgid "saves_last_backup"
@@ -4405,6 +4557,10 @@ msgstr "Не вдалося синхронізувати збереження {t
 #. English: Heroic's sync tool reported an error.
 msgid "saves_sync_failed_text"
 msgstr "Інструмент синхронізації Heroic повідомив про помилку."
+
+#. English: The save folder wasn't found, so there's no automatic backup
+msgid "saves_unfound"
+msgstr "Папку збережень не знайдено, тому автоматичної копії немає"
 
 #. English: Flatpak
 msgid "saves_variant_flatpak"
@@ -4849,6 +5005,14 @@ msgstr "Геймпад"
 #. English: Keyboard
 msgid "shortcuts_keyboard_heading"
 msgstr "Клавіатура"
+
+#. English: Show anti-cheat
+msgid "show_anticheat_badge_check"
+msgstr "Показувати античит"
+
+#. English: A shield on the cards and a tile on the game page, for games that have one. Tick: playable on Linux. Cross: not
+msgid "show_anticheat_badge_sub"
+msgstr "Щит на картках і плитка на сторінці гри, якщо він у ній є. Галочка: у Linux грати можна. Хрестик: ні"
 
 #. English: Show background bubbles
 msgid "show_bubbles_check"
@@ -5434,10 +5598,6 @@ msgstr "Proton і Wine"
 msgid "sw_group_system"
 msgstr "Система"
 
-#. English: Fit out your ship
-msgid "sw_headline"
-msgstr "Спорядіть свій корабель"
-
 #. English: {system} keeps its system read-only: tools come as Flatpaks here, and most of the rest is already built in.
 msgid "sw_immutable_note"
 msgstr "{system} тримає систему лише для читання: тут інструменти ставляться як Flatpak, а майже все інше вже вбудовано."
@@ -5494,14 +5654,6 @@ msgstr "Відкрити"
 msgid "sw_open_btn"
 msgstr "Відкрити верф"
 
-#. English: Open inspection
-msgid "sw_open_inspection"
-msgstr "Відкрити огляд"
-
-#. English: Overview
-msgid "sw_overview"
-msgstr "Огляд"
-
 #. English: Partly installed
 msgid "sw_partly"
 msgstr "Встановлено частково"
@@ -5513,10 +5665,6 @@ msgstr "Від творців PlunderHub"
 #. English: View on GitHub
 msgid "sw_pg_github"
 msgstr "Відкрити на GitHub"
-
-#. English: Take a look
-msgid "sw_pg_look"
-msgstr "Подивитися"
 
 #. English: Updates with snapshots - one click back if something breaks
 msgid "sw_pg_point1"
@@ -5530,21 +5678,9 @@ msgstr "Не лише для ігор: будь-які програми, ядр�
 msgid "sw_pg_point3"
 msgstr "Виправлення, прибирання й вигляд твого робочого столу KDE"
 
-#. English: Set up, update, fix and theme your Arch Linux KDE desktop
-msgid "sw_pg_sub"
-msgstr "Налаштування, оновлення, виправлення й оформлення Arch Linux з KDE"
-
-#. English: Installed - updates, snapshots and fixes for your system
-msgid "sw_pg_sub_installed"
-msgstr "Встановлено - оновлення, знімки й виправлення для системи"
-
 #. English: All the gear your ship needs.
 msgid "sw_pg_tagline"
 msgstr "Усе спорядження, що потрібне твоєму кораблю."
-
-#. English: PlunderGear · from the makers of PlunderHub
-msgid "sw_pg_title"
-msgstr "PlunderGear · від творців PlunderHub"
 
 #. English: Pick missing
 msgid "sw_pick_missing"
@@ -5574,10 +5710,6 @@ msgstr "Ще бракує ({n}): {names}"
 msgid "sw_recommended_pick"
 msgstr "Вибрати рекомендоване"
 
-#. English: Pick {n}
-msgid "sw_recommended_pick_n"
-msgstr "Вибрати ({n})"
-
 #. English: Remove ({n})
 msgid "sw_remove_n"
 msgstr "Видалити ({n})"
@@ -5593,14 +5725,6 @@ msgstr "Інструменти"
 #. English: GameMode, MangoHud, gamescope, ProtonPlus and more - install what Launch options switches on.
 msgid "sw_settings_sub"
 msgstr "GameMode, MangoHud, gamescope, ProtonPlus та інше - встановіть те, що вмикають параметри запуску."
-
-#. English: Collapse sidebar
-msgid "sw_sidebar_collapse"
-msgstr "Згорнути бічну панель"
-
-#. English: Expand sidebar
-msgid "sw_sidebar_expand"
-msgstr "Розгорнути бічну панель"
 
 #. English: Flatpak
 msgid "sw_source_flatpak"
@@ -6029,10 +6153,6 @@ msgstr "Tokyo Night"
 #. English: Got it, Captain!
 msgid "tip_got_it"
 msgstr "Зрозуміло, Капітане!"
-
-#. English: Ahoy! Welcome to PlunderHub!
-msgid "tip_title"
-msgstr "Агов! Ласкаво просимо до PlunderHub!"
 
 #. English: Aboard
 msgid "tm_aboard"
@@ -6906,10 +7026,6 @@ msgstr "Видалити"
 msgid "tm_uninstall_failed"
 msgstr "Не вдалося видалити {game}"
 
-#. English: With {launcher}
-msgid "tm_uninstall_sub"
-msgstr "Через {launcher}"
-
 #. English: Steam changed its files - only the installed Steam games show until PlunderHub catches up.
 msgid "tm_unreadable"
 msgstr "Steam змінив свої файли - доки PlunderHub не наздожене, видно лише встановлені ігри Steam."
@@ -7122,6 +7238,10 @@ msgstr "Під час запуску шукає нову версію на GitHu
 msgid "update_check_error_text"
 msgstr "Помилка з'єднання"
 
+#. English: GitHub takes no more requests from this network for now. Try again after {time}
+msgid "update_check_limited_text"
+msgstr "GitHub поки не приймає запити з цієї мережі. Спробуйте знову після {time}"
+
 #. English: Check for updates
 msgid "update_check_now_btn"
 msgstr "Перевірити оновлення"
@@ -7161,6 +7281,10 @@ msgstr "Не вдалося завантажити оновлення."
 #. English: Installing the update failed. See Details.
 msgid "update_error_install"
 msgstr "Не вдалося встановити оновлення. Див. подробиці."
+
+#. English: GitHub gave no checksum to verify the download with, so nothing was installed. Try again later.
+msgid "update_error_no_checksum"
+msgstr "GitHub не надав контрольну суму для перевірки завантаження, тому нічого не встановлено. Спробуйте пізніше."
 
 #. English: Couldn't fetch the changes with git. See Details.
 msgid "update_error_pull"
@@ -7334,10 +7458,6 @@ msgstr "Журнал Proton"
 msgid "wc_menu"
 msgstr "Що змінилося?"
 
-#. English: Since the last good launch
-msgid "wc_menu_sub"
-msgstr "З останнього вдалого запуску"
-
 #. English: {n} min
 msgid "wc_minutes"
 msgstr "{n} хв"
@@ -7458,66 +7578,6 @@ msgstr "Повернуто"
 msgid "wc_yesterday"
 msgstr "вчора {time}"
 
-#. English: Continue
-msgid "welcome_continue"
-msgstr "Продовжити"
-
-#. English: Steam, Heroic, Faugus, Lutris and Bottles - PlunderHub brings all your installed games into one place, in the theme you like.
-msgid "welcome_intro"
-msgstr "Steam, Heroic, Faugus, Lutris і Bottles - PlunderHub збирає всі встановлені ігри в одному місці, у темі на ваш смак."
-
-#. English: You can change it later in the settings.
-msgid "welcome_lang_sub"
-msgstr "Пізніше її можна змінити в налаштуваннях."
-
-#. English: Choose your language
-msgid "welcome_lang_title"
-msgstr "Оберіть мову"
-
-#. English: The ship is still being built, so a few leaks may appear along the way.
-msgid "welcome_leaks"
-msgstr "Корабель ще будується, тож у дорозі можуть з'явитися невеликі течі."
-
-#. English: A big-screen view, made for the controller
-msgid "wf_console_s"
-msgstr "Вигляд для великого екрана, під геймпад"
-
-#. English: Console Mode
-msgid "wf_console_t"
-msgstr "Консольний режим"
-
-#. English: Covers, banners and icons from SteamGridDB, fetched for you
-msgid "wf_covers_s"
-msgstr "Обкладинки, банери й іконки зі SteamGridDB - автоматично"
-
-#. English: Covers & artwork
-msgid "wf_covers_t"
-msgstr "Обкладинки й арти"
-
-#. English: Playtime stats and your top games
-msgid "wf_dash_s"
-msgstr "Статистика ігрового часу й топ ігор"
-
-#. English: Captain's Dashboard
-msgid "wf_dash_t"
-msgstr "Капітанська панель"
-
-#. English: Finds what your games are missing, fixes it in a click
-msgid "wf_inspection_s"
-msgstr "Знаходить, чого бракує іграм, і виправляє в один клік"
-
-#. English: Proton, gamescope, MangoHud and more, per game
-msgid "wf_launch_s"
-msgstr "Proton, gamescope, MangoHud та інше - для кожної гри"
-
-#. English: Launchers, tools and fixes for your games, in one place
-msgid "wf_shipwright_s"
-msgstr "Лаунчери, інструменти та виправлення для ігор в одному місці"
-
-#. English: Shipwright
-msgid "wf_shipwright_t"
-msgstr "Верф"
-
 #. English: Close
 msgid "window_close_tooltip"
 msgstr "Закрити"
@@ -7542,9 +7602,9 @@ msgstr "Це можна змінити будь-коли: {settings}."
 msgid "ws_ask_title"
 msgstr "Де відкривати ігри?"
 
-#. English: Ahoy! Welcome to PlunderHub!
+#. English: Ahoy! Welcome aboard
 msgid "wt_ahoy"
-msgstr "Агов! Ласкаво просимо до PlunderHub!"
+msgstr "Агов! Ласкаво просимо на борт"
 
 #. English: Back
 msgid "wt_back"
@@ -7554,78 +7614,70 @@ msgstr "Назад"
 msgid "wt_close"
 msgstr "Закрити"
 
-#. English: Console Mode for controllers, 15 themes and animated covers.
+#. English: Console Mode is made for the big screen and a controller. The look is yours to choose: 15 themes and animated covers await.
 msgid "wt_couch_s"
-msgstr "Консольний режим для геймпадів, 15 тем і анімовані обкладинки."
+msgstr "Консольний режим створено для великого екрана та геймпада. Вигляд обираєш ти: 15 тем і анімовані обкладинки."
 
-#. English: From the couch, your way
+#. English: Comfortably, from the couch
 msgid "wt_couch_t"
-msgstr "З дивана, у вашому стилі"
+msgstr "Зручно, просто з дивана"
 
-#. English: Launch options for each game. If one won't start, What changed? shows what changed and what broke it. Performance logs its FPS.
+#. English: Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting.
 msgid "wt_fix_s"
-msgstr "Параметри запуску для кожної гри. Якщо гра не запускається, «Що змінилося?» покаже, що змінилося і що її зламало. «Продуктивність» запише FPS."
+msgstr "Proton, параметри запуску та резервні копії збережень налаштовуються в одному місці. Не знаєш, що обрати? Є рекомендовані налаштування."
 
 #. English: When a game acts up
 msgid "wt_fix_t"
 msgstr "Коли гра вередує"
 
-#. English: Steam, Heroic, Lutris, Bottles and Faugus, found on their own - launchers installed with Faugus in Harbors. Click a cover to play.
+#. English: PlunderHub finds your installed games on its own, whichever launcher they came from. Click a cover and off you sail.
 msgid "wt_games_s"
-msgstr "Steam, Heroic, Lutris, Bottles і Faugus знаходяться самі - лаунчери, встановлені через Faugus, у Гаванях. Натисніть на обкладинку, щоб грати."
+msgstr "PlunderHub сам знаходить встановлені ігри, з якого б лаунчера вони не були. Клацни обкладинку - і в дорогу."
 
-#. English: All your games, one place
+#. English: All your games in one place
 msgid "wt_games_t"
-msgstr "Усі ваші ігри в одному місці"
+msgstr "Усі ігри в одному місці"
 
-#. English: Treasure Map: every game you own, installed with a click. Bounty Board: games free to keep right now.
+#. English: The Treasure Map shows every game you own and installs it with one click. The Bounty Board collects the games you can claim for free right now.
 msgid "wt_get_s"
-msgstr "Мапа скарбів: усі ваші ігри, встановлення одним кліком. Bounty Board: ігри, які можна забрати безкоштовно просто зараз."
+msgstr "Мапа скарбів показує всі твої ігри та встановлює їх одним клацанням. Bounty Board збирає ігри, які зараз роздають безкоштовно."
 
-#. English: Find new plunder
+#. English: New plunder on the horizon
 msgid "wt_get_t"
-msgstr "Нова здобич"
+msgstr "Нова здобич на обрії"
 
-#. English: All shortcuts
-msgid "wt_key_all"
-msgstr "Усі сполучення клавіш"
+#. English: The helm is yours, Captain.
+msgid "wt_helm"
+msgstr "Штурвал твій, капітане."
+
+#. English: Land ho!
+msgid "wt_land"
+msgstr "Земля на обрії!"
 
 #. English: Next
 msgid "wt_next"
 msgstr "Далі"
 
-#. English: A few keys worth knowing - F1 shows them all.
-msgid "wt_ready_s"
-msgstr "Кілька корисних клавіш - F1 покаже всі."
-
-#. English: Ready to sail
-msgid "wt_ready_t"
-msgstr "Готовий до відплиття"
+#. English: Your ship has no launcher yet. The Shipwright will fit one.
+msgid "wt_no_launcher"
+msgstr "На твоєму кораблі ще немає лаунчера. Його встановить Верф."
 
 #. English: Set sail!
 msgid "wt_set_sail"
 msgstr "Підняти вітрила!"
 
-#. English: Shipwright installs launchers, tools and Proton, fixes missing drivers and cleans up what removed games left behind.
+#. English: Shipwright installs launchers, tools and Proton. If something is wrong, it finds it and fixes it.
 msgid "wt_ship_s"
-msgstr "Верф ставить лаунчери, інструменти та Proton, виправляє відсутні драйвери й прибирає те, що лишили видалені ігри."
+msgstr "Верф встановлює лаунчери, інструменти та Proton. Якщо щось не так, вона знайде й виправить."
 
-#. English: Keep the ship in shape
+#. English: Your ship in good hands
 msgid "wt_ship_t"
-msgstr "Тримайте корабель у порядку"
+msgstr "Твій корабель у надійних руках"
 
-#. English: Show me around
-msgid "wt_show_around"
-msgstr "Покажіть усе"
-
-#. English: Skip tour
+#. English: Skip
 msgid "wt_skip"
-msgstr "Пропустити тур"
+msgstr "Пропустити"
 
-#. English: One ship for all your plunder.
-msgid "wt_slogan"
-msgstr "Один корабель для всієї вашої здобичі."
-
-#. English: A Linux game launcher for your Steam, Heroic, Lutris, Bottles and Faugus games.
+#. English: One ship for all your plunder: your Steam, Heroic, Faugus, Lutris and Bottles games on one deck.
 msgid "wt_tagline"
-msgstr "Лаунчер ігор для Linux для ваших ігор зі Steam, Heroic, Lutris, Bottles і Faugus."
+msgstr "Один корабель для всієї твоєї здобичі: ігри зі Steam, Heroic, Faugus, Lutris і Bottles на одній палубі."

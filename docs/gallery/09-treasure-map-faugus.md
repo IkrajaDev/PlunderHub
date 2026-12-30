@@ -1,8 +1,8 @@
 <h2 align="center">Treasure Map: the Faugus tab</h2>
 
 <p align="center">
-  <a href="07-game-menu.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 8 / 23 &nbsp;·&nbsp;
+  <a href="22-dlc-tab.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 16 / 23 &nbsp;·&nbsp;
   <a href="21-loading-dock.md"><b>Next →</b></a>
 </p>
 

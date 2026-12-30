@@ -39,6 +39,7 @@ from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, pixbuf_at_size
 from plunderhub.icons import get_icon_pixbuf
 from plunderhub.logging_setup import logger
 from plunderhub.perf_guard import allow_hover_relayout
+from plunderhub.ui.card_grid import CardGrid
 from plunderhub.ui.home_mixin import _accent_rgb, _pixbuf_area
 
 LAUNCHERS = ("Steam", "Heroic", "Lutris", "Faugus", "Bottles")
@@ -593,8 +594,8 @@ class ProtonPage(Gtk.Box):
 
     def _status_card(self) -> Gtk.Box:
         card = Gtk.Box(spacing=18)
-        card.get_style_context().add_class("sw-hero")
-        self.ring = _Ring(56)
+        card.get_style_context().add_class("sw-page-hero")
+        self.ring = _Ring(76)
         card.pack_start(self.ring, False, False, 0)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         texts.set_valign(Gtk.Align.CENTER)
@@ -643,10 +644,13 @@ class ProtonPage(Gtk.Box):
         self.status_btn.set_focus_on_click(False)
         self.status_btn.set_no_show_all(True)
         self.status_btn.connect("clicked", self._on_status_btn)
-        card.pack_end(self.status_btn, False, False, 0)
+        acts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        acts.set_valign(Gtk.Align.CENTER)
+        acts.pack_start(self.status_btn, False, False, 0)
+        card.pack_end(acts, False, False, 0)
         # the notes: since the installed Latest when newer ones are out
         self.notes_btn = self._notes_button(None, "ghost")
-        card.pack_end(self.notes_btn, False, False, 0)
+        acts.pack_start(self.notes_btn, False, False, 0)
         self._update_status()
         return card
 
@@ -668,6 +672,8 @@ class ProtonPage(Gtk.Box):
             # show_all() does nothing on a no_show_all widget
             self.status_btn.get_child().show_all()
             self.status_btn.show()
+        if hasattr(self.sw, "proton_told"):
+            self.sw.proton_told(st)
         return st
 
     def _on_status_btn(self, *_):
@@ -756,26 +762,18 @@ class ProtonPage(Gtk.Box):
         if extra is not None:
             head.pack_end(extra, False, False, 0)
         self.body.pack_start(head, False, False, 0)
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        card.get_style_context().add_class("settings-card")
+        card = CardGrid()
         self.body.pack_start(card, False, False, 0)
         return card
 
     @staticmethod
     def _add_row(card: Gtk.Box, row: Gtk.Widget):
-        if card.get_children():
-            sep = Gtk.Box()
-            sep.get_style_context().add_class("settings-row-sep")
-            sep.set_margin_start(16)
-            sep.set_margin_end(16)
-            card.pack_start(sep, False, False, 0)
-        card.pack_start(row, False, False, 0)
+        card.put(row)
 
     def _row(self, title: str, sub: str, pills=(), buttons=(), wrap: bool = False) -> Gtk.Box:
-        row = Gtk.Box(spacing=12)
-        row.get_style_context().add_class("settings-row")
+        """A card: the name and its pills, what it is under them, its buttons at the bottom."""
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        texts.set_valign(Gtk.Align.CENTER)
         head = Gtk.Box(spacing=8)
         name = Gtk.Label(label=title, xalign=0)
         name.get_style_context().add_class("settings-row-title")
@@ -791,13 +789,17 @@ class ProtonPage(Gtk.Box):
         if sub:
             line = Gtk.Label(label=sub, xalign=0)
             line.get_style_context().add_class("settings-row-sub")
-            line.set_ellipsize(Pango.EllipsizeMode.END)
+            line.set_line_wrap(True)
+            line.set_max_width_chars(36)
             texts.pack_start(line, False, False, 0)
-        row.pack_start(texts, True, True, 0)
-        for btn in reversed(list(buttons)):
-            btn.set_valign(Gtk.Align.CENTER)
-            btn.set_focus_on_click(False)
-            row.pack_end(btn, False, False, 0)
+        row.pack_start(texts, False, False, 0)
+        if buttons:
+            acts = Gtk.Box(spacing=8)
+            acts.set_halign(Gtk.Align.END)
+            for btn in buttons:
+                btn.set_focus_on_click(False)
+                acts.pack_start(btn, False, False, 0)
+            row.pack_end(acts, False, False, 0)
         return row
 
     def _button(self, text: str, kind: str, action: Callable[[], object]) -> Gtk.Button:
@@ -833,20 +835,31 @@ class ProtonPage(Gtk.Box):
 
     def _versions(self):
         from plunderhub.core import proton_store
-        families = Gtk.Box(spacing=8)
+        # the two families side by side, each saying what it is
+        families = Gtk.Box(spacing=12, homogeneous=True)
         self.family_chips: Dict[str, Gtk.ToggleButton] = {}
-        for key, text in (("ge", "Proton-GE  ★"), ("cachyos", "Proton-CachyOS")):
-            chip = self._chip(text, key == self.family, lambda b, k=key: self._set_family(b, k))
+        for key, text, note in (
+                ("ge", "Proton-GE  ★", S["ge_note"]),
+                ("cachyos", "Proton-CachyOS", S["cachyos_note"].format(
+                    level="x86-64-v3" if proton_store._cpu_level_v3() else "x86-64"))):
+            chip = Gtk.ToggleButton()
+            chip.get_style_context().add_class("sw-choice")
+            chip.set_focus_on_click(False)
+            words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            name = Gtk.Label(label=text, xalign=0)
+            name.get_style_context().add_class("sw-tile-name")
+            words.pack_start(name, False, False, 0)
+            about = Gtk.Label(label=note, xalign=0, yalign=0)
+            about.set_line_wrap(True)
+            about.set_max_width_chars(38)
+            about.get_style_context().add_class("settings-row-sub")
+            words.pack_start(about, False, False, 0)
+            chip.add(words)
+            chip.set_active(key == self.family)
+            chip.connect("toggled", lambda b, k=key: self._set_family(b, k))
             self.family_chips[key] = chip
-            families.pack_start(chip, False, False, 0)
+            families.pack_start(chip, True, True, 0)
         self.body.pack_start(families, False, False, 0)
-        note = S["ge_note"] if self.family == "ge" else S["cachyos_note"].format(
-            level="x86-64-v3" if proton_store._cpu_level_v3() else "x86-64")
-        blurb = Gtk.Label(label=note, xalign=0)
-        blurb.set_line_wrap(True)
-        blurb.set_max_width_chars(90)
-        blurb.get_style_context().add_class("settings-row-sub")
-        self.body.pack_start(blurb, False, False, 0)
 
         used = self._used_by()
         mine = [b for b in self.data.builds() if b.family == self.family]
@@ -953,8 +966,7 @@ class ProtonPage(Gtk.Box):
         self._restart_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.body.pack_start(self._restart_box, False, False, 0)
         self._show_restart_notices()
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        card.get_style_context().add_class("settings-card")
+        card = CardGrid()
         self.body.pack_start(card, False, False, 0)
         for entry in games:
             if self.games_filter == "all" or entry.launcher == self.games_filter:
@@ -1006,8 +1018,9 @@ class ProtonPage(Gtk.Box):
             self._render()
 
     def _game_row(self, entry: GameProton) -> Gtk.Box:
+        cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         row = Gtk.Box(spacing=14)
-        row.get_style_context().add_class("settings-row")
+        cell.pack_start(row, False, False, 0)
         if entry.game is not None:
             icon = self.app._create_game_icon_image(entry.game, 36)
             icon.set_valign(Gtk.Align.CENTER)
@@ -1037,7 +1050,7 @@ class ProtonPage(Gtk.Box):
         row.pack_start(texts, True, True, 0)
         if entry.native:
             row.pack_end(_pill(S["native"], "proton-pill-quiet"), False, False, 0)
-            return row
+            return cell
         combo = Gtk.ComboBoxText()
         items, active, any_proton = proton_combo_items(self.app, entry.choices, entry.choice, entry.default_label)
         for choice_id, label in items:
@@ -1047,15 +1060,11 @@ class ProtonPage(Gtk.Box):
         # what's selected may stand for the game's own setting (the Latest
         # as the default row): a change is only one away from that
         entry.shown = active
-        combo.set_valign(Gtk.Align.CENTER)
-        # one width for every row, whatever the launcher's longest name
-        for cell in combo.get_cells():
-            cell.set_property("ellipsize", Pango.EllipsizeMode.END)
-            cell.set_property("width-chars", 32)
-            cell.set_property("max-width-chars", 32)
+        for text in combo.get_cells():
+            text.set_property("ellipsize", Pango.EllipsizeMode.END)
         combo.connect("changed", self._on_game_proton, entry)
-        row.pack_end(combo, False, False, 0)
-        return row
+        cell.pack_end(combo, False, False, 0)
+        return cell
 
     def _on_game_proton(self, combo, entry: GameProton):
         choice = combo.get_active_id() or ""

@@ -1315,12 +1315,13 @@ def _job_aur_makepkg(plan: Plan):
 
 def _job_github_makepkg(plan: Plan):
     """A program from its own GitHub release (PlunderGear - not in the AUR):
-    the tarball attached to the newest release (its sha256 checked against
-    GitHub's), else GitHub's archive of the tag; its PKGBUILD built with
+    the tarball attached to the newest release, its sha256 checked against
+    GitHub's (without one nothing is installed); its PKGBUILD built with
     makepkg -si under the one password."""
     def work(w: TaskWindow):
         import hashlib
         import json
+        from plunderhub.core.update_check import github_limit, release_file
         workdir = Path(tempfile.mkdtemp(prefix="plunderhub-gh-"))
         try:
             with w.root_session() as session:
@@ -1339,12 +1340,15 @@ def _job_github_makepkg(plan: Plan):
                             rel = json.load(resp)
                         tag = str(rel["tag_name"])
                     except (OSError, ValueError, KeyError) as e:
+                        limit = github_limit(e)
+                        if limit is not None:
+                            raise TaskError(w._("update_check_limited_text").format(time=limit.until) + f"\n{e}")
                         raise TaskError(w._("task_err_network") + f"\n{e}")
                     want = f"{plan.package}-{tag.lstrip('v')}.tar.gz"
-                    asset = next((a for a in rel.get("assets") or [] if a.get("name") == want), None)
-                    url = (asset or {}).get("browser_download_url") or \
-                        f"https://github.com/{plan.repo}/archive/refs/tags/{tag}.tar.gz"
-                    digest = str((asset or {}).get("digest") or "")
+                    source = release_file(rel, want)
+                    if source is None:
+                        raise TaskError(w._("update_error_no_checksum") + f"\n{want} ({tag})")
+                    url, sha256 = source
                     archive = workdir / "source.tar.gz"
                     w.log(f"GET {url}")
                     try:
@@ -1353,11 +1357,10 @@ def _job_github_makepkg(plan: Plan):
                             shutil.copyfileobj(resp, out)
                     except OSError as e:
                         raise TaskError(w._("task_err_network") + f"\n{e}")
-                    if digest.startswith("sha256:"):
-                        got = hashlib.sha256(archive.read_bytes()).hexdigest()
-                        if got != digest[7:].lower():
-                            raise TaskError(w._("pm_err_checksum") + f"\n{got} != {digest[7:]}")
-                        w.log("sha256 OK")
+                    got = hashlib.sha256(archive.read_bytes()).hexdigest()
+                    if got != sha256:
+                        raise TaskError(w._("pm_err_checksum") + f"\n{got} != {sha256}")
+                    w.log("sha256 OK")
                     w.check_cancelled()
                     src = workdir / "src"
                     src.mkdir()

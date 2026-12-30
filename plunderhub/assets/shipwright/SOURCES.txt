@@ -1,0 +1,12 @@
+turn, stop, sea, seaturn: rendered from "Ship Pinnace" (https://polyhaven.com/a/ship_pinnace), CC0,
+by James Ray Cock, Rico Cilliers, Nicolò Zubbini and Yann Kervran; the flag carries PlunderHub's own logo.
+Her gunport lids, lantern brackets, helm and torn sails are PlunderHub's own additions.
+
+../wreck.png - the wreck behind the main window's cards: an outline rendered from
+"Dutch Ship Medium" by Poly Haven (CC0), https://polyhaven.com/a/dutch_ship_medium
+(broken, heeled over and flattened to one colour for PlunderHub)
+
+../voyage - the welcome window: the same ship and sea (stops, the way between them, the helm);
+the island at its end: ground, rocks, trees and the chest by Poly Haven (CC0, https://polyhaven.com), the palms "Palm tree v2"
+(https://opengameart.org/content/palm-tree-v2) and "Free palm treeZ v3" (https://opengameart.org/node/6731) by Nobiax / Yughues, CC0;
+the cards' pictures are PlunderHub's own windows with made-up playtimes, the covers in them belong to their games' publishers.

@@ -86,10 +86,10 @@ def _rounded(cr, x, y, w, h, r):
 
 class PerformanceTab(Gtk.Box):
     def __init__(self, app, game, backend, page):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.app, self.game, self.backend, self.page = app, game, backend, page
         self._ = app._
-        self.set_border_width(28)
+        self.set_border_width(22)
         self.accent = app._home_accent_hex()
         self.sessions: List[Dict] = []
         self.picked: Optional[int] = None
@@ -98,7 +98,7 @@ class PerformanceTab(Gtk.Box):
         self._busy_switch = False
 
         self.pack_start(self._record_card(), False, False, 0)
-        self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.pack_start(self.content, False, False, 0)
         self._load()
 

@@ -567,7 +567,7 @@ class CoversMixin:
         pixbuf = hidpi_pixbuf(Gdk.pixbuf_get_from_surface(surface, 0, 0, width * hidpi, height * hidpi), hidpi)
         return pixbuf if pixbuf is not None else self._make_black_cover(width, height)
 
-    _COVER_CORNER_RADIUS = 8  # matches .game-cover's own border-radius in app.py
+    _COVER_CORNER_RADIUS = 12  # matches .game-cover's own border-radius in app.py
 
     # the cards' own 3:4 (cover_size x cover_size * 4/3): every cover fills it,
     # cut around its middle (11-07: the Treasure Map's fuller cards everywhere)
@@ -1411,7 +1411,7 @@ class CoversMixin:
         cached = self._find_cached_artwork(self.covers_dir, uid)
         if cached is None:
             self._maybe_restore_cover(uid)
-        w, h = self.cover_size, int(self.cover_size * 4/3)
+        w, h = self._card_size()
         game = self.game_index.get(uid)
         game_title = game.title if game is not None else None
         moving = self._art_animation(cached)

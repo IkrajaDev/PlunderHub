@@ -271,7 +271,7 @@ class Header:
 class MapGrid(Gtk.EventBox):
     # the library's grid: content margin 16, FlowBox spacing 18 / 14; the
     # name sits on the cover like on the library's cards (TEXT_H 0)
-    PAD, GAP_X, GAP_Y, TEXT_H, HEAD_H, M = 20, 18, 14, 0, 52, 14
+    PAD, GAP_X, GAP_Y, TEXT_H, HEAD_H, M = 16, 22, 22, 0, 52, 14     # the library's own gaps
 
     def __init__(self, view: "TreasureMap"):
         super().__init__()
@@ -323,8 +323,9 @@ class MapGrid(Gtk.EventBox):
             return
         f = self.app._text_factor()
         pad, gx = self.PAD, self.GAP_X
-        tw = int(self.app.cover_size)                  # Ship's Controls > Covers: the cover size
-        cols = max(1, int((W - 2 * pad + gx) // (tw + gx)))
+        # the library's cards, exactly: their size and how many stand in a row
+        tw, cols = self.app._fit_grid() if self.view.embedded else (int(self.app.cover_size), 0)
+        cols = cols or max(1, int((W - 2 * pad + gx) // (tw + gx)))
         th = int(tw * ASPECT)
         if (tw, th) != (self.tile_w, self.tile_h):
             self._tiles.clear()
@@ -1152,6 +1153,11 @@ class GameCard:
         self.desc_scroll.add(self.desc)
         self.desc_scroll.set_no_show_all(True)
         body.pack_start(self.desc_scroll, False, False, 0)
+        # before it's dug up: does its anti-cheat let it be played here
+        self.anticheat_slot = Gtk.Box()
+        self.anticheat_slot.set_no_show_all(True)
+        self._anticheat = None
+        body.pack_start(self.anticheat_slot, False, False, 0)
         self.room = Gtk.DrawingArea()
         self.room.set_size_request(-1, int(self.ROOM_H * self.f))
         self.room.connect("draw", self._draw_room)
@@ -1220,6 +1226,9 @@ class GameCard:
             threading.Thread(target=self._fetch_pdb, daemon=True).start()
         else:
             self.pdb = False
+        if app.show_anticheat_badge:
+            self._show_anticheat()
+            threading.Thread(target=self._fetch_anticheat, daemon=True).start()
         self._fit_hero(dlg)
         dlg.show_all()
         if self.steam_opts is not None:
@@ -1462,6 +1471,8 @@ class GameCard:
 
     def _on_key(self, dlg, ev):
         if ev.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            if self._anticheat_btn is not None and dlg.get_focus() is self._anticheat_btn:
+                return False        # it opens what's known, never starts the install
             dlg.response(self._go_code)
             return True
         return False
@@ -1512,6 +1523,62 @@ class GameCard:
                 self._blur = small.scale_simple(48, max(1, int(48 * pb.get_height() / pb.get_width())),
                                                 GdkPixbuf.InterpType.BILINEAR)
         return self._blur
+
+    def _fetch_anticheat(self):
+        try:
+            from plunderhub.core import anticheat
+            anticheat.update()
+        except Exception as e:
+            logger.debug(f"Treasure Map: anti-cheat list: {e}")
+        GLib.idle_add(self._show_anticheat)
+
+    def _show_anticheat(self) -> bool:
+        """A line of its own, only for a game that has an anti-cheat: whether it
+        can be played with it, in words; a click tells the rest."""
+        from plunderhub.core import anticheat
+        from plunderhub.ui import anticheat_dialog
+        from plunderhub.ui.card_marks import draw_shield
+        if self.dlg is None:
+            return False
+        found = anticheat.of(self.game.uid, self.game.title)
+        if found is None or found == self._anticheat:
+            return False
+        self._anticheat = found
+        for old in self.anticheat_slot.get_children():
+            old.destroy()
+        line = Gtk.Box(spacing=12)
+        shield = Gtk.DrawingArea()
+        shield.set_size_request(26, 30)
+        shield.set_valign(Gtk.Align.CENTER)
+        shield.connect("draw", lambda _w, cr: draw_shield(cr, 13, 15, 28, found.verdict) or False)
+        line.pack_start(shield, False, False, 0)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        texts.set_valign(Gtk.Align.CENTER)
+        says = Gtk.Label(label=self.app._("ac_long_" + found.verdict), xalign=0)
+        says.set_line_wrap(True)
+        says.set_max_width_chars(10)               # the card's width decides
+        texts.pack_start(says, False, False, 0)
+        which = Gtk.Label(label=" · ".join(found.systems), xalign=0)
+        which.set_ellipsize(Pango.EllipsizeMode.END)
+        which.get_style_context().add_class("gp-card-sub")
+        texts.pack_start(which, False, False, 0)
+        line.pack_start(texts, True, True, 0)
+        arrow = Gtk.Label(label="›")
+        arrow.get_style_context().add_class("gp-open-hint")
+        line.pack_end(arrow, False, False, 0)
+        strip = self._anticheat_btn = Gtk.Button()
+        strip.get_style_context().add_class("tm-anticheat")
+        strip.get_style_context().add_class("tm-ac-" + found.verdict)
+        strip.set_focus_on_click(False)
+        strip.add(line)
+        strip.connect("clicked", lambda *_: anticheat_dialog.show(self.app, self.dlg, self.game, found))
+        self.anticheat_slot.pack_start(strip, True, True, 0)
+        strip.show_all()
+        self.anticheat_slot.show()
+        self._fit_hero(self.dlg)
+        return False
+
+    _anticheat_btn: Optional[Gtk.Button] = None
 
     def _fetch_pdb(self):
         try:
@@ -2247,7 +2314,6 @@ class TreasureMap(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.app = app
         self.embedded = embedded
-        self._bg = None
         self.close = close
         self.opts = opts
         self.tab = opts.get("tab", "all")
@@ -2318,37 +2384,19 @@ class TreasureMap(Gtk.Box):
             self._refresh(keep_scroll=True)
         return False
 
-    _bg_times: List[float] = []
+
 
     def _draw_page_bg(self, w, cr):
-        t0 = time.perf_counter()
         self.paint_bg(cr, w, 0, 0)
-        TreasureMap._bg_times.append(time.perf_counter() - t0)
         return False
 
     def paint_bg(self, cr, widget, W, H):
-        """The library's own sea (the bubble canvas' gradient), drawn once
-        per size into a surface and blitted - a gradient fill per scroll
-        frame cost ~5 ms. Outside the main window: flat."""
-        canvas = getattr(self.app, "bubble_canvas", None)
-        if not self.embedded or canvas is None:
+        """The library's own sea (ui/deep_sea.py). Outside the main window: flat."""
+        if not self.embedded or getattr(self.app, "bubble_canvas", None) is None:
             cr.set_source_rgb(*self.colors()["bg"])
             cr.paint()
             return
-        cw, ch = self.get_allocated_width(), self.get_allocated_height()
-        pos = widget.translate_coordinates(self, 0, 0) or (0, 0)
-        key = (cw, ch, self.app.theme, widget.get_scale_factor())
-        if self._bg is None or self._bg[0] != key:
-            d = widget.get_scale_factor()
-            surf = cairo.ImageSurface(cairo.FORMAT_RGB24, cw * d, ch * d)
-            surf.set_device_scale(d, d)
-            c2 = cairo.Context(surf)
-            c2.set_source_rgb(*self.colors()["bg"])
-            c2.paint()
-            Gtk.render_background(canvas.get_style_context(), c2, 0, 0, cw, ch)
-            self._bg = (key, surf)
-        cr.set_source_surface(self._bg[1], -pos[0], -pos[1])
-        cr.paint()
+        self.app.draw_sea(widget, cr)
 
     def stop(self):
         self.loader.stop()
@@ -2365,14 +2413,16 @@ class TreasureMap(Gtk.Box):
     # building
     def _build(self):
         head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        head.set_margin_start(20)
+        head.set_margin_start(16)
         head.set_margin_end(24)
         head.set_margin_top(4)
         title_row = Gtk.Box(spacing=12)
         title = Gtk.Label(label=self.app._("tm_title"), xalign=0)
         title.get_style_context().add_class("home-section")       # the library's own heading
         title_row.pack_start(title, False, False, 0)
-        if not self.embedded:
+        if self.embedded:
+            title_row.pack_start(self.app._home_count_label("map"), False, False, 0)
+        else:
             close_x = Gtk.Button()
             close_x.add(self.app._icon_image_at_size("window-close-symbolic", 16))
             close_x.get_style_context().add_class("about-close")
@@ -2402,7 +2452,8 @@ class TreasureMap(Gtk.Box):
                              False, False, 0)
             count = Gtk.Label()
             count.get_style_context().add_class("home-chip-count")
-            inner.pack_start(count, False, False, 0)
+            if key != "all" or not self.embedded:       # the page's heading says how many in all
+                inner.pack_start(count, False, False, 0)
             chip.add(inner)
             chip.connect("toggled", self._on_tab, key)
             self.tab_buttons[key] = (chip, count)
@@ -4113,20 +4164,11 @@ def follow_library_look(app):
         view.grid._relayout()
 
 
-def add_uninstall_row(menu, page: Gtk.Box):
-    """A Steam / Heroic / Faugus game's menu in the library: Uninstall,
-    above the last divider."""
-    game, app = menu.game, menu.app
+def uninstall_action(app, game):
+    """What uninstalls a game of the library; None for a launcher without it."""
     if game.launcher not in ("Steam", "Heroic", "Faugus"):
-        return
-    seps = [c for c in page.get_children() if isinstance(c, Gtk.Separator)]
-    row = menu._row("trash-symbolic", app._("tm_uninstall"), app._("tm_uninstall_sub").format(launcher=game.launcher),
-                    action=lambda: (_uninstall_from_faugus if game.launcher == "Faugus"
-                                    else _uninstall_from_library)(app, game))
-    page.pack_start(row, False, False, 0)
-    if seps and not getattr(app, "_tm_active", False):      # on the map there's nothing under it
-        page.reorder_child(row, page.get_children().index(seps[-1]))
-    row.show_all()
+        return None
+    return lambda: (_uninstall_from_faugus if game.launcher == "Faugus" else _uninstall_from_library)(app, game)
 
 
 def attach(app, opts):
@@ -4141,7 +4183,7 @@ def attach(app, opts):
     app.main_overlay.reorder_overlay(view, 1)
     app._tm_view, app._tm_active = view, False
     icon = app._icon_image_at_size("map-x-symbolic", 18)
-    row = app._home_nav_row("map", icon, "tm_title", with_count=True)
+    row = app._home_nav_row("map", icon, "tm_title")
     app.home_nav_main.insert(row, 3)          # under Recently sailed
     row.show_all()
     app._tm_row = row

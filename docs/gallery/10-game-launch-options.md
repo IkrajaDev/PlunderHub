@@ -1,9 +1,9 @@
 <h2 align="center">Launch options</h2>
 
 <p align="center">
-  <a href="21-loading-dock.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 10 / 23 &nbsp;·&nbsp;
-  <a href="24-fleet-orders.md"><b>Next →</b></a>
+  <a href="07-game-menu.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 13 / 23 &nbsp;·&nbsp;
+  <a href="20-performance.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

@@ -23,7 +23,7 @@ from typing import Dict, List
 
 
 APP_NAME = "PlunderHub"
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 # "beta" puts a Beta badge on the home screen, About and Settings; "" for a
 # stable release.
 APP_CHANNEL = "beta"
@@ -111,6 +111,17 @@ GAME_ICON_SIZE_LABEL_KEYS: Dict[int, str] = {
 }
 LOG_FILE = CONFIG_DIR / "plunderhub.log"
 
+# the library's covers: every step is a column more or less in a 1620 x 900 window (whole columns only - with a step
+# every 50 px, Medium, Large and Extra large came out the same there)
+GRID_COVER_LABEL_KEYS: Dict[int, str] = {
+    200: "cover_size_tiny",
+    250: "cover_size_small",
+    300: "cover_size_medium",
+    400: "cover_size_large",
+}
+GRID_COVER_SIZES: List[int] = sorted(GRID_COVER_LABEL_KEYS)
+
+# Console Mode's: seen from the couch, so they go further
 COVER_SIZE_LABEL_KEYS: Dict[int, str] = {
     200: "cover_size_tiny",
     250: "cover_size_xsmall",
@@ -161,7 +172,7 @@ FONT_SCALE_LABEL_KEYS: Dict[str, str] = {
 }
 
 RESOLUTION_TIER_ORDER: List[str] = ["tiny", "xsmall", "small", "medium", "large"]
-RESOLUTION_TIER_COVER_SIZE: Dict[str, int] = {
+RESOLUTION_TIER_CONSOLE_COVER_SIZE: Dict[str, int] = {
     "tiny": 200, "xsmall": 250, "small": 300, "medium": 350, "large": 400,
 }
 RESOLUTION_TIER_CONSOLE_UI_SCALE: Dict[str, int] = {

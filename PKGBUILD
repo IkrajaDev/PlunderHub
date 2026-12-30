@@ -1,11 +1,11 @@
 # Maintainer: Ikraja
 pkgname=plunderhub
-pkgver=1.5.0
+pkgver=1.6.0
 pkgrel=1
 # The upstream git tag. pacman versions can't contain "-" and the tag
 # does, so the two are spelled out separately rather than translated
 # back and forth.
-_tag="v1.5.0"
+_tag="v1.6.0"
 pkgdesc="PlunderHub (Beta) - Unified game launcher"
 arch=('any')
 url="https://github.com/IkrajaDev/PlunderHub"
@@ -86,15 +86,10 @@ package() {
     # the sys.path candidates at the top of the file.
     install -Dm755 plunderhub.py "$pkgdir/usr/bin/plunderhub"
 
-    # The plunderhub/ package: code plus bundled assets. The file types
-    # cover the Lucide icon set (assets/icons), the Inter font
-    # (assets/fonts), the welcome tour's pictures (assets/tour, .jpg)
-    # and their LICENSE files - without them the app runs
-    # but falls back to the system icon theme and font. Keep in sync
-    # with what those folders actually contain.
-    find plunderhub -type f \
-        \( -name "*.py" -o -name "*.png" -o -name "*.svg" \
-           -o -name "*.ttf" -o -name "*.txt" -o -name "*.jpg" \) -print0 |
+    # The plunderhub/ package: code plus everything in assets/ (icons, font,
+    # the pictures, their licences) - whatever the type, so that a new kind
+    # of file can't be forgotten here.
+    find plunderhub -type f -not -path '*/__pycache__/*' -print0 |
     while IFS= read -r -d '' pyfile; do
         install -Dm644 "$pyfile" "$pkgdir/usr/lib/plunderhub/$pyfile"
     done

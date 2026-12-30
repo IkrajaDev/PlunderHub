@@ -696,7 +696,7 @@ scrolledwindow.settings-scroll.home-nav-scroll scrollbar.vertical slider:active 
     background-color: {tint(0.5)};
     box-shadow: none;
 }}
-.settings-swatch-current {{ color: {accent}; font-weight: 700; }}
+.settings-swatch-current {{ color: {accent}; }}     /* not bold: a wider name widened the window */
 .settings-footer {{ color: {fg_dim}; font-size: 85%; }}
 .settings-hint {{ color: {accent}; font-size: 85%; font-weight: 600; }}
 .settings-key {{
@@ -777,9 +777,13 @@ def _home_css(accent: str, tint: Callable[[float], str], raised: str, sidebar: s
     box-shadow: none;
     background: none;
 }}
+/* a panel of its own on the window, not a strip cut off it */
 .home-sidebar {{
     background-color: {sidebar};
-    border-right: 1px solid {tint(0.18)};
+    background-image: linear-gradient(180deg, {tint(0.10)}, {tint(0.02)} 45%, rgba(0, 0, 0, 0.10));
+    border: 1px solid {tint(0.16)};
+    border-radius: 18px;
+    margin: 8px 0 8px 8px;
 }}
 button.home-brand-btn, button.home-nav-action {{
     background-color: transparent;
@@ -800,14 +804,7 @@ button.home-brand-btn {{ padding: 6px 8px; border-radius: 12px; }}
     margin: 0 10px 10px 10px;
 }}
 .home-update-title {{ font-weight: 800; }}
-button.lang-tile {{ padding: 12px 10px; }}
-button.lang-tile label {{ font-weight: 700; }}
 .welcome-title {{ font-size: 150%; }}
-/* the welcome tour (ui/welcome_tour.py) */
-.wt-ahoy {{ font-size: 210%; }}
-.wt-slogan {{ font-size: 125%; font-weight: 700; }}
-.wt-title {{ font-size: 150%; }}
-.wt-text {{ font-size: 108%; }}
 .welcome-small {{ font-size: 88%; }}
 /* Solid, not see-through: the bubbles pass behind the whole card, as
    they do behind its button - through a see-through one they showed
@@ -820,38 +817,15 @@ button.lang-tile label {{ font-weight: 700; }}
     padding: 34px 40px;
 }}
 .empty-title {{ font-size: 150%; font-weight: 800; }}
-.welcome-beta {{ font-size: 86%; padding: 3px 12px; background-color: {tint(0.16)}; }}
-/* the welcome card's "Report a bug": a link in the accent, in the beta note.
-   Hover tints the background only - an underline on the label lays the
-   whole card out again (perf_guard). */
-.welcome-note button.welcome-bug {{
-    background-color: transparent;
-    background-image: none;
-    border-color: transparent;
-    box-shadow: none;
-    border-radius: 999px;
-    padding: 2px 8px;
-    color: {accent};
-    font-weight: 700;
-}}
-.welcome-note button.welcome-bug:hover {{ background-color: {tint(0.14)}; }}
 .welcome-feature {{
     background-color: {tint(0.08)};
     border: 1px solid {tint(0.16)};
     border-radius: 14px;
     padding: 10px 14px;
 }}
-/* GitHub / Ko-fi on the welcome card: the About card's pills, a size down */
-button.about-link.welcome-link {{ padding: 6px 14px; font-size: 92%; }}
 /* the licence link: as quiet as the version beside it */
 button.about-quiet.welcome-quiet {{ font-size: 88%; font-weight: 400; padding: 2px 8px; }}
 button.about-quiet.welcome-quiet label {{ opacity: 0.7; }}
-.welcome-note {{
-    background-color: {tint(0.12)};
-    border: 1px solid {tint(0.35)};
-    border-radius: 14px;
-    padding: 12px 16px;
-}}
 /* Report a bug (DialogsMixin._show_bug_report) */
 .bug-step-big {{ color: {accent}; font-weight: 800; font-size: 170%; min-width: 18px; }}
 .bug-mail-address {{ color: {accent}; font-weight: 700; }}
@@ -921,24 +895,33 @@ button.home-update-mini:hover {{ background-color: {tint(0.14)}; }}
     letter-spacing: 1px;
 }}
 list.home-nav {{ background-color: transparent; }}
-.home-nav row {{ padding: 7px 12px; margin: 1px 8px; border-radius: 10px; }}
-.home-nav row:hover {{ background-color: {tint(0.10)}; }}
+.home-nav row {{ padding: 7px 12px 7px 14px; margin: 1px 8px; border-radius: 12px; transition: background-color 0.14s; }}
+.home-nav row:hover {{ background-color: {tint(0.09)}; }}
+list.home-nav-foot {{ border-top: 1px solid {tint(0.12)}; margin: 0; padding-top: 4px; }}
 /* every state of it - the generic "list row:selected:focus/:hover" rule
    (accent fill) is more specific than plain :selected, and painted a
    clicked row solid accent, its Open pill vanishing into it */
 .home-nav row:selected, .home-nav row:selected:hover, .home-nav row:selected:focus {{
-    background-color: {tint(0.22)}; background-image: none; color: {fg};
+    background-color: transparent; color: {fg};
+    /* a light at its edge, and what falls from it over the row */
+    background-image: linear-gradient({accent}, {accent}), linear-gradient(to right, {tint(0.34)}, {tint(0.08)});
+    background-size: 3px 18px, 100% 100%;
+    background-position: 5px center, 0 0;
+    background-repeat: no-repeat;
 }}
 .home-nav row:selected label {{ color: {fg}; }}
-.home-nav row:selected label.home-count {{ color: {accent}; }}
 .home-nav row:focus {{ outline: 2px solid {accent}; outline-offset: -2px; }}
 /* A launcher's row: its logo is drawn (LauncherLogo); "Running" under
    the name, small, in the accent. */
 .home-nav row.home-launcher-row {{ padding: 5px 12px 5px 8px; }}
+/* chosen, it opens downwards: the light stays beside its name */
+.home-nav row.home-launcher-row:selected {{ background-position: 3px 13px, 0 0; }}
 .home-launcher-status, .home-nav row:selected label.home-launcher-status {{
     color: {accent}; font-size: 80%; font-weight: 600;
 }}
-.home-count {{ color: {fg_dim}; font-size: 80%; font-weight: 700; }}
+.home-count {{ color: {accent}; font-size: 88%; font-weight: 700; border-radius: 999px; padding: 1px 10px; }}
+.home-count.home-count-some {{ background-color: {tint(0.10)}; }}
+/* the same start as the rows' icons */
 .home-nav-head {{
     color: {fg_dim};
     font-size: 75%;
@@ -980,16 +963,23 @@ button.home-launcher-more {{ padding: 3px 8px; background-color: {tint(0.08)}; b
 button.home-launcher-more:hover, button.home-launcher-more:focus {{ background-color: {tint(0.18)}; border-color: {tint(0.3)}; }}
 entry.home-search {{
     border-radius: 999px;
-    padding: 4px 14px;
-    min-height: 30px;
+    padding: 4px 16px;
+    min-height: 32px;
     background-color: {raised};
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0));
+    border: 1px solid {tint(0.16)};
 }}
+entry.home-search:focus {{ border-color: {accent}; box-shadow: 0 0 0 3px {tint(0.18)}; }}
 .home-toolbar {{
     background-color: {raised};
+    background-image: linear-gradient(180deg, {tint(0.07)}, {tint(0.0)});
     border: 1px solid {tint(0.16)};
     border-radius: 999px;
     padding: 3px;
 }}
+/* there when they're looked for: no pill, no weight */
+.home-toolbar.home-quiet {{ background-color: transparent; background-image: none; border-color: transparent; }}
+.home-toolbar.home-quiet label {{ color: {fg_dim}; font-weight: 600; font-size: 92%; }}
 .home-toolbar button, .home-winctl button {{
     background-image: none;
     background-color: transparent;
@@ -1003,11 +993,12 @@ entry.home-search {{
 .home-toolbar button.home-sort-btn {{ padding: 0 12px; }}
 .home-toolbar button:hover, .home-winctl button:hover {{ background-color: {tint(0.14)}; }}
 .home-toolbar button:checked, .home-toolbar button.view-toggle-btn:checked {{
-    background-color: {tint(0.26)};
-    border-color: transparent;
+    background-color: {tint(0.24)};
+    border-color: {tint(0.45)};
 }}
 .home-toolbar button:active {{ background-color: {tint(0.22)}; }}
 separator.home-toolbar-sep {{ margin: 0 6px; min-width: 1px; min-height: 18px; background-color: {tint(0.30)}; }}
+.home-winctl button:not(:hover) {{ background-color: {tint(0.06)}; }}
 .home-winctl button.window-close-btn:hover {{ background-color: #e5534b; }}
 popover.home-menu {{
     background-color: {sidebar};
@@ -1134,7 +1125,14 @@ button.about-close:focus {{ outline: none; box-shadow: inset 0 0 0 2px {accent};
     font-size: 78%;
     font-weight: 700;
 }}
-.home-section {{ font-size: 125%; font-weight: 800; }}
+.home-section {{
+    font-size: 125%; font-weight: 800;
+    padding-left: 13px;
+    background-image: linear-gradient({accent}, {tint(0.35)});
+    background-size: 4px 20px;
+    background-position: 0 center;
+    background-repeat: no-repeat;
+}}
 .home-hero-kicker {{ color: {accent}; font-weight: 800; letter-spacing: 3px; font-size: 80%;
                      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }}
 .home-hero-title {{ font-size: 260%; font-weight: 800; color: #ffffff;
@@ -1192,7 +1190,7 @@ button.home-play.suggested-action.home-play-glow:not(:focus) {{ box-shadow: 0 0 
 button.home-card {{
     padding: 10px 0 0 0;
     margin: 0;
-    border-radius: 8px;
+    border-radius: 12px;
     /* nothing of it changes on hover any more; .game-cover's "transition:
        0.2s" re-laid the whole window out on every frame of it */
     transition: none;
@@ -1304,27 +1302,25 @@ button.undo-toast-btn.home-toast-btn:focus {{ background-color: {accent}; }}
 button.undo-toast-btn.home-toast-btn:hover label,
 button.undo-toast-btn.home-toast-btn:focus label {{ color: {on_accent}; }}
 button.undo-toast-btn.home-toast-btn:active {{ background-color: alpha({accent}, 0.8); }}
-/* "Back to top": a floating pill, lifting a little under the pointer. */
+/* "Back to top": a round button, only its arrow. */
 button.scroll-top-btn.home-top-btn {{
     background-image: none;
-    background-color: {sidebar};
-    border: 1px solid {tint(0.35)};
+    background-color: {accent};
+    border: none;
     border-radius: 999px;
-    padding: 9px 20px 9px 15px;
-    min-width: 0;
-    min-height: 0;
+    padding: 0;
+    min-width: 46px;
+    min-height: 46px;
+    color: {on_accent};
     /* only the room for its shadow (0 8px 22px, hovered 0 11px 26px) - App._draw_scroll_top_shadow
        draws it from a blur made once; GTK blurred it again on every frame the grid scrolled under it */
     box-shadow: 0 0 0 40px transparent;
-    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+    transition: background-color 140ms ease-out;
 }}
-button.scroll-top-btn.home-top-btn label {{ color: {fg}; font-weight: 700; }}
-button.scroll-top-btn.home-top-btn:hover {{
-    background-color: {raised};
-    border-color: {accent};
-    /* lifted by a deeper shadow (drawn), not a margin: geometry would re-lay the window out */
-}}
-button.scroll-top-btn.home-top-btn:active {{ background-color: {tint(0.18)}; }}
+button.scroll-top-btn.home-top-btn image {{ color: {on_accent}; }}
+/* lifted by a deeper shadow (drawn), not a margin: geometry would re-lay the window out */
+button.scroll-top-btn.home-top-btn:hover {{ background-color: shade({accent}, 1.10); }}
+button.scroll-top-btn.home-top-btn:active {{ background-color: shade({accent}, 0.88); }}
 /* "Animations paused" (App._build_animations_paused_bar): a status pill
    like the resupply one. */
 /* The margin is the room its shadow is drawn in: the revealer it slides
@@ -1380,6 +1376,79 @@ button.gm-row {{
 button.gm-row:hover, button.gm-row:focus {{ background-color: {tint(0.14)}; outline: none; }}
 separator.gm-sep {{ margin: 6px 6px; min-height: 1px; background-color: {tint(0.16)}; }}
 separator.gm-vsep {{ margin: 6px 8px; min-width: 1px; background-color: {tint(0.16)}; }}
+button.gm-quick.gm-sail {{ padding: 10px 14px; border-radius: 999px; }}
+button.gm-quick.gm-sail label {{ font-size: 100%; font-weight: 800; }}
+/* how the saves stand: words, not a button - no plate under them */
+.gm-state {{ padding: 4px 9px; color: {fg_dim}; font-weight: 600; font-size: 88%; }}
+/* small: it opens over the covers, on small screens too */
+@keyframes gm-in {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
+popover.game-menu {{ padding: 6px; border-radius: 14px; animation: gm-in 130ms ease-out 1; }}
+.gm-head {{ padding: 3px 4px 7px 6px; }}
+.game-menu .gm-title {{ font-size: 95%; }}
+.game-menu button.gm-row.gm-back {{ padding: 6px 9px; }}
+.game-menu .gm-row-sub {{ font-size: 78%; }}
+.game-menu button.gm-row {{ padding: 4px 9px; min-height: 22px; border-radius: 8px; }}
+.game-menu button.gm-row label {{ font-size: 90%; }}
+.game-menu button.gm-quick {{ padding: 8px 6px; min-width: 60px; min-height: 0; border-radius: 10px; }}
+.game-menu button.gm-quick label {{ font-size: 80%; }}
+.game-menu button.gm-quick.gm-sail {{ padding: 5px 12px; border-radius: 999px; min-width: 110px; }}
+.game-menu button.gm-quick.gm-sail label {{ font-size: 92%; font-weight: 800; }}
+.game-menu separator.gm-sep {{ margin: 4px 6px; }}
+button.gm-mark {{
+    background-image: none; background-color: transparent; border: none; box-shadow: none;
+    border-radius: 999px; padding: 5px; min-width: 0; min-height: 0; color: {fg_dim};
+}}
+button.gm-mark:hover, button.gm-mark:focus {{ background-color: {tint(0.18)}; outline: none; }}
+button.gm-mark.gm-mark-on {{ color: {accent}; }}
+/* Shipwright's pages: cards beside the ship */
+.sw-page-hero {{ background-color: {tint(0.10)}; border-radius: 16px; padding: 14px 18px; }}
+.sw-cell {{ background-color: {raised}; border: 1px solid {tint(0.10)}; border-radius: 14px; padding: 13px 15px; }}
+.sw-cell.sw-cell-warn {{ border-color: #e8a33d; }}
+.sw-cell.sw-cell-on {{ border-color: {accent}; background-color: {tint(0.16)}; }}
+button.sw-choice {{
+    background-image: none; background-color: {raised}; border: 1px solid {tint(0.12)}; box-shadow: none;
+    border-radius: 14px; padding: 12px 15px;
+}}
+button.sw-choice:hover {{ background-color: {tint(0.12)}; }}
+button.sw-choice:checked {{ background-color: {tint(0.20)}; border-color: {accent}; }}
+.sw-drawer check {{
+    background-image: none; background-color: transparent; border: 2px solid {tint(0.45)}; box-shadow: none;
+    border-radius: 6px; min-width: 16px; min-height: 16px; color: {on_accent};
+}}
+.sw-drawer check:checked, .sw-drawer check:indeterminate {{ background-color: {accent}; border-color: {accent}; }}
+.sw-drawer .gp-setting {{ padding: 5px 0; }}
+.sw-drawer .gp-card {{ border-color: {tint(0.10)}; padding: 13px 15px; }}
+/* Shipwright's ship: always a night scene, whatever the theme */
+.sw-ship-todo label {{ color: rgba(255, 255, 255, 0.80); }}
+.sw-ship-todo label.sw-ship-title {{ color: #ffffff; font-size: 190%; font-weight: 800; }}
+.sw-ship-todo label.sw-strip-title {{ color: #ffffff; }}
+.sw-ship-todo button.suggested-action label {{ color: {on_accent}; }}
+.sw-ship-todo button.home-play label, .sw-ship-todo button label {{ font-weight: 700; }}
+.sw-topbar {{ padding: 12px 18px 12px 24px; border-bottom: 1px solid {tint(0.14)}; }}
+button.sw-tab {{
+    background-image: none; background-color: transparent; border: 1px solid transparent; box-shadow: none;
+    border-radius: 999px; padding: 7px 11px; color: {fg_dim};
+}}
+button.sw-tab label {{ font-weight: 600; font-size: 93%; }}
+button.sw-tab:hover {{ background-color: {tint(0.12)}; }}
+button.sw-tab.sw-tab-on {{ background-color: {tint(0.24)}; color: {fg}; }}
+button.sw-tab.sw-tab-on label {{ font-weight: 700; }}
+button.sw-tab:focus {{ border-color: {accent}; outline: none; }}
+.sw-drawer {{ background-color: {sidebar}; border-left: 1px solid {tint(0.30)}; border-radius: 0 0 19px 0; }}
+.sw-dock-card {{
+    background-color: rgba(0, 0, 0, 0.42); border: 1px solid {tint(0.28)};
+    border-radius: 16px; padding: 10px 16px;
+}}
+.sw-dock-card.sw-strip-warn {{ border-color: #e8a33d; }}
+button.sw-tile-act {{
+    background-image: none; background-color: {tint(0.12)}; border: 1px solid transparent; box-shadow: none;
+    border-radius: 999px; padding: 2px 13px; min-height: 22px;
+}}
+button.sw-tile-act label {{ font-size: 85%; font-weight: 700; }}
+button.sw-tile-act:hover {{ background-color: {tint(0.26)}; }}
+button.sw-tile-act.sw-tile-act-main {{ background-color: {accent}; }}
+button.sw-tile-act.sw-tile-act-main label {{ color: {on_accent}; }}
+button.sw-tile-act.sw-tile-act-main:hover {{ background-color: alpha({accent}, 0.82); }}
 button.gm-split {{
     background-image: none;
     background-color: transparent;
@@ -1417,6 +1486,41 @@ button.gp-card-btn {{
 button.gp-card-btn:hover, button.gp-card-btn:focus {{ border-color: {accent}; background-color: {tint(0.10)}; }}
 .gp-card-label {{ color: {fg_dim}; font-size: 82%; font-weight: 700; letter-spacing: 1px; }}
 .gp-card-value {{ font-size: 112%; font-weight: 700; }}
+/* the page's own cards, lower than elsewhere */
+.gp-window .gp-card, .gp-window button.gp-card-btn {{ padding: 9px 14px; border-radius: 12px; }}
+.gp-window .gp-setting {{ padding: 8px 0; }}
+.gp-window .gp-card separator.gm-sep {{ background-color: {tint(0.08)}; margin: 0; }}
+/* the Launch options' own tabs: words with a line under the one shown, not a second row of pills */
+button.gp-subtab {{ background-image: none; background-color: transparent; border: none; box-shadow: none;
+    border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 12px 7px 12px; }}
+button.gp-subtab label {{ color: {fg_dim}; font-weight: 600; }}
+button.gp-subtab:hover {{ border-bottom-color: {tint(0.35)}; }}
+button.gp-subtab:checked, button.gp-subtab:checked:hover {{ background-color: transparent; border-bottom-color: {accent}; }}
+button.gp-subtab:checked label {{ color: {fg}; font-weight: 700; }}
+/* a group of settings: what it is on the left, its switches beside it */
+.gp-window .gp-part {{ padding: 0; }}
+.gp-part-head {{ padding: 16px 16px 14px 18px; background-color: {tint(0.055)}; border-right: 1px solid {tint(0.10)};
+    border-radius: 11px 0 0 11px; }}
+.gp-part-top {{ padding: 11px 16px 9px 16px; background-color: {tint(0.055)}; border-bottom: 1px solid {tint(0.10)};
+    border-radius: 11px 11px 0 0; }}
+.gp-part-name {{ font-weight: 700; font-size: 106%; }}
+.gp-part-about {{ font-size: 84%; }}
+.gp-part-rows {{ padding: 4px 16px; }}
+.gp-step-here {{ font-weight: 800; }}
+.gp-tile-pill {{ background-color: {tint(0.18)}; color: {accent}; border-radius: 999px; padding: 0 8px; font-size: 76%; font-weight: 700; }}
+.gp-window .gp-setting .gp-note {{ font-size: 86%; }}
+.gp-window .gp-footer {{ padding: 9px 16px; }}
+.gp-window .gp-notice {{ padding: 8px 14px; border-radius: 12px; }}
+.gp-window .gp-tabs {{ background-color: alpha({raised}, 0.82); padding: 3px; }}
+.gp-window .gp-tabs button {{ padding: 4px 16px; }}
+.gp-tile-label {{ color: {fg_dim}; font-size: 84%; font-weight: 600; }}
+.gp-tile-value {{ font-size: 106%; font-weight: 700; }}
+.gp-window .gp-places {{ padding: 4px; }}
+.gp-place {{ padding: 7px 10px; }}
+button.gp-place {{ background-image: none; background-color: transparent; border: none; box-shadow: none; border-radius: 9px; }}
+button.gp-place:hover, button.gp-place:focus {{ background-color: {tint(0.12)}; }}
+.gp-place-name {{ font-weight: 700; }}
+.gp-place-path {{ color: {fg_dim}; }}
 .gp-open-hint {{ color: {accent}; font-size: 82%; font-weight: 700; }}
 /* The ProtonDB card's tier, in ProtonDB's own colours (game_page._show_protondb). */
 .gp-card-sub {{ color: {fg_dim}; font-size: 82%; }}
@@ -1465,6 +1569,15 @@ button.bg-icon-btn:hover {{ background-color: {tint(0.10)}; }}
 button.bg-path, button.bg-path:hover, button.bg-path:active, button.bg-path:focus {{
     padding: 0; min-height: 0; border: none; border-radius: 0; background: none; box-shadow: none; }}
 .bg-path label {{ color: {accent}; font-size: 92%; }}
+button.tm-anticheat {{ background-image: none; box-shadow: none; border-radius: 14px; padding: 8px 14px;
+    background-color: {tint(0.06)}; border: 1px solid {tint(0.18)}; }}
+button.tm-anticheat:hover, button.tm-anticheat:focus {{ background-color: {tint(0.14)}; }}
+button.tm-ac-works {{ border-color: alpha(#5cd478, 0.55); }}
+button.tm-ac-fails {{ border-color: alpha(#ff5c5c, 0.70); }}
+button.tm-ac-planned {{ border-color: alpha(#f5bf4d, 0.60); }}
+.ac-works {{ color: #5cd478; }}
+.ac-fails {{ color: #ff5c5c; }}
+.ac-planned {{ color: #f5bf4d; }}
 .pdb-tier-native {{ color: #3ec95a; }}
 .pdb-tier-platinum {{ color: #b4c7dc; }}
 .pdb-tier-gold {{ color: #cfb53b; }}
@@ -1528,6 +1641,11 @@ button.sw-link {{
     background: transparent; border: none; box-shadow: none;
     color: {accent}; font-weight: 700; padding: 4px 10px; border-radius: 999px;
 }}
+button.sw-sister {{
+    background: transparent; border: none; box-shadow: none; opacity: 0.62;
+    color: #ffffff; font-size: 88%; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+}}
+button.sw-sister:hover, button.sw-sister:focus {{ opacity: 1; background-color: rgba(0, 0, 0, 0.30); }}
 button.sw-link:hover {{ background-color: {tint(0.14)}; }}
 button.sw-chip {{
     background-image: none;
@@ -1716,6 +1834,11 @@ dialog.bb-poster, dialog.bb-poster > box {{ background: transparent; background-
 .bb-poster button.bb-poster-close:hover {{ background-color: rgba(43, 23, 8, 0.10); }}
 .bb-poster button.bb-poster-close label {{ color: #2b1708; }}
 .bb-poster button.kb-focus, .bb-poster button.controller-focus-ring {{ box-shadow: 0 0 0 3px #a8170f; }}
+.bb-poster button.bb-verdict {{ background-image: none; background-color: rgba(43, 23, 8, 0.07); box-shadow: none;
+    border: 1px solid rgba(43, 23, 8, 0.35); border-radius: 10px; padding: 5px 14px 5px 9px; }}
+.bb-poster button.bb-verdict:hover {{ background-color: rgba(43, 23, 8, 0.15); }}
+.bb-verdict-says {{ font-family: Serif; font-weight: 800; color: #2b1708; }}
+.bb-verdict-what {{ font-family: Serif; font-style: italic; font-size: 84%; color: #3a220d; }}
 .bb-empty {{ padding: 60px 12px; }}
 /* the game page's Performance tab (ui/perf_tab.py) */
 .pf-record-title {{ font-size: 112%; font-weight: 800; }}

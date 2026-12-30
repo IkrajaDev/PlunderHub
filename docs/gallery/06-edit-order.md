@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="05-library-list.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 6 / 23 &nbsp;·&nbsp;
-  <a href="07-game-menu.md"><b>Next →</b></a>
+  &nbsp;·&nbsp; 20 / 23 &nbsp;·&nbsp;
+  <a href="14-captains-dashboard.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

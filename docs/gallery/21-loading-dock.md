@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="09-treasure-map-faugus.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 9 / 23 &nbsp;·&nbsp;
-  <a href="10-game-launch-options.md"><b>Next →</b></a>
+  &nbsp;·&nbsp; 17 / 23 &nbsp;·&nbsp;
+  <a href="19-bounty-board.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

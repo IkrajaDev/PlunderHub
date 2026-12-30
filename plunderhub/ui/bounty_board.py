@@ -24,6 +24,7 @@ library like the Treasure Map: one of them at a time."""
 
 import datetime
 import math
+import re
 import threading
 import time
 from typing import Dict, List, Optional, Tuple
@@ -34,12 +35,14 @@ import gi
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import PangoCairo  # noqa: E402
 
-from plunderhub.core import bounty
+from plunderhub.core import anticheat, bounty, protondb
 from plunderhub.core.treasure import open_uri
 from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango
 from plunderhub.icons import get_icon_pixbuf
 from plunderhub.logging_setup import logger
 from plunderhub.perf_guard import allow_hover_relayout
+from plunderhub.ui.card_marks import draw_shield
+from plunderhub.ui.wrap_row import WrapRow
 
 SETTING = "bounty_enabled"
 # 12-17: a wanted poster (user's pick of four designs) - 300 wide, the
@@ -372,6 +375,30 @@ def _deadline_band(cr, widget, app, cx, y, max_w, offer, scale=1.0) -> float:
     return bh
 
 
+def draw_medal(cr, cx: float, cy: float, r: float, tier: str) -> None:
+    """ProtonDB's tier as a coin with a star struck on it, as on the Treasure Map's cards."""
+    colour = {"platinum": "#b4c7dc", "gold": "#cfb53b", "silver": "#a6a6a6", "bronze": "#cd7f32",
+              "borked": "#d13a30", "native": "#3ec95a"}.get(tier, "#9aa7b0")
+    rgb = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    shade = cairo.LinearGradient(cx, cy - r, cx, cy + r)
+    shade.add_color_stop_rgb(0, *[min(1, v * 1.15 + 0.05) for v in rgb])
+    shade.add_color_stop_rgb(1, *[v * 0.68 for v in rgb])
+    cr.new_path()
+    cr.arc(cx, cy, r, 0, 2 * math.pi)
+    cr.set_source(shade)
+    cr.fill_preserve()
+    cr.set_source_rgba(*INK, 0.75)
+    cr.set_line_width(1.4)
+    cr.stroke()
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        reach = r * (0.55 if i % 2 == 0 else 0.24)
+        cr.line_to(cx + reach * math.cos(a), cy + reach * math.sin(a))
+    cr.close_path()
+    cr.set_source_rgba(*INK, 0.85)
+    cr.fill()
+
+
 class PosterWindow:
     """A click on a poster: the same poster in landscape - the picture and
     the deadline on the left, the game's whole description on the right
@@ -461,6 +488,12 @@ class PosterWindow:
             scroller.add(desc)
             right.pack_start(words, False, False, 0)
             right.pack_start(scroller, True, True, 0)
+        # is it worth claiming: how it runs here, and its anti-cheat - looked up,
+        # there only for a game something is known of
+        self.verdicts = WrapRow(spacing=10)
+        self.verdicts.set_no_show_all(True)
+        self.verdicts.set_margin_top(8)
+        right.pack_start(self.verdicts, False, False, 0)
         buttons = Gtk.Box(spacing=12)
         buttons.set_margin_top(14)
         store = bounty.STORE_NAMES.get(offer.store, offer.store)
@@ -479,6 +512,65 @@ class PosterWindow:
         dlg.get_content_area().show_all()
         dlg.show()
         dlg.set_focus(None)
+        threading.Thread(target=self._look_up, daemon=True).start()
+
+    def _look_up(self):
+        """Off the GTK thread: the ProtonDB rating and the anti-cheat - of the
+        very game in a Steam offer, by the title in any other."""
+        app, offer = self.app, self.offer
+        m = re.search(r"steampowered\.com/app/(\d+)", offer.url or "") if offer.store == "steam" else None
+        uid = f"steam:{m.group(1)}" if m else f"{offer.store}:{offer.id}"
+        rating = found = None
+        if app.settings.get("protondb_enabled", True):
+            try:
+                rating = protondb.rating(uid, offer.title)
+            except Exception as e:
+                logger.debug(f"Bounty Board: no ProtonDB rating for {offer.title!r}: {e}")
+        if app.show_anticheat_badge:
+            try:
+                anticheat.update()
+                found = anticheat.of(uid, offer.title)
+            except Exception as e:
+                logger.debug(f"Bounty Board: no anti-cheat entry for {offer.title!r}: {e}")
+        if rating is not None or found is not None:
+            GLib.idle_add(self._show_verdicts, rating, found)
+
+    def _show_verdicts(self, rating, found) -> bool:
+        if not self.dialog.get_mapped():
+            return False            # closed meanwhile
+        _ = self.app._
+        if rating is not None:
+            tier = {"pending": _("tm_pdb_pending"), "native": _("tm_native")}.get(rating.tier, rating.tier.capitalize())
+            self._verdict("ProtonDB", tier, lambda cr: draw_medal(cr, 15, 17, 12, rating.tier),
+                          lambda: open_uri(rating.url))
+        if found is not None:
+            from plunderhub.ui import anticheat_dialog
+            self._verdict(_("ac_title"), _("ac_" + found.verdict), lambda cr: draw_shield(cr, 15, 17, 30, found.verdict),
+                          lambda: anticheat_dialog.show(self.app, self.dialog, self.offer, found))
+        self.verdicts.show()
+        return False
+
+    def _verdict(self, what: str, says: str, draw, action):
+        mark = Gtk.DrawingArea()
+        mark.set_size_request(30, 34)
+        mark.set_valign(Gtk.Align.CENTER)
+        mark.connect("draw", lambda _w, cr: draw(cr) or False)
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        words.set_valign(Gtk.Align.CENTER)
+        for text, css in ((says, "bb-verdict-says"), (what + "  ›", "bb-verdict-what")):
+            label = Gtk.Label(label=text, xalign=0)
+            label.get_style_context().add_class(css)
+            words.pack_start(label, False, False, 0)
+        line = Gtk.Box(spacing=10)
+        line.pack_start(mark, False, False, 0)
+        line.pack_start(words, False, False, 0)
+        button = Gtk.Button()
+        button.get_style_context().add_class("bb-verdict")
+        button.set_focus_on_click(False)
+        button.add(line)
+        button.connect("clicked", lambda *_a: action())
+        button.show_all()
+        self.verdicts.pack_start(button, False, False, 0)
 
     def close(self):
         self.dialog.destroy()
@@ -563,7 +655,7 @@ class BountyBoard(Gtk.Box):
         scroller.get_style_context().add_class("settings-scroll")
         self.scroller = scroller
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        page.set_margin_start(20)
+        page.set_margin_start(16)
         page.set_margin_end(24)
         page.set_margin_top(4)
         page.set_margin_bottom(28)
@@ -599,6 +691,7 @@ class BountyBoard(Gtk.Box):
         title = Gtk.Label(label=_("bb_title"), xalign=0)
         title.get_style_context().add_class("home-section")
         row.pack_start(title, False, False, 0)
+        row.pack_start(self.app._home_count_label("bounty"), False, False, 0)
         self.refresh_btn = Gtk.Button()
         self.refresh_btn.get_style_context().add_class("about-close")
         self.refresh_btn.add(self.app._icon_image_at_size("view-refresh-symbolic", 16))
@@ -685,7 +778,8 @@ class BountyBoard(Gtk.Box):
         for key, chip in self.chips.items():
             n = len(self.offers) if key == "all" else sum(1 for o in self.offers if o.store == key)
             label = chip.get_child()
-            label.set_text((self._("sw_filter_all") if key == "all" else bounty.STORE_NAMES[key]) + f"  {n}")
+            # all of them: the heading says how many
+            label.set_text(self._("sw_filter_all") if key == "all" else f"{bounty.STORE_NAMES[key]}  {n}")
         self._update_when()
         self._update_empty()
         self._load_art()
@@ -808,7 +902,7 @@ def attach(app) -> Optional[BountyBoard]:
     app.main_overlay.reorder_overlay(view, 1)
     app._bb_view, app._bb_active = view, False
     icon = app._icon_image_at_size("wanted-poster-symbolic", 18)
-    row = app._home_nav_row("bounty", icon, "bb_title", with_count=True)
+    row = app._home_nav_row("bounty", icon, "bb_title")
     children = app.home_nav_main.get_children()
     after = app.home_nav_harbors if app.home_nav_harbors in children else getattr(app, "_tm_row", None)
     app.home_nav_main.insert(row, children.index(after) + 1 if after in children else -1)

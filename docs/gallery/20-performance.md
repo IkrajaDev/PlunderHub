@@ -1,9 +1,9 @@
 <h2 align="center">Performance, session by session</h2>
 
 <p align="center">
-  <a href="19-bounty-board.md"><b>← Previous</b></a>
+  <a href="10-game-launch-options.md"><b>← Previous</b></a>
   &nbsp;·&nbsp; 14 / 23 &nbsp;·&nbsp;
-  <a href="11-proton-versions.md"><b>Next →</b></a>
+  <a href="22-dlc-tab.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

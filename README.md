@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/tour.avif" alt="A quick tour of PlunderHub: the library, Harbors, a game's page, the Treasure Map, Shipwright, the Dashboard, Console Mode and themes" width="100%">
+  <img src="docs/tour.avif" alt="A quick tour of PlunderHub: the library, a game's page, the Treasure Map, the Bounty Board, Shipwright's ship, the Dashboard, themes and Console Mode" width="100%">
 </p>
 
 ---
@@ -43,18 +43,28 @@
       <sub>Library, grid view</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/02-treasure-map-card.md"><img src="docs/screenshots/02-treasure-map-card.png" alt="Treasure Map: dig up a game" width="400"></a><br>
-      <sub>Treasure Map: dig up a game</sub>
+      <a href="docs/gallery/12-shipwright.md"><img src="docs/screenshots/12-shipwright.png" alt="Shipwright: your ship and her parts" width="400"></a><br>
+      <sub>Shipwright: your ship and her parts</sub>
     </td>
   </tr>
   <tr>
     <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/02-treasure-map-card.md"><img src="docs/screenshots/02-treasure-map-card.png" alt="Treasure Map: dig up a game" width="400"></a><br>
+      <sub>Treasure Map: dig up a game</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
       <a href="docs/gallery/03-game-overview.md"><img src="docs/screenshots/03-game-overview.png" alt="Game page" width="400"></a><br>
       <sub>Game page</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/04-console-mode.md"><img src="docs/screenshots/04-console-mode.png" alt="Console Mode" width="400"></a><br>
       <sub>Console Mode</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/17-themes.md"><img src="docs/screenshots/17-themes.png" alt="15 themes" width="400"></a><br>
+      <sub>15 themes</sub>
     </td>
   </tr>
 </table>
@@ -65,18 +75,48 @@
 <table>
   <tr>
     <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/05-library-list.md"><img src="docs/screenshots/05-library-list.png" alt="Library, list view" width="400"></a><br>
-      <sub>Library, list view</sub>
+      <a href="docs/gallery/25-shipwright-shelf.md"><img src="docs/screenshots/25-shipwright-shelf.png" alt="Shipwright: a part and its shelf" width="400"></a><br>
+      <sub>Shipwright: a part and its shelf</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/06-edit-order.md"><img src="docs/screenshots/06-edit-order.png" alt="Edit order" width="400"></a><br>
-      <sub>Edit order</sub>
+      <a href="docs/gallery/26-ship-inspection.md"><img src="docs/screenshots/26-ship-inspection.png" alt="Ship inspection" width="400"></a><br>
+      <sub>Ship inspection</sub>
     </td>
   </tr>
   <tr>
     <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/07-game-menu.md"><img src="docs/screenshots/07-game-menu.png" alt="Set sail menu" width="400"></a><br>
-      <sub>Set sail menu</sub>
+      <a href="docs/gallery/11-proton-versions.md"><img src="docs/screenshots/11-proton-versions.png" alt="Proton versions" width="400"></a><br>
+      <sub>Proton versions</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/24-fleet-orders.md"><img src="docs/screenshots/24-fleet-orders.png" alt="Fleet orders: options for many games" width="400"></a><br>
+      <sub>Fleet orders: options for many games</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/13-bilge-cleaning.md"><img src="docs/screenshots/13-bilge-cleaning.png" alt="Bilge cleaning" width="400"></a><br>
+      <sub>Bilge cleaning</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/07-game-menu.md"><img src="docs/screenshots/07-game-menu.png" alt="Right-click menu" width="400"></a><br>
+      <sub>Right-click menu</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/10-game-launch-options.md"><img src="docs/screenshots/10-game-launch-options.png" alt="Launch options" width="400"></a><br>
+      <sub>Launch options</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/20-performance.md"><img src="docs/screenshots/20-performance.png" alt="Performance, session by session" width="400"></a><br>
+      <sub>Performance, session by session</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/gallery/22-dlc-tab.md"><img src="docs/screenshots/22-dlc-tab.png" alt="DLCs of a game" width="400"></a><br>
+      <sub>DLCs of a game</sub>
     </td>
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/09-treasure-map-faugus.md"><img src="docs/screenshots/09-treasure-map-faugus.png" alt="Treasure Map: the Faugus tab" width="400"></a><br>
@@ -89,48 +129,18 @@
       <sub>Loading Dock: every install in order</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/10-game-launch-options.md"><img src="docs/screenshots/10-game-launch-options.png" alt="Launch options" width="400"></a><br>
-      <sub>Launch options</sub>
+      <a href="docs/gallery/19-bounty-board.md"><img src="docs/screenshots/19-bounty-board.png" alt="Bounty Board: free games" width="400"></a><br>
+      <sub>Bounty Board: free games</sub>
     </td>
   </tr>
   <tr>
     <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/24-fleet-orders.md"><img src="docs/screenshots/24-fleet-orders.png" alt="Fleet orders: options for many games" width="400"></a><br>
-      <sub>Fleet orders: options for many games</sub>
+      <a href="docs/gallery/05-library-list.md"><img src="docs/screenshots/05-library-list.png" alt="Library, list view" width="400"></a><br>
+      <sub>Library, list view</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/22-dlc-tab.md"><img src="docs/screenshots/22-dlc-tab.png" alt="DLCs of a game" width="400"></a><br>
-      <sub>DLCs of a game</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/19-bounty-board.md"><img src="docs/screenshots/19-bounty-board.png" alt="Bounty Board: free games right now" width="400"></a><br>
-      <sub>Bounty Board: free games right now</sub>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/20-performance.md"><img src="docs/screenshots/20-performance.png" alt="Performance, session by session" width="400"></a><br>
-      <sub>Performance, session by session</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/11-proton-versions.md"><img src="docs/screenshots/11-proton-versions.png" alt="Proton versions" width="400"></a><br>
-      <sub>Proton versions</sub>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/12-shipwright.md"><img src="docs/screenshots/12-shipwright.png" alt="Shipwright" width="400"></a><br>
-      <sub>Shipwright</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/23-plundergear.md"><img src="docs/screenshots/23-plundergear.png" alt="PlunderGear, from Shipwright" width="400"></a><br>
-      <sub>PlunderGear, from Shipwright</sub>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/13-bilge-cleaning.md"><img src="docs/screenshots/13-bilge-cleaning.png" alt="Bilge cleaning" width="400"></a><br>
-      <sub>Bilge cleaning</sub>
+      <a href="docs/gallery/06-edit-order.md"><img src="docs/screenshots/06-edit-order.png" alt="Edit order" width="400"></a><br>
+      <sub>Edit order</sub>
     </td>
   </tr>
   <tr>
@@ -147,16 +157,6 @@
     <td align="center" valign="top" width="50%">
       <a href="docs/gallery/16-settings-appearance.md"><img src="docs/screenshots/16-settings-appearance.png" alt="Ship's Controls" width="400"></a><br>
       <sub>Ship's Controls</sub>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/17-themes.md"><img src="docs/screenshots/17-themes.png" alt="15 themes" width="400"></a><br>
-      <sub>15 themes</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <a href="docs/gallery/18-report-bug.md"><img src="docs/screenshots/18-report-bug.png" alt="Report a bug" width="400"></a><br>
-      <sub>Report a bug</sub>
     </td>
   </tr>
 </table>
@@ -202,7 +202,7 @@
     <td align="center" valign="top" width="25%">
       <img src="docs/icons/shipwright.svg" width="40" height="40" alt=""><br>
       <b>Shipwright</b><br>
-      <sub>Tools&nbsp;installed&nbsp;for&nbsp;you</sub>
+      <sub>Fit&nbsp;out&nbsp;your&nbsp;ship</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/icons/inspection.svg" width="40" height="40" alt=""><br>
@@ -298,6 +298,28 @@
       <sub>Launch&nbsp;options&nbsp;for&nbsp;many&nbsp;games</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/icons/anticheat.svg" width="40" height="40" alt=""><br>
+      <b>Anti-cheat</b><br>
+      <sub>Will&nbsp;it&nbsp;run&nbsp;on&nbsp;Linux?</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/icons/saves.svg" width="40" height="40" alt=""><br>
+      <b>Save&nbsp;backups</b><br>
+      <sub>By&nbsp;themselves,&nbsp;after&nbsp;playing</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/icons/harbors.svg" width="40" height="40" alt=""><br>
+      <b>Harbors</b><br>
+      <sub>Battle.net,&nbsp;EA&nbsp;and&nbsp;more</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/icons/deck.svg" width="40" height="40" alt=""><br>
+      <b>Steam&nbsp;Deck</b><br>
+      <sub>PlunderHub&nbsp;in&nbsp;Big&nbsp;Picture</sub>
+    </td>
+  </tr>
 </table>
 
 <details>
@@ -311,20 +333,23 @@
 - **Harbors**: Battle.net, EA app, Epic, GOG Galaxy, Ubisoft Connect, Rockstar, Amazon and Wargaming get a row of their own under your games, one click away.
 - **Faugus**: install store launchers, Windows games or Linux games from the Treasure Map, each in its own Wine prefix.
 - **Games from store launchers**: games installed with them get their own card, cover, launch options and playtime. Play starts the game itself - a closed launcher comes up first, and you see what it's doing meanwhile - and Uninstall runs the game's own uninstaller where the store has one.
-- **Bounty Board**: PC games that are free to keep right now on Steam, Epic, GOG and Humble, with how long they stay free. A click opens the store page. Turn it off in Settings if you don't want it.
+- **Bounty Board**: PC games that are free to keep right now on Steam, Epic, GOG and Humble, with how long they stay free, their ProtonDB rating and anti-cheat. A click opens the store page. Turn it off in Settings if you don't want it.
 
 #### Proton and fixing things
 
 - **Proton**: Proton-GE and Proton-CachyOS, downloaded once and used by every launcher, native or Flatpak - and shared with [PlunderGear](#the-plunder-family), so neither app downloads again what the other already has. A new Proton-GE shows up at the bottom left and downloads when you press Download.
 - **What changed?**: when a game doesn't start or crashes, PlunderHub shows what changed since it last ran fine (Proton, launch options, game version, GPU driver, kernel) and takes it back to the Proton it worked with, downloading it if it's gone.
-- **Ship inspection**: checks Vulkan drivers (AMD, NVIDIA, Intel, hybrid laptops), 32-bit libraries, the memory map limit, ntsync and fonts, and fixes them in one click.
-- **Shipwright**: installs launchers (native or Flathub) and tools like GameMode, MangoHud, gamescope, controller drivers and much more. On Arch-based systems also paru, for launchers that are only in the AUR, and on Arch with KDE Plasma [PlunderGear](#the-plunder-family).
+- **Ship inspection** (in Shipwright): checks Vulkan drivers (AMD, NVIDIA, Intel, hybrid laptops), 32-bit libraries, the memory map limit, ntsync and fonts, and fixes them in one click.
+- **Shipwright**: your ship, and every part of her opens a shelf. Installs and updates launchers (native or Flathub) and tools like GameMode, MangoHud, gamescope, controller drivers and much more. On Arch-based systems also paru, for launchers that are only in the AUR, and on Arch with KDE Plasma [PlunderGear](#the-plunder-family).
 - **Bilge cleaning**: finds what removed games left behind - Wine prefixes, shader caches, unused Proton versions - with their size. You pick what goes, to the Trash or for good. Backs up the saves in them first and can put them back later.
 
 #### Each game
 
 - **Game cards**: under each game's name you see its ProtonDB rating and marks for FSR 4 (AMD), DLSS (NVIDIA RTX) and HDR: a ring means the game supports it, a lit dot means it's switched on (for DLSS: the latest one). The Continue playing banner and Console Mode show the same. Each mark can be turned off in Settings > Appearance.
-- **Game page**: the game's ProtonDB rating for every launcher, store, ProtonDB and news links. Launch options with a Recommended preset and gamescope; winecfg, winetricks and running an .exe in the game's prefix.
+- **Anti-cheat**: a shield on the cards shows whether a game can be played on Linux with its anti-cheat; the game page tells which one it is, what to look out for and what changed (data: [AreWeAntiCheatYet](https://areweanticheatyet.com), MIT).
+- **Game page**: version, Proton, size, folders, ProtonDB rating and achievements at a glance. Launch options in plain groups with a Recommended preset and gamescope; winecfg, winetricks and running an .exe in the game's prefix.
+- **Right-click menu**: Set sail, settings, folders, saves and links in one small menu.
+- **Proton-GE switches**: newer controller handling, low latency and cnc-ddraw for old strategy games, shown when the game's Proton has them.
 - **Fleet orders**: set launch options once - every option, gamescope and Proton included - and apply them to all your games or the ones you pick. Only what you touch is changed, you see game by game what changes before anything is saved, and Undo puts each game back. **Reset all options** clears them all in one go. In Shipwright, or from a game's Launch options.
 - **FSR 4**: one switch, shown only when both your AMD card and the game support it. If the game's Proton can't do it, PlunderHub tells you which ones can. A second switch shows on screen whether it's working.
 - **DLSS**: with an RTX card it's available in every game that has DLSS 2 or newer - turn it on in the game's own settings. **Latest DLSS** is one switch to use the newest version instead of the game's own. Multiplayer games may not allow it. A second switch shows on screen which DLSS is running.
@@ -335,18 +360,19 @@
 - **Performance**: switch it on for a game and MangoHud logs every session in the background. The game page shows FPS, 1% lows and frame times session by session, marked where Proton or the driver changed.
 - **Live status**: see what's running, stop it anytime. A launch that waits (an update, Steam's shaders, a store launcher) can be cancelled, and Steam's shader processing skipped, right on the top card - Steam's own windows stay out of the way meanwhile.
 - **Art**: covers, banners and icons from your launchers, even animated. Add a free SteamGridDB key for more.
-- **Saves**: Heroic cloud sync, backup and restore.
+- **Saves**: backed up by themselves when a game quits, for every launcher, wherever PlunderHub finds the save folder (only when they changed; the last few stay, about 5 GB for all games at most, and never on a nearly full disk). The game's menu says when one couldn't be made; Heroic cloud sync, backup and restore from the menu.
 
 #### Everyday comfort
 
 - **Steam Deck and Big Picture**: adds PlunderHub to Steam as a non-Steam game (Settings > Library).
 - **Controllers**: Xbox, PlayStation, Switch Pro, 8BitDo and more, with matching button icons. Hold View + Start to switch between a game and PlunderHub. The arrows or the d-pad reach everything, the Treasure Map's tabs, the Bounty Board and the Loading Dock included.
 - **Next workspace**: games can open on the workspace next to PlunderHub's - one it added for a game is removed again when the game quits.
-- **Welcome tour**: a short guided tour on the first start - open it again from the logo in the sidebar.
+- **Welcome aboard**: a short voyage round the ship on the first start. Pick your language there, or see it again from the logo in the sidebar.
+- **Any screen**: covers in four sizes, the first one picked to fit your window. Made for small laptops and strongly scaled displays too, and the window opens as you left it.
 - **Always up to date**: a launcher or tool you install or remove outside PlunderHub - in a terminal, your software center or PlunderGear - shows up or goes away at once, no restart. An install waits while another program is using the package manager instead of failing.
 - **Backup**: settings, playtime and art in one file.
 - **Tray**: close to the tray, start hidden at login.
-- **Updates**: tells you about new versions and can install them.
+- **Updates**: tells you about new versions and can install them - only after checking the download against the release's checksum.
 
 </details>
 
@@ -425,7 +451,7 @@ Other distros:
 
 ## Getting started
 
-1. Start PlunderHub. It finds your games.
+1. Start PlunderHub and pick your language. It finds your games.
 2. Optional: for more art, add a free [SteamGridDB](https://www.steamgriddb.com) API key in **Ship's Controls → Covers**.
 3. Open **Shipwright** to check your system and install launchers and tools.
 
@@ -473,8 +499,8 @@ Launchers change their file formats now and then. These are the versions Plunder
 | Launcher | Version | Status |
 |---|---|---|
 | Steam | client build 1792618285 | Tested |
-| Heroic | 2.22.4 | Tested |
-| Faugus Launcher | 2.5.9 | Tested |
+| Heroic | 2.22.4 | Tested. The new settings of 3.0 are supported, but not tried on it yet |
+| Faugus Launcher | 2.7.4 | Tested (December 30). Games Faugus installs from the stores by itself: checked with test data only |
 | Lutris | 0.5.22 | Checked on an earlier setup, no games tried on this version yet |
 | Bottles | - | Not checked on a current version yet |
 
@@ -505,6 +531,7 @@ PlunderHub collects no data. It only connects to:
 - SteamGridDB, only with your key
 - ProtonDB, with a game's Steam ID, for its rating on the game page and the cards (a game not from Steam is first looked up by its title in Steam's store search; you can turn this off in Settings)
 - Steam's store and PCGamingWiki, with a game's title or Steam ID, for whether it supports HDR - only with an HDR monitor, for the HDR mark on the cards (you can turn that off in Settings) and when you open a game's launch options
+- GitHub, for AreWeAntiCheatYet's list of anti-cheat games: the whole list is downloaded and looked into on your PC, nothing about your games is sent (you can turn it off in Settings)
 - GitHub, for updates and Proton downloads, and PlunderGear's releases when you install it from Shipwright
 - LootScraper's feeds (feed.eikowagenknecht.com) every few hours, for the Bounty Board, and the stores' image servers for its pictures - nothing about you is sent (you can turn it off in Settings)
 - Your distro's repositories, the AUR, Flathub, Launchpad (Ubuntu PPAs) or RPM Fusion (Fedora), when you install something
@@ -604,7 +631,7 @@ Enjoying PlunderHub? Buy the crew a round.
 
 **AI disclosure**: PlunderHub is developed with help from AI (Claude). I review and test every change before release.
 
-**License**: [GPL-3.0-or-later](LICENSE). Feature icons: [Lucide](https://lucide.dev) ([ISC](docs/icons/LUCIDE_LICENSE.txt)). Font: [Inter](https://rsms.me/inter/) ([SIL OFL 1.1](plunderhub/assets/fonts/INTER_LICENSE.txt)).
+**License**: [GPL-3.0-or-later](LICENSE). Feature icons: [Lucide](https://lucide.dev) ([ISC](docs/icons/LUCIDE_LICENSE.txt)). Font: [Inter](https://rsms.me/inter/) ([SIL OFL 1.1](plunderhub/assets/fonts/INTER_LICENSE.txt)). Shipwright's ship and the wreck: rendered from [Ship Pinnace](https://polyhaven.com/a/ship_pinnace) and [Dutch Ship Medium](https://polyhaven.com/a/dutch_ship_medium) by [Poly Haven](https://polyhaven.com) (CC0). The welcome window's island: Poly Haven too, its palms by [Nobiax / Yughues](https://opengameart.org/content/palm-tree-v2) (CC0).
 
 **Security**: found a security problem? Please don't open a public issue - see [SECURITY.md](SECURITY.md).
 

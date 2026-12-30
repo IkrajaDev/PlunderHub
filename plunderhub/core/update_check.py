@@ -16,10 +16,13 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import json
 import re
-from typing import Optional, Tuple
+import time
+import urllib.error
+import urllib.request
+from typing import Dict, Optional, Tuple
 
-from plunderhub.core.utils import http_get_json
 from plunderhub.logging_setup import logger
 
 # "IkrajaDev/PlunderHub", not a full URL - reused to build both the API
@@ -72,22 +75,126 @@ def is_newer_version(remote: str, local: str) -> bool:
     return remote_key > local_key
 
 
+CHECK_EVERY_S = 6 * 3600        # while the app stays open
+CHECK_OPENED_S = 10 * 60        # the window comes to the front: the last answer may be this old
+
+
+class GitHubLimit(Exception):
+    """GitHub refuses this network's requests for now (60 an hour from one
+    address without a token). until = "HH:MM", when it answers again."""
+
+    def __init__(self, until: str):
+        super().__init__(f"GitHub's request limit is used up until {until}")
+        self.until = until
+
+
+_limited_end = 0.0                          # time.time() till which GitHub refuses
+_release_files: Dict[str, Tuple[str, str]] = {}     # tag -> (tarball's address, sha256), from the check
+
+
+def github_limit(e: BaseException) -> Optional[GitHubLimit]:
+    """The GitHubLimit behind a failed api.github.com request; None when
+    it failed for another reason."""
+    global _limited_end
+    if not isinstance(e, urllib.error.HTTPError) or e.code not in (403, 429):
+        return None
+    headers = e.headers or {}
+    now = time.time()
+    try:
+        if headers.get("Retry-After"):
+            end = now + float(headers["Retry-After"])
+        elif headers.get("X-RateLimit-Remaining") == "0" or e.code == 429:
+            end = float(headers.get("X-RateLimit-Reset") or now + 3600)
+        else:
+            return None
+    except ValueError:
+        end = now + 3600
+    _limited_end = end
+    return GitHubLimit(time.strftime("%H:%M", time.localtime(end + 59)))      # the next whole minute
+
+
+def look_due(now: float, answered: float, tried: float, older_than: float) -> bool:
+    """Time for another automatic check? answered / tried: when the last
+    one got an answer / was started. Without an answer again after a
+    minute; never while GitHub refuses this network's requests."""
+    if now < _limited_end or 0 <= now - tried < 60:
+        return False
+    return not 0 <= now - answered <= older_than        # a clock set back counts as old
+
+
+def _github_release(which: str) -> Optional[dict]:
+    """GitHub's answer about one release ("latest", "tags/v1.2.3"): None
+    when there's none, GitHubLimit when the limit is used up. A refusal is
+    never asked again (it only burns the limit), a dropped connection once."""
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/{which}"
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
+                                                       "User-Agent": "PlunderHub"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.load(resp)
+            return data if isinstance(data, dict) else None
+        except Exception as e:
+            logger.warning(f"GitHub request failed ({url}): {e}")
+            limit = github_limit(e)
+            if limit is not None:
+                raise limit from e
+            if isinstance(e, (urllib.error.HTTPError, ValueError)) or attempt:
+                return None
+            time.sleep(0.5)
+    return None
+
+
+def release_file(data: dict, name: str) -> Optional[Tuple[str, str]]:
+    """(address, sha256) of a file attached to a release, from GitHub's
+    answer; None when it isn't there or has no usable checksum."""
+    for asset in data.get("assets") or []:
+        if asset.get("name") == name and asset.get("browser_download_url"):
+            digest = str(asset.get("digest") or "").lower()
+            if re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                return asset["browser_download_url"], digest[7:]
+    return None
+
+
+def _source_name(tag: str) -> str:
+    """The source tarball attached to a release (PlunderHubTools/
+    make_release_asset.sh makes it from the tag)."""
+    return f"plunderhub-{tag[1:] if tag.startswith('v') else tag}.tar.gz"
+
+
 def fetch_latest_release_tag() -> Optional[str]:
     """Blocking - call this from a background thread, never the GTK
     main thread. Returns the tag_name of the repo's latest GitHub
     Release (e.g. "v0.6.40-beta"), or None if the request failed or
-    the repo has no releases yet. No authentication - GitHub allows
-    60 unauthenticated requests/hour per IP, comfortably more than a
-    once-a-day automatic check plus the occasional manual one needs."""
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-    data = http_get_json(url, {"Accept": "application/vnd.github+json"}, timeout=10)
+    the repo has no releases yet; raises GitHubLimit. The release's source
+    and checksum are noted from the same answer, so installing it asks
+    GitHub nothing more."""
+    data = _github_release("latest")
     if not data:
         return None
     tag = data.get("tag_name")
     if not tag or not isinstance(tag, str):
         logger.warning(f"GitHub releases/latest response had no usable tag_name: {data!r}")
         return None
+    found = release_file(data, _source_name(tag))
+    if found:
+        _release_files[tag] = found
     return tag
+
+
+def release_source(tag: str) -> Tuple[Optional[Tuple[str, str]], bool]:
+    """Blocking. ((address, sha256) of the release's source or None,
+    whether GitHub answered): as the check noted it, else asked now;
+    raises GitHubLimit."""
+    if tag in _release_files:
+        return _release_files[tag], True
+    data = _github_release(f"tags/{tag}")
+    if data is None:
+        return None, False
+    found = release_file(data, _source_name(tag))
+    if found:
+        _release_files[tag] = found
+    return found, True
 
 
 def release_page_url(tag: str) -> str:
@@ -99,7 +206,6 @@ def fetch_release_notes(version: str) -> Optional[dict]:
     ("1.0.2"): {"tag", "date", "notes", "url"} from GitHub, kept in the
     cache so the Captain's Log opens offline afterwards; None when it
     can't be had."""
-    import json
     from plunderhub.constants import CACHE_DIR
     tag = version if version.startswith("v") else f"v{version}"
     cache = CACHE_DIR / f"captains-log-{tag}.json"
@@ -107,9 +213,11 @@ def fetch_release_notes(version: str) -> Optional[dict]:
         return json.loads(cache.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         pass
-    data = http_get_json(f"https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{tag}",
-                         {"Accept": "application/vnd.github+json"}, timeout=10)
-    if not isinstance(data, dict) or not data.get("tag_name"):
+    try:
+        data = _github_release(f"tags/{tag}")
+    except GitHubLimit:
+        return None
+    if not data or not data.get("tag_name"):
         return None
     found = {"tag": str(data["tag_name"]), "date": str(data.get("published_at") or "")[:10],
              "notes": str(data.get("body") or ""), "url": str(data.get("html_url") or release_page_url(tag))}

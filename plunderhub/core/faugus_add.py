@@ -1000,6 +1000,51 @@ def own_prefix(site: FaugusSite, gid: str) -> Optional[str]:
     return prefix
 
 
+def uninstall_store_files(site: FaugusSite, entry: Dict) -> str:
+    """A game Faugus installed from a store itself (2.6 and newer): its files
+    lie outside the prefix, so they go the way Faugus' own Uninstall does it
+    (faugus/utils.py STORES). "" when done or there's nothing to do. A Steam
+    game's files are Steam's: they stay."""
+    from plunderhub.core.scan_paths import FAUGUS_STORES, faugus_config_dir, faugus_store_dir, faugus_store_of
+    store = faugus_store_of(entry)
+    folder = faugus_store_dir(site.games_json, *store) if store else None
+    if store is None or folder is None:
+        return ""
+    kind, app = store
+    config = faugus_config_dir(site.games_json) / FAUGUS_STORES[kind]
+    if kind == "gog_app":
+        from plunderhub.core.treasure import _plain_id, _safe_game_dir
+        if not _plain_id(app):
+            return f"not a game id: {app!r}"
+        path = _safe_game_dir(folder)
+        if path is None or not (path / f"goggame-{app}.info").is_file():
+            return f"{folder} doesn't look like the game's folder - not removed"
+        shutil.rmtree(path, ignore_errors=True)
+        if path.exists():
+            return f"couldn't remove {path}"
+        (config / "heroic_gogdl" / "manifests" / app).unlink(missing_ok=True)
+        installed = config / "installed.json"
+        data = json.loads(installed.read_text(encoding="utf-8"))
+        data.pop(app, None)
+        tmp = installed.with_suffix(".json.plunderhub-tmp")
+        tmp.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, installed)
+        return ""
+    name, variable, args = {"epic_app": ("legendary", "LEGENDARY_CONFIG_PATH", ["-y", "uninstall", app]),
+                            "bnet_app": ("lazypeon", "LAZYPEON_CONFIG_PATH", ["uninstall", app])}[kind]
+    tool = str(site.data / name)
+    cmd = ["flatpak", "run", f"--env={variable}={config}", f"--command={tool}", FLATPAK_ID] if site.flatpak else [tool]
+    try:
+        res = subprocess.run(cmd + args, env={**os.environ, variable: str(config)}, stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, timeout=1800)
+    except (OSError, subprocess.SubprocessError) as e:
+        return str(e)
+    if faugus_store_dir(site.games_json, *store) is not None:
+        lines = (res.stderr or res.stdout or "").strip().splitlines()
+        return lines[-1] if lines else f"{name}: exit {res.returncode}"
+    return ""
+
+
 def remove_game(site: FaugusSite, gid: str, with_prefix: bool, to_trash: bool = True) -> Tuple[bool, str]:
     from plunderhub.core.file_lock import held
     with held(site.games_json):
@@ -1022,6 +1067,9 @@ def _remove_game(site: FaugusSite, gid: str, with_prefix: bool, to_trash: bool =
         if isinstance(data, list) else None
     if entry is None:
         return False, f"{gid} isn't in Faugus' list"
+    problem = uninstall_store_files(site, entry)
+    if problem:
+        return False, problem
     prefix = own_prefix(site, gid) if with_prefix else None
     if prefix:
         stop_prefix(prefix)

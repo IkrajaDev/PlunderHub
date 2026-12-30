@@ -26,7 +26,7 @@ from typing import Optional
 
 from plunderhub.constants import (
     CACHE_DIR, CONFIG_DIR, CONSOLE_UI_SIZE_LABEL_KEYS,
-    COVER_SIZE_LABEL_KEYS, FONT_SCALE_LABEL_KEYS, FONT_SCALE_ORDER, GAME_ICON_SIZE_LABEL_KEYS,
+    COVER_SIZE_LABEL_KEYS, GRID_COVER_LABEL_KEYS, GRID_COVER_SIZES, FONT_SCALE_LABEL_KEYS, FONT_SCALE_ORDER, GAME_ICON_SIZE_LABEL_KEYS,
 )
 from plunderhub.core import self_update
 from plunderhub.core.autostart import disable_autostart
@@ -229,6 +229,9 @@ class OptionsMixin:
         key = COVER_SIZE_LABEL_KEYS.get(size)
         return self._(key) if key else str(size)
 
+    def _grid_cover_label_text(self, size: int) -> str:
+        return self._(GRID_COVER_LABEL_KEYS[size])
+
     def _console_ui_size_label_text(self, size: int) -> str:
         key = CONSOLE_UI_SIZE_LABEL_KEYS.get(size)
         return self._(key) if key else str(size)
@@ -256,11 +259,11 @@ class OptionsMixin:
         return snapped
 
     def _on_cover_scale_change_value(self, scale, scroll_type, value) -> bool:
-        return self._on_scale_change_value(scale, scroll_type, value, 50, 200, 500)
+        return self._on_scale_change_value(scale, scroll_type, value, 1, 0, len(GRID_COVER_SIZES) - 1)
 
     def _on_cover_scale_value_changed(self, scale):
-        snapped = self._snap_scale_and_block(scale, self._on_cover_scale_value_changed, 50, 200, 500)
-        self.cover_size_label.set_text(self._cover_size_label_text(snapped))
+        snapped = self._snap_scale_and_block(scale, self._on_cover_scale_value_changed, 1, 0, len(GRID_COVER_SIZES) - 1)
+        self.cover_size_label.set_text(self._grid_cover_label_text(GRID_COVER_SIZES[snapped]))
 
     def _on_console_cover_scale_change_value(self, scale, scroll_type, value) -> bool:
         return self._on_scale_change_value(scale, scroll_type, value, 50, 200, 500)
@@ -310,13 +313,11 @@ class OptionsMixin:
         new_next_workspace = (next_workspace_check.get_active() if next_workspace_check is not None
                               else self.launch_on_next_workspace)
         new_launch_mode = "confirm" if self.launch_mode_combo.get_active() == 1 else "instant"
-        new_size = int(self.cover_size_scale.get_value())
+        new_size = GRID_COVER_SIZES[max(0, min(len(GRID_COVER_SIZES) - 1, round(self.cover_size_scale.get_value())))]
         new_console_size = int(self.console_cover_size_scale.get_value())
         lang_idx = self.lang_combo.get_active()
-        try:
-            new_lang = self.lang_combo_codes[lang_idx]
-        except (IndexError, TypeError):
-            new_lang = "en"
+        # -1 (nothing picked) must not count from the end of the list
+        new_lang = self.lang_combo_codes[lang_idx] if 0 <= lang_idx < len(self.lang_combo_codes) else self.lang
         font_idx = max(0, min(len(FONT_SCALE_ORDER) - 1, round(self.font_scale_scale.get_value())))
         new_font_scale = FONT_SCALE_ORDER[font_idx]
         new_console_ui_scale = int(max(100, min(400, round(self.console_ui_scale_scale.get_value() / 50) * 50)))
@@ -336,6 +337,7 @@ class OptionsMixin:
         new_show_fsr4_badge = self.show_fsr4_badge_check.get_active()
         new_show_dlss_badge = self.show_dlss_badge_check.get_active()
         new_show_hdr_badge = self.show_hdr_badge_check.get_active()
+        new_show_anticheat_badge = self.show_anticheat_badge_check.get_active()
         new_show_protondb_badge = self.show_protondb_badge_check.get_active()
         new_theme = self._settings_theme_choice if self._settings_theme_choice in THEME_ORDER else "plunderhub"
         new_enabled = {name for name, check in self.source_toggles.items() if check.get_active()}
@@ -371,6 +373,7 @@ class OptionsMixin:
         self.settings["show_fsr4_badge"] = new_show_fsr4_badge
         self.settings["show_dlss_badge"] = new_show_dlss_badge
         self.settings["show_hdr_badge"] = new_show_hdr_badge
+        self.settings["show_anticheat_badge"] = new_show_anticheat_badge
         self.settings["show_protondb_badge"] = new_show_protondb_badge
         self.settings["theme"] = new_theme
         save_settings(self.settings)
@@ -416,6 +419,7 @@ class OptionsMixin:
         self.show_fsr4_badge = new_show_fsr4_badge
         self.show_dlss_badge = new_show_dlss_badge
         self.show_hdr_badge = new_show_hdr_badge
+        self.show_anticheat_badge = new_show_anticheat_badge
         self.show_protondb_badge = new_show_protondb_badge
         self.theme = new_theme
         self._init_strings()

@@ -34,7 +34,8 @@ from plunderhub.core.models import GameItem
 from plunderhub.core.persistence import load_hidden, load_json, save_hidden
 from plunderhub.core.scan_paths import (
     LAUNCHER_FLATPAK_IDS, STEAM_NON_GAME_NAME_PREFIXES, STEAM_PROTON_NAME_PATTERN,
-    STEAM_SOUNDTRACK_NAME_PATTERN, bottles_library_path, faugus_games_path, faugus_own_runner, faugus_umu_path,
+    STEAM_SOUNDTRACK_NAME_PATTERN, bottles_library_path, faugus_config_dir, faugus_games_path, faugus_own_runner,
+    faugus_store_dir, faugus_store_of, faugus_umu_path,
     invocation_for_data, lutris_db_path, resolve_launcher_invocation,
 )
 from plunderhub.core.steam_heroic import heroic_roots, parse_appmanifest, steam_library_paths, steam_roots
@@ -150,13 +151,7 @@ def _shell_words(text: str) -> List[str]:
 def _faugus_default_runner(games_path: Path) -> str:
     """Faugus's "default-runner" (config.json) - what a game set to
     "Default" runs with."""
-    parts = games_path.parts
-    if ".var" in parts and "data" in parts:
-        # Flatpak: ~/.var/app/<id>/data/... -> ~/.var/app/<id>/config/...
-        root = Path(*parts[:parts.index("data")])
-        config = root / "config" / "faugus-launcher" / "config.json"
-    else:
-        config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "faugus-launcher" / "config.json"
+    config = faugus_config_dir(games_path) / "config.json"
     try:
         value = json.loads(config.read_text(encoding="utf-8")).get("default-runner", "")
     except (OSError, ValueError, AttributeError):
@@ -492,7 +487,8 @@ class Scanner:
             title = item.get("title")
             exe_path = item.get("path")
             prefix_path = item.get("prefix")
-            if not all([game_id, title, exe_path, prefix_path]):
+            # a Linux game has no prefix
+            if not all([game_id, title, exe_path]) or not prefix_path and item.get("runner") != "Linux-Native":
                 continue
             if item.get("hidden", False):
                 continue
@@ -506,6 +502,16 @@ class Scanner:
                 runner = _faugus_default_runner(games_path)
             if runner == "Steam":
                 continue    # a Steam game Faugus only hands to Steam: listed under Steam
+            # a game Faugus installed from a store itself (2.6 and newer)
+            of_store = faugus_store_of(item)
+            store_dir = faugus_store_dir(games_path, *of_store) if of_store else None
+            if of_store and own_runner is None:
+                continue
+            if of_store and of_store[0] == "steam_app":
+                if resolve_launcher_invocation("steam", LAUNCHER_FLATPAK_IDS["Steam"]) is not None:
+                    continue    # its files are in Steam's library: listed under Steam
+            elif of_store and store_dir is None:
+                continue        # not installed (yet)
             env: Dict[str, str] = {}
             launch_env: Dict[str, str] = {}
             if own_runner is not None:
@@ -540,6 +546,8 @@ class Scanner:
                 logger.debug(f"Couldn't resolve Faugus install dir from {exe_path!r}: {e}")
             from plunderhub.core.faugus_add import launcher_kind
             of_launcher = launcher_games.get(str(game_id))
+            if of_store:
+                install_dir = store_dir     # its path is only the store's id
             if of_launcher:                 # a game a store launcher installed, started through it
                 install_dir = of_launcher.get("install_dir")
             games.append(GameItem(
@@ -553,7 +561,7 @@ class Scanner:
                 # a store's own launcher (Battle.net, EA app...) in Faugus: no store page,
                 # no art looked up by its name (that finds some game called alike)
                 store_platform="launcher-game" if of_launcher else "store-launcher" if launcher_kind(exe_path) else None,
-                exe_path="" if of_launcher else str(exe_path),
+                exe_path="" if of_launcher or of_store else str(exe_path),
                 store_icon=str(games_path.parent / "icons" / f"{of_launcher['launcher']}.png") if of_launcher else None,
             ))
         games.sort(key=lambda g: g.title.lower())
@@ -662,7 +670,7 @@ class Scanner:
             return heroic_roots()
         if name == "Faugus":
             path = faugus_games_path()
-            return [path] if path else []
+            return [path, *faugus_config_dir(path).glob("*/installed.json")] if path else []
         if name == "Lutris":
             path = lutris_db_path()
             return [path] if path else []

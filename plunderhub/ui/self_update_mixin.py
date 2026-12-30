@@ -192,7 +192,7 @@ class _UpdateWindow:
             GLib.idle_add(self._on_cancelled)
             return
         except self_update.UpdateError as e:
-            GLib.idle_add(self._on_failed, e.key, e.detail)
+            GLib.idle_add(self._on_failed, e.key, e.detail, e.values)
             return
         except Exception as e:
             logger.exception("Auto update failed unexpectedly")
@@ -306,7 +306,7 @@ class _UpdateWindow:
         # before the new one can start - see spawn_restart().
         self.app.destroy()
 
-    def _on_failed(self, key: str, detail: str) -> bool:
+    def _on_failed(self, key: str, detail: str, values: Optional[dict] = None) -> bool:
         self.finished = True
         self._stop_animation()
         if self.current_step is not None:
@@ -314,7 +314,7 @@ class _UpdateWindow:
         if detail:
             self._append_log(detail)
         self.title_label.set_text(self._("update_failed_title"))
-        show_final(self.status_label, self._(key), error=True)
+        show_final(self.status_label, self._(key).format(**(values or {})), error=True)
         self.ring.finish("failed")
         self.log.set_open(True)        # the log says what went wrong
         self.cancel_btn.hide()

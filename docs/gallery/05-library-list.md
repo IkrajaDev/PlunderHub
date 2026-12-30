@@ -1,8 +1,8 @@
 <h2 align="center">Library, list view</h2>
 
 <p align="center">
-  <a href="04-console-mode.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 5 / 23 &nbsp;·&nbsp;
+  <a href="19-bounty-board.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 19 / 23 &nbsp;·&nbsp;
   <a href="06-edit-order.md"><b>Next →</b></a>
 </p>
 

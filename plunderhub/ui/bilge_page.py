@@ -35,6 +35,8 @@ from plunderhub.core.persistence import save_settings
 from plunderhub.core.utils import format_bytes
 from plunderhub.gi_setup import GLib, Gtk, Pango
 from plunderhub.logging_setup import logger
+from plunderhub.ui.card_grid import CardGrid
+from plunderhub.ui.wrap_row import WrapRow
 
 LOG_KEEP = 30
 
@@ -338,8 +340,7 @@ class BilgePage(Gtk.Box):
     def _status(self) -> Gtk.Widget:
         _ = self._
         card = Gtk.Box(spacing=16)
-        card.get_style_context().add_class("settings-card")
-        card.get_style_context().add_class("bg-status")
+        card.get_style_context().add_class("sw-page-hero")
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         texts.set_valign(Gtk.Align.CENTER)
         if self.found is None:
@@ -466,38 +467,25 @@ class BilgePage(Gtk.Box):
         head.pack_start(about, True, True, 0)
         items = self._items(tab) if tab not in ("recent", "backups") else []
         self.head_check = None
-        # the right-hand columns line up from row to row
-        self.size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-        self.button_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         if tab == "recent":
             # the list only: Clear, like the Dashboard's playtime history
             clear = self._icon_button("user-trash-symbolic", _("bg_recent_clear"), lambda b: self._clear_recent())
             head.pack_end(clear, False, False, 0)
         self.list_box.pack_start(head, False, False, 0)
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        card.get_style_context().add_class("settings-card")
         rows = (self._recent_rows() if tab == "recent" else [self._backup_row(b) for b in self.backups]
                 if tab == "backups" else [self._row(i) for i in items])
         if items:
-            # "all of these" in the checkboxes' own column: plainly this list only
-            head_row = Gtk.Box(spacing=12)
-            head_row.get_style_context().add_class("settings-row")
-            head_row.get_style_context().add_class("bg-list-head")
+            # "all of these": plainly this list only
             self.head_check = Gtk.CheckButton(label=_("bg_select_these").format(n=len(items)))
             self.head_check.set_focus_on_click(False)
+            self.head_check.set_margin_start(2)
             self.head_check_handler = self.head_check.connect(
                 "toggled", lambda b: self._pick_all(items, b.get_active() or b.get_inconsistent()))
-            head_row.pack_start(self.head_check, False, False, 0)
-            rows.insert(0, head_row)
+            self.list_box.pack_start(self.head_check, False, False, 0)
             self._mark_head(items)
-        for n, row in enumerate(rows):
-            if n:
-                sep = Gtk.Box()
-                sep.get_style_context().add_class("settings-row-sep")
-                sep.set_margin_start(16)
-                sep.set_margin_end(16)
-                card.pack_start(sep, False, False, 0)
-            card.pack_start(row, False, False, 0)
+        card = CardGrid()
+        for row in rows:
+            card.put(row, "sw-cell-on" if getattr(row, "picked", False) else None)
         self.list_box.pack_start(card, False, False, 0)
         self.list_box.show_all()
 
@@ -532,50 +520,49 @@ class BilgePage(Gtk.Box):
         size; the folder and the backup behind two small buttons, the
         whole path on the name's tooltip."""
         _ = self._
-        row = Gtk.Box(spacing=12)
-        row.get_style_context().add_class("settings-row")
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        row.picked = str(item.path) in self.picked
+        top = Gtk.Box(spacing=12)
         check = Gtk.CheckButton()
         check.set_valign(Gtk.Align.CENTER)
-        check.set_active(str(item.path) in self.picked)
-        check.connect("toggled", lambda b: self._pick(item, b.get_active()))
+        check.set_active(row.picked)
+
+        def picked(b):
+            ctx = row.get_style_context()
+            (ctx.add_class if b.get_active() else ctx.remove_class)("sw-cell-on")
+            self._pick(item, b.get_active())
+        check.connect("toggled", picked)
         self.row_checks[item] = check
-        row.pack_start(check, False, False, 0)
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        texts.set_valign(Gtk.Align.CENTER)
-        top = Gtk.Box(spacing=8)
+        top.pack_start(check, False, False, 0)
         name = Gtk.Label(label=self._name(item), xalign=0)
         name.set_ellipsize(Pango.EllipsizeMode.END)
-        name.get_style_context().add_class("settings-row-title")
+        name.get_style_context().add_class("sw-tile-name")
         name.set_tooltip_text(str(item.path))
-        top.pack_start(name, False, False, 0)
-        if item.kind == "prefix":
-            top.pack_start(self._pill(item.launcher, "bg-pill-quiet"), False, False, 0)
-        if item.saves:
-            top.pack_start(self._pill(_("bg_pill_player"), "bg-pill-warn", "triangle-alert-symbolic"),
-                           False, False, 0)
-            if str(item.path) in self._backed_up():
-                top.pack_start(self._pill(_("bg_pill_backed"), "bg-pill-ok", "object-select-symbolic"),
-                               False, False, 0)
-        texts.pack_start(top, False, False, 0)
-        meta = Gtk.Label(label=_("bg_changed").format(date=_date(item.changed)), xalign=0)
-        meta.get_style_context().add_class("settings-row-sub")
-        texts.pack_start(meta, False, False, 0)
-        row.pack_start(texts, True, True, 0)
-        # left to right: Back up, the size, the folder
-        row.pack_end(self._icon_button("folder-symbolic", _("bg_open_folder"),
-                                       lambda b: self.app._show_folder(item.path, self.sw.dialog)), False, False, 0)
+        top.pack_start(name, True, True, 0)
         size = Gtk.Label(label=format_bytes(max(item.size, 0)), xalign=1)
         size.get_style_context().add_class("bg-size")
-        size.set_valign(Gtk.Align.CENTER)
-        self.size_group.add_widget(size)
-        row.pack_end(size, False, False, 0)
+        top.pack_end(size, False, False, 0)
+        row.pack_start(top, False, False, 0)
+        pills = WrapRow(spacing=6)
+        if item.kind == "prefix":
+            pills.pack_start(self._pill(item.launcher, "bg-pill-quiet"))
         if item.saves:
-            backup = self._icon_button("document-save-symbolic", _("bg_backup"),
-                                       lambda b: self._backup(item, b), label=_("bg_backup"))
-        else:
-            backup = Gtk.Box()          # keeps the column: the sizes stay in one line
-        self.button_group.add_widget(backup)
-        row.pack_end(backup, False, False, 0)
+            pills.pack_start(self._pill(_("bg_pill_player"), "bg-pill-warn", "triangle-alert-symbolic"))
+            if str(item.path) in self._backed_up():
+                pills.pack_start(self._pill(_("bg_pill_backed"), "bg-pill-ok", "object-select-symbolic"))
+        if pills.get_children():
+            row.pack_start(pills, False, False, 0)
+        low = Gtk.Box(spacing=8)
+        meta = Gtk.Label(label=_("bg_changed").format(date=_date(item.changed)), xalign=0)
+        meta.set_ellipsize(Pango.EllipsizeMode.END)
+        meta.get_style_context().add_class("settings-row-sub")
+        low.pack_start(meta, True, True, 0)
+        low.pack_end(self._icon_button("folder-symbolic", _("bg_open_folder"),
+                                       lambda b: self.app._show_folder(item.path, self.sw.dialog)), False, False, 0)
+        if item.saves:
+            low.pack_end(self._icon_button("document-save-symbolic", _("bg_backup"),
+                                           lambda b: self._backup(item, b), label=_("bg_backup")), False, False, 0)
+        row.pack_end(low, False, False, 0)
         return row
 
     def _files(self, n: int) -> str:
@@ -827,7 +814,9 @@ class BilgePage(Gtk.Box):
 
     def _backup_row(self, backup: bilge.Backup) -> Gtk.Widget:
         _ = self._
-        row = Gtk.Box(spacing=12)
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        acts = Gtk.Box(spacing=8)
+        acts.set_halign(Gtk.Align.END)
         row.get_style_context().add_class("settings-row")
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         texts.set_valign(Gtk.Align.CENTER)
@@ -848,19 +837,20 @@ class BilgePage(Gtk.Box):
         meta.get_style_context().add_class("settings-row-sub")
         texts.pack_start(meta, False, False, 0)
         row.pack_start(texts, True, True, 0)
-        row.pack_end(self._icon_button("user-trash-symbolic", _("bg_delete_backup"),
+        acts.pack_end(self._icon_button("user-trash-symbolic", _("bg_delete_backup"),
                                        lambda b: self._delete_backup(backup)), False, False, 0)
         restore = self.app._dialog_button(_("bg_restore"), "accent")
         restore.set_valign(Gtk.Align.CENTER)
         restore.connect("clicked", lambda *_a: self._restore(backup))
-        row.pack_end(restore, False, False, 0)
+        acts.pack_end(restore, False, False, 0)
         if backup.undos:
             undo = self.app._dialog_button(_("bg_undo_restore"), "ghost")
             undo.set_valign(Gtk.Align.CENTER)
             undo.connect("clicked", lambda *_a: self._undo(backup))
-            row.pack_end(undo, False, False, 0)
-        row.pack_end(self._icon_button("folder-symbolic", _("bg_open_folder"),
+            acts.pack_end(undo, False, False, 0)
+        acts.pack_end(self._icon_button("folder-symbolic", _("bg_open_folder"),
                                        lambda b: self.app._show_folder(backup.path, self.sw.dialog)), False, False, 0)
+        row.pack_end(acts, False, False, 0)
         return row
 
     def _why(self, error: Exception) -> str:

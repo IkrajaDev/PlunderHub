@@ -229,7 +229,8 @@ class HeroicLaunchStage:
 
 _LINE = re.compile(r"^\(\d\d:\d\d:\d\d\) \[\w+\]:\s+(\[\w+\]:)?\s*(.*)$")
 # "Progress for <title>: 41.25%/123.45MB/00:01:23 Down: 12.3MB/s / Disk: 20.1MB/s"
-_PROGRESS = re.compile(r":\s*([\d.]+)%(?:/([\d.]+\s*[KMGT]?i?B))?(?:/(\d[\d:]*))?(?:\s+Down:\s*([\d.]+)\s*MB/s)?")
+# (Heroic 3.0 leaves the MB off the size)
+_PROGRESS = re.compile(r":\s*([\d.]+)%(?:/([\d.]+(?:\s*[KMGT]?i?B)?)(?=/))?(?:/(\d[\d:]*))?(?:\s+Down:\s*([\d.]+)\s*MB/s)?")
 
 
 class HeroicLaunch:
@@ -290,6 +291,8 @@ class HeroicLaunch:
                 if found is not None:
                     stage.progress = f"{float(found.group(1)):.0f}%"
                     stage.downloaded = (found.group(2) or "").replace(" ", "")
+                    if stage.downloaded and stage.downloaded[-1].isdigit():
+                        stage.downloaded += "MB"
                     stage.speed = found.group(4) or ""
                     stage.eta = found.group(3) or ""
             elif app_name and source == "[DownloadManager]:" and re.match(

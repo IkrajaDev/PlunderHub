@@ -53,7 +53,7 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-from plunderhub.core.update_check import GITHUB_REPO
+from plunderhub.core.update_check import GitHubLimit, release_source
 from plunderhub.logging_setup import logger
 
 METHOD_PACMAN = "pacman"
@@ -101,10 +101,12 @@ _PKEXEC_NOT_AUTHORIZED = 127
 class UpdateError(Exception):
     """A failed update. `key` is an i18n string key for the user-facing
     reason; `detail` is the raw output/exception behind it, shown in the
-    dialog's details pane rather than in the headline."""
+    dialog's details pane rather than in the headline; `values` fill the
+    reason's {placeholders}."""
 
-    def __init__(self, key: str, detail: str = ""):
+    def __init__(self, key: str, detail: str = "", **values):
         super().__init__(detail or key)
+        self.values = values
         self.key = key
         self.detail = detail
 
@@ -312,24 +314,18 @@ class Updater:
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
 
-    def _source_url(self) -> Tuple[str, Optional[str]]:
-        """Where the release's source comes from, and its sha256 when
-        GitHub gives one: the tarball attached to the release
-        (plunderhub-X.Y.Z.tar.gz, since 1.0.2 - its downloads are counted),
-        else GitHub's own archive of the tag (older releases, or the API
-        can't be reached / its hourly limit is used up)."""
-        from plunderhub.core.utils import http_get_json
-        archive_url = f"https://github.com/{GITHUB_REPO}/archive/refs/tags/{self.tag}.tar.gz"
-        version = self.tag[1:] if self.tag.startswith("v") else self.tag
-        data = http_get_json(f"https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{self.tag}",
-                             {"Accept": "application/vnd.github+json"}, timeout=10)
-        assets = data.get("assets") if isinstance(data, dict) else None
-        for asset in assets or []:
-            if asset.get("name") == asset_name(version) and asset.get("browser_download_url"):
-                digest = str(asset.get("digest") or "")
-                return asset["browser_download_url"], (digest[7:].lower() if digest.startswith("sha256:")
-                                                        else None)
-        return archive_url, None
+    def _source_url(self) -> Tuple[str, str]:
+        """The release's source tarball and its sha256, as GitHub lists
+        them. Never without a checksum: then the update stops here."""
+        try:
+            found, answered = release_source(self.tag)
+        except GitHubLimit as e:
+            raise UpdateError("update_check_limited_text", str(e), time=e.until)
+        if not answered:
+            raise UpdateError("update_error_download", "GitHub didn't answer, so there is no checksum to verify with")
+        if found is None:
+            raise UpdateError("update_error_no_checksum", f"No source tarball with a sha256 in release {self.tag}")
+        return found
 
     def _download_and_extract(self, workdir: Path) -> Path:
         url, sha256 = self._source_url()
@@ -354,12 +350,11 @@ class Updater:
         except Exception as e:
             raise UpdateError("update_error_download", str(e))
         self._on_log(f"Downloaded {_format_size(archive.stat().st_size)}")
-        if sha256:
-            found = _sha256(archive)
-            if found != sha256:
-                raise UpdateError("update_error_download",
-                                  f"The download's checksum doesn't match GitHub's ({found} != {sha256})")
-            self._on_log("Checksum OK (sha256, as GitHub lists it)")
+        found = _sha256(archive)
+        if found != sha256:
+            raise UpdateError("update_error_download",
+                              f"The download's checksum doesn't match GitHub's ({found} != {sha256})")
+        self._on_log("Checksum OK (sha256, as GitHub lists it)")
 
         extract_dir = workdir / "source"
         extract_dir.mkdir()
@@ -472,12 +467,6 @@ class Updater:
         if cmd[0] == "pkexec" and code in (_PKEXEC_DISMISSED, _PKEXEC_NOT_AUTHORIZED):
             raise UpdateError("update_error_auth", "\n".join(tail))
         raise UpdateError(error_key, f"exit code {code}\n" + "\n".join(tail))
-
-
-def asset_name(version: str) -> str:
-    """The source tarball attached to a release (PlunderHubTools/
-    make_release_asset.sh makes it from the tag)."""
-    return f"plunderhub-{version}.tar.gz"
 
 
 def _sha256(path: Path) -> str:

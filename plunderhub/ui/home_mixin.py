@@ -62,6 +62,8 @@ _DIALOG_TONES = {
 }
 STAR_RGB = (0xe3 / 255, 0xb3 / 255, 0x41 / 255)
 HERO_HEIGHT = 300
+CARD_RADIUS = 12                # covers_mixin._COVER_CORNER_RADIUS
+CARD_GAP = 22                   # between the cards, both ways
 LIST_COLUMN_WIDTH = 980
 
 
@@ -170,7 +172,7 @@ def _paint_name_plate(cr, widget, title: str, meta: Optional[str], w: float, h: 
     left (under the launcher badge) and meta - the playtime - below.
     Nothing moves on hover: the name sits above the play button, and
     meta always leaves it room."""
-    _rounded(cr, 0, 0, w, h, 8)
+    _rounded(cr, 0, 0, w, h, CARD_RADIUS)
     cr.save()
     cr.clip()
     _title_gradient(cr, title, w, h, alpha)
@@ -368,7 +370,28 @@ def _paint_grid_shadows(holder, cr) -> bool:
     return False
 
 
+def _paint_rest_shadows(holder, cr, flow):
+    """The resting cards' shadows - only those in the area asked for."""
+    places = getattr(flow, "_card_places", None)
+    if places is None:
+        places = flow._card_places = []
+        for child in flow.get_children():
+            deco = getattr(child.get_child(), "deco", None)
+            at = deco.translate_coordinates(flow, 0, 0) if deco is not None and child.get_visible() else None
+            if at is not None and deco.get_allocated_width() > 1:
+                places.append((*at, deco.get_allocated_width(), deco.get_allocated_height()))
+    ox, oy = flow.translate_coordinates(holder, 0, 0)
+    x0, y0, x1, y1 = cr.clip_extents()
+    for x, y, w, h in places:
+        x, y = x + ox, y + oy
+        if x - 40 < x1 and x + w + 40 > x0 and y - 40 < y1 and y + h + 40 > y0:
+            shadow, pad = _rest_shadow(w, h)
+            cr.set_source_surface(shadow, x - pad, y - pad)
+            cr.paint()
+
+
 def _paint_flow_shadows(holder, cr, flow):
+    _paint_rest_shadows(holder, cr, flow)
     # only the cards that rose (the holder is drawn again under every
     # bubble that moves over it)
     for card in list(flow._lifted_cards):
@@ -381,7 +404,7 @@ def _paint_flow_shadows(holder, cr, flow):
         if coords is None or w <= 0 or h <= 0:
             flow._lifted_cards.discard(card)        # gone from the grid
             continue
-        shadow, pad = _card_shadow(w, h, _accent_rgb(holder))
+        shadow, pad = _card_shadow(w, h, card.own_colour())
         cr.set_source_surface(shadow, coords[0] - pad, coords[1] - pad - lift)
         cr.paint_with_alpha(min(1.0, card._lift))
 
@@ -389,7 +412,68 @@ def _paint_flow_shadows(holder, cr, flow):
 def _card_shadow(w: int, h: int, accent: Tuple[float, float, float]) -> Tuple[cairo.ImageSurface, int]:
     """The lifted card's shadow and glow - the box-shadow it used to have,
     0 16px 30px black 55% and 0 0 24px of the accent at 30%."""
-    return _soft_shadow(w, h, 8, ((24, 0, (*accent, 0.30)), (30, 16, (0, 0, 0, 0.55))))
+    return _soft_shadow(w, h, CARD_RADIUS, ((26, 0, (*accent, 0.60)), (30, 16, (0, 0, 0, 0.55))))
+
+
+def _rest_shadow(w: int, h: int) -> Tuple[cairo.ImageSurface, int]:
+    """Under every card, lifted or not: it lies over the water, not in it."""
+    return _soft_shadow(w, h, CARD_RADIUS, ((22, 7, (0, 0, 0, 0.42)),))
+
+
+def _brass_corner(cr, size: float, down: int, alpha: float):
+    """A chest's fitting on the top left corner (the others: the same,
+    mirrored; down = -1 on the bottom ones, so all are lit from above):
+    a band along both edges, each arm ending in a point, with rivets."""
+    band, r = size * 0.17, CARD_RADIUS
+
+    def arm_shape():
+        cr.new_path()
+        cr.move_to(0, size)
+        cr.line_to(0, r)
+        cr.arc(r, r, r, math.pi, 1.5 * math.pi)
+        cr.line_to(size, 0)
+        cr.line_to(size - band * 0.9, band)                  # the arm's slanted end
+        cr.line_to(band + r * 0.7, band)
+        cr.curve_to(band + r * 0.7, band + r * 0.4, band + r * 0.4, band + r * 0.7, band, band + r * 0.7)
+        cr.line_to(band, size - band * 0.9)
+        cr.close_path()
+    g = cairo.LinearGradient(0, 0 if down > 0 else size, 0, size if down > 0 else 0)
+    for at, rgb in ((0, (0.98, 0.86, 0.56)), (0.35, (0.80, 0.60, 0.29)), (1, (0.53, 0.36, 0.15))):
+        g.add_color_stop_rgba(at, *rgb, alpha)
+    arm_shape()
+    cr.set_source(g)
+    cr.fill_preserve()
+    cr.set_source_rgba(0.16, 0.09, 0.03, 0.75 * alpha)
+    cr.set_line_width(1)
+    cr.stroke()
+    for x, y in ((r * 0.72, r * 0.72), (size * 0.66, band / 2), (band / 2, size * 0.66)):
+        dot = max(1.2, band * 0.24)
+        cr.arc(x, y, dot, 0, 2 * math.pi)
+        cr.set_source_rgba(0.24, 0.14, 0.05, 0.9 * alpha)
+        cr.fill()
+        cr.arc(x - dot * 0.25, y - down * dot * 0.35, dot * 0.45, 0, 2 * math.pi)
+        cr.set_source_rgba(1, 0.93, 0.72, 0.9 * alpha)
+        cr.fill()
+
+
+def _own_colour(pixbuf, fallback):
+    """A picture's own colour: its liveliest, not its average (that's brown for nearly all of them)."""
+    if pixbuf is None:
+        return fallback
+    small = pixbuf.scale_simple(10, 12, GdkPixbuf.InterpType.BILINEAR)
+    n, stride, data = small.get_n_channels(), small.get_rowstride(), small.get_pixels()
+    total, out = 0.0, [0.0, 0.0, 0.0]
+    for y in range(12):
+        for x in range(10):
+            c = [v / 255 for v in data[y * stride + x * n:y * stride + x * n + 3]]
+            weight = ((max(c) - min(c)) * max(c)) ** 2 + 1e-5
+            total += weight
+            out = [o + v * weight for o, v in zip(out, c)]
+    out = [o / total for o in out]
+    if max(out) - min(out) < 0.06:
+        return fallback             # a grey picture
+    k = 0.92 / max(out)             # as bright as a light has to be
+    return tuple(round(min(1.0, o * k), 2) for o in out)
 
 
 # a list row's lift (the CSS ease-out its margins moved by) and shadow
@@ -501,7 +585,7 @@ class GameCard(Gtk.Box):
         overlay.set_halign(Gtk.Align.CENTER)
         overlay.set_valign(Gtk.Align.START)
         if app.show_covers:
-            base = app._create_cover_image(game, (cover_w, cover_h))
+            base = self._cover = app._create_cover_image(game, (cover_w, cover_h))
         else:
             # A windowless box, not a DrawingArea: a child with a GdkWindow
             # of its own can end up above the button's input window and
@@ -588,6 +672,15 @@ class GameCard(Gtk.Box):
         x, y = self.banner_btn.get_pointer()
         alloc = self.banner_btn.get_allocation()
         return 0 <= x < alloc.width and -self.LIFT_PX <= y < alloc.height + self.LIFT_PX
+
+    def own_colour(self) -> Tuple[float, float, float]:
+        """The cover's own colour: its light when it's pointed at."""
+        image = getattr(self, "_cover", None)
+        pb = image.get_pixbuf() if image is not None and image.get_storage_type() == Gtk.ImageType.PIXBUF else None
+        known = getattr(self, "_own", None)
+        if known is None or known[0] is not pb and pb is not None:
+            known = self._own = (pb, _own_colour(pb, _accent_rgb(self)))
+        return known[1]
 
     def _set_hover(self, target: float):
         if target != self._target:
@@ -678,7 +771,7 @@ class GameCard(Gtk.Box):
         w, h = self.deco.get_allocated_width(), self.deco.get_allocated_height()
         if coords and w > 0 and h > 0:
             ox, oy = coords
-            pad = _card_shadow(w, h, _accent_rgb(btn))[1]
+            pad = _card_shadow(w, h, self.own_colour())[1]
             _queue_area(btn, ox - pad, oy - pad - self.LIFT_PX * 1.3, w + 2 * pad, h + 2 * pad + self.LIFT_PX * 1.3)
             # the shadow is painted under the grid (_shadow_under_grid): its
             # holder is asked too - the toplevel's area alone didn't reach it
@@ -728,7 +821,7 @@ class GameCard(Gtk.Box):
         ox, oy = coords if coords else (0, 0)
         w, h = self.deco.get_allocated_width(), self.deco.get_allocated_height()
         if w > 0 and h > 0 and not self._shadow_under_grid():
-            shadow, pad = _card_shadow(w, h, _accent_rgb(widget))
+            shadow, pad = _card_shadow(w, h, self.own_colour())
             cr.set_source_surface(shadow, ox - pad, oy - pad - lift)
             cr.paint_with_alpha(min(1.0, self._lift))
         cr.translate(0, -lift)
@@ -859,7 +952,7 @@ class GameCard(Gtk.Box):
         hv = self.hover
         phase = self._phase()
         accent = _accent_rgb(widget)
-        _rounded(cr, 0, 0, w, h, 8)
+        _rounded(cr, 0, 0, w, h, CARD_RADIUS)
         cr.clip()
 
         if phase == "running":
@@ -875,6 +968,8 @@ class GameCard(Gtk.Box):
 
         self._paint_static_layer(widget, cr, w, h, phase, accent)
         self._paint_proton_hint(cr, accent)
+        if hv > 0.02 and phase != "running":
+            self._paint_light(cr, w, h, hv)
 
         if hv > 0.02 and not app.selection_mode and phase != "launching":
             # in the middle of the cover
@@ -975,10 +1070,31 @@ class GameCard(Gtk.Box):
             cr.reset_clip()
             cr.set_source_rgba(*accent, 1)
             cr.set_line_width(3)
-            _rounded(cr, 1.5, 1.5, w - 3, h - 3, 8)
+            _rounded(cr, 1.5, 1.5, w - 3, h - 3, CARD_RADIUS - 1.5)
             cr.stroke()
         return False
 
+
+    def _paint_light(self, cr, w: int, h: int, hv: float):
+        """Pointed at: a thin edge in the cover's own colour, and a
+        treasure chest's brass fittings sliding onto its corners."""
+        edge = tuple(0.25 + 0.75 * v for v in self.own_colour())
+        g = cairo.LinearGradient(0, 0, 0, h)
+        g.add_color_stop_rgba(0, *edge, 0.95 * hv)
+        g.add_color_stop_rgba(1, *edge, 0.45 * hv)
+        cr.new_path()
+        cr.set_source(g)
+        cr.set_line_width(2)
+        _rounded(cr, 1, 1, w - 2, h - 2, CARD_RADIUS - 1)
+        cr.stroke()
+        size = max(22.0, min(40.0, w * 0.12))
+        off = (1 - hv) * size
+        for x, y, sx, sy in ((0, 0, 1, 1), (w, 0, -1, 1), (0, h, 1, -1), (w, h, -1, -1)):
+            cr.save()
+            cr.translate(x - sx * off, y - sy * off)
+            cr.scale(sx, sy)
+            _brass_corner(cr, size, sy, hv)
+            cr.restore()
 
     def _card_marks(self):
         """The marks this card shows: [(kind, Mark or protondb.Rating)]."""
@@ -1155,7 +1271,14 @@ class GameCard(Gtk.Box):
             logo = 2 * round(min(max(22 * scale, 20), 36, w / 8) / 2)
             logo_x = round(pad)
             text_x = logo_x + logo + round(7 * scale)
-            layout = _pango_layout(cr, widget, title, w - pad - text_x, title_pt, True, lines=3) if title else None
+            # The anti-cheat's shield at the end of the name's line, over the playtime: in the
+            # row of the marks it took the rating's name its place (12-29).
+            shield = next((m for m in marks if isinstance(m[1], card_marks.anticheat.Entry)), None) if title else None
+            shield_h = logo * 0.86
+            if shield is not None:
+                marks = [m for m in marks if m is not shield]
+            layout = _pango_layout(cr, widget, title, w - pad - text_x - (shield_h + gap if shield else 0), title_pt, True,
+                                   lines=3) if title else None
             # without the name the logo starts the line of the marks
             row_x = logo_x if layout is not None else text_x
 
@@ -1211,6 +1334,10 @@ class GameCard(Gtk.Box):
                 cr.move_to(w - pad - meta_w if beside else text_x, meta_y)
                 PangoCairo.show_layout(cr, meta_layout)
             self._mark_places = row.draw(cr, row_x, line_y + (line_h - row.height) / 2, accent)
+            if shield is not None:
+                x = w - pad - shield_h * 0.43
+                card_marks.draw_shield(cr, x, logo_y, shield_h, shield[1].verdict)
+                self._mark_places.append((x - shield_h / 2, logo_y - shield_h / 2, shield_h, shield_h, *shield))
         elif not app.show_covers and marks:
             # beside the logo, over the plate's name; the star and the menu keep the corner
             # (at their widest they reach under it, as there's no more room on a small card)
@@ -1435,8 +1562,8 @@ class HomeMixin:
         # As wide as the nav rows under it, the same 8 px in from both
         # sides - its hover no longer runs into the sidebar's edge.
         brand.set_halign(Gtk.Align.START)
-        brand_btn.set_margin_top(10)
-        brand_btn.set_margin_bottom(6)
+        brand_btn.set_margin_top(6)
+        brand_btn.set_margin_bottom(4)
         brand_btn.set_margin_start(8)
         brand_btn.set_margin_end(8)
         brand_btn.connect("clicked", lambda *_: self._show_welcome())
@@ -1498,12 +1625,15 @@ class HomeMixin:
         self.home_nav_launchers.connect("row-selected", self._on_home_nav_selected, self.home_nav_main)
 
         # with room: Shipwright & co. at the foot of the rows, as ever
-        nav.pack_start(Gtk.Box(), True, True, 0)
+        wheel = Gtk.Box()
+        wheel.connect("draw", self._draw_family_wheel)
+        nav.pack_start(wheel, True, True, 0)
         # while a Proton build downloads (ui/proton_page.py)
         from plunderhub.ui import proton_page
         from plunderhub.ui.proton_hints import ProtonHints
         self.proton_hints = ProtonHints(self)
         self.rating_marks = card_marks.RatingMarks(self)
+        self.anticheat_marks = card_marks.AntiCheatMarks(self)
         self.fsr4_marks = card_marks.Fsr4Marks(self)
         self.dlss_marks = card_marks.DlssMarks(self)
         self.hdr_marks = card_marks.HdrMarks(self)
@@ -1545,7 +1675,7 @@ class HomeMixin:
                 ("dashboard", "spyglass-symbolic", "dashboard_title", lambda: self.show_dashboard()),
                 ("console", "input-gaming-symbolic", "console_mode_tooltip", lambda: self._toggle_console_mode()),
                 ("settings", "helm-symbolic", "options", lambda: self.show_options())):
-            row = self._home_nav_row(key, self._icon_image_at_size(icon, 18), text_key, with_count=False,
+            row = self._home_nav_row(key, self._icon_image_at_size(icon, 18), text_key,
                                      extra=self._shipwright_badges if key == "shipwright" else None)
             self._home_bottom_actions[row] = action
             bottom.add(row)
@@ -1553,15 +1683,38 @@ class HomeMixin:
         # a quiet look for updates, inspection problems and the Recommended kit, once settled in
         GLib.timeout_add_seconds(40, self._check_shipwright_attention)
         self.home_nav_bottom = bottom
-        bottom.set_margin_bottom(8)
+        bottom.set_margin_bottom(0)
+        bottom.get_style_context().add_class("home-nav-foot")
         nav.pack_start(bottom, False, False, 0)
         # a focused row (keyboard, controller) scrolled into sight
         for box in (self.home_nav_main, self.home_nav_launchers, bottom):
             box.set_adjustment(nav_scroll.get_vadjustment())
-        side.set_margin_bottom(4)
         side.connect("size-allocate", lambda *_a: self._fit_sidebar())
         self.home_sidebar = side
         return side
+
+    def _draw_family_wheel(self, widget, cr) -> bool:
+        """In the sidebar's empty middle, where there is one: the Plunder
+        family's ship's wheel, faint, in the theme's own colour."""
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        size = int(min(w * 0.60, h - 40))
+        if size < 80:
+            return False
+        scale = widget.get_scale_factor()
+        if getattr(self, "_wheel_made", None) != (size, scale):
+            from plunderhub.ui.animated_hero import argb_surface
+            path = Path(__file__).resolve().parent.parent / "assets" / "plunder-wheel.png"
+            try:
+                mark = argb_surface(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), size * scale, size * scale, True))
+                mark.set_device_scale(scale, scale)
+            except Exception as e:
+                logger.debug(f"No wheel for the sidebar: {e}")
+                mark = None
+            self._wheel_mark, self._wheel_made = mark, (size, scale)
+        if self._wheel_mark is not None:
+            cr.set_source_rgba(*_accent_rgb(widget), 0.24)
+            cr.mask_surface(self._wheel_mark, (w - size) / 2, (h - size) / 2)
+        return False
 
     # --- Shipwright: opening it, and the badge on its sidebar row -------------------
 
@@ -1859,7 +2012,7 @@ class HomeMixin:
             self._release_card_after_dialog(row)
 
     def _home_nav_row(self, key: str, icon: Gtk.Widget, text_key: Optional[str], text: Optional[str] = None,
-                      with_count: bool = True, indent: bool = False,
+                      indent: bool = False,
                       extra: Optional[Gtk.Widget] = None) -> Gtk.ListBoxRow:
         row = Gtk.ListBoxRow()
         row.home_key = key
@@ -1873,9 +2026,6 @@ class HomeMixin:
         box.pack_start(label, False, False, 0)
         if text_key:
             self._home_nav_text_labels[key] = (label, text_key)
-        if with_count:
-            # right after the name, small - it belongs to it
-            box.pack_start(self._home_count_label(key), False, False, 0)
         if extra is not None:
             box.pack_end(extra, False, False, 0)
         row.add(box)
@@ -1886,9 +2036,17 @@ class HomeMixin:
     LAUNCHER_ACTIONS_GRACE = 0.4
 
     def _home_count_label(self, key: str) -> Gtk.Label:
+        """How many there are, beside a page's heading (not in the sidebar).
+        Kept up to date under its key ("map", "dock", "bounty")."""
         count = Gtk.Label()
-        count.set_valign(Gtk.Align.BASELINE)
+        count.set_valign(Gtk.Align.CENTER)
         count.get_style_context().add_class("home-count")
+
+        def pill(label, *_):        # nothing to count: no empty pill
+            ctx, some = label.get_style_context(), bool(label.get_text())
+            if ctx.has_class("home-count-some") != some:
+                (ctx.add_class if some else ctx.remove_class)("home-count-some")
+        count.connect("notify::label", pill)
         self._apply_tabular_figures(count)
         self._home_count_labels[key] = count
         return count
@@ -1914,7 +2072,6 @@ class HomeMixin:
         label.set_valign(Gtk.Align.BASELINE)
         name_line = Gtk.Box(spacing=12)  # the gap of the other rows' counts
         name_line.pack_start(label, False, False, 0)
-        name_line.pack_start(self._home_count_label(row.home_key), False, False, 0)
         names.pack_start(name_line, False, False, 0)
         if running:
             # on the name's line, after its games: the sidebar has the room
@@ -2138,6 +2295,8 @@ class HomeMixin:
         counts["dock"] = len([u for u in dock.view.queue if dock.view.downloads.get(u, {}).get("state") != "done"]) \
             if dock is not None else 0
         for key, label in self._home_count_labels.items():
+            if key == "shown":
+                continue        # the library's: set with the games it counts
             n = counts.get(key, 0)
             label.set_text(str(n) if n else "")
 
@@ -2399,6 +2558,7 @@ class HomeMixin:
         drag = _ShrinkingBar()
         drag.get_style_context().add_class("home-topbar")
         drag.connect("button-press-event", self._on_home_topbar_press)
+        drag.connect("draw", self.draw_sea)
         bar = Gtk.Box(spacing=8)
         bar.set_margin_top(12)
         bar.set_margin_bottom(8)
@@ -2458,8 +2618,9 @@ class HomeMixin:
         self.report_bug_btn.connect("clicked", lambda b: self._show_bug_report(b))
         report_pill = Gtk.Box()
         report_pill.get_style_context().add_class("home-toolbar")
+        report_pill.get_style_context().add_class("home-quiet")
         report_pill.set_valign(Gtk.Align.CENTER)
-        report_pill.set_margin_end(6)
+        report_pill.set_margin_end(0)
         report_pill.pack_start(self.report_bug_btn, False, False, 0)
         bar.pack_end(report_pill, False, False, 0)
 
@@ -2473,8 +2634,9 @@ class HomeMixin:
         self.kofi_btn = kofi_btn
         kofi_pill = Gtk.Box()
         kofi_pill.get_style_context().add_class("home-toolbar")
+        kofi_pill.get_style_context().add_class("home-quiet")
         kofi_pill.set_valign(Gtk.Align.CENTER)
-        kofi_pill.set_margin_end(6)
+        kofi_pill.set_margin_end(0)
         kofi_pill.pack_start(kofi_btn, False, False, 0)
         bar.pack_end(kofi_pill, False, False, 0)
 
@@ -2609,6 +2771,9 @@ class HomeMixin:
         if width <= 0:
             return
         if not self.get_mapped():
+            # about to open narrower than the screen (as it was left): the full bar would hold it wide
+            opens = self.get_default_size()[0]
+            width = min(width, opens) if opens > 0 else width
             self._set_compact_topbar(self._COMPACT_LEVELS if width < self._COMPACT_BELOW * self._text_factor() else 0)
             return
         self._fit_topbar(force=True)
@@ -3518,9 +3683,10 @@ class HomeMixin:
             chip.get_style_context().add_class("sw-chip")
             inner = Gtk.Box(spacing=7)
             inner.pack_start(Gtk.Label(label=text), False, False, 0)
-            count = Gtk.Label(label=str(n))
-            count.get_style_context().add_class("home-chip-count")
-            inner.pack_start(count, False, False, 0)
+            if key != "l:Heroic":       # all of them: the heading says how many
+                count = Gtk.Label(label=str(n))
+                count.get_style_context().add_class("home-chip-count")
+                inner.pack_start(count, False, False, 0)
             chip.add(inner)
             chip.set_focus_on_click(False)
             chip.set_active(self.home_nav == key)
@@ -3645,7 +3811,8 @@ class HomeMixin:
             self._finish_home_render()
             return
 
-        cover_w, cover_h = self.cover_size, int(self.cover_size * 4 / 3)
+        self._grid_cover, self._grid_columns = (None, 30) if self.card_view_mode == "list" else self._fit_grid()
+        cover_w, cover_h = self._card_size()
 
         if self.reorder_mode:
             self._render_reorder_view(cover_h)
@@ -3661,15 +3828,18 @@ class HomeMixin:
             if recent:
                 self.content.pack_start(self._build_home_hero(recent[0]), False, False, 0)
 
-        heading = self._home_section_heading(self._home_nav_title())
-        chips = self._home_store_chips()
-        if chips is not None:
-            heading.pack_start(chips, False, False, 0)
         # the stores' own launchers under the games, in a row of their own
         harbors = [] if self.search_entry.get_text().strip() or self.home_nav == "harbors" else \
             [g for g in games if g.store_platform == "store-launcher"]
         if harbors:
             games = [g for g in games if g.store_platform != "store-launcher"]
+        # one of Heroic's stores: the heading is Heroic's, the store's number is on its chip
+        total = sum(1 for g in self._home_all_visible_games() if g.launcher == "Heroic") \
+            if self.home_nav.startswith("s:") else len(games)
+        heading = self._home_section_heading(self._home_nav_title(), total)
+        chips = self._home_store_chips()
+        if chips is not None:
+            heading.pack_start(chips, False, False, 0)
         if not games and not harbors:
             self.content.pack_start(heading, False, False, 0)
             self.content.pack_start(self._build_home_empty(), False, False, 30)
@@ -3694,7 +3864,7 @@ class HomeMixin:
             column.pack_start(rows_box, False, False, 0)
             self._nav_groups.append({"launcher_widget": None, "container": rows_box, "is_grid": False})
             if harbors:
-                column.pack_start(self._home_section_heading(self._("section_harbors")), False, False, 0)
+                column.pack_start(self._home_section_heading(self._("section_harbors"), len(harbors)), False, False, 0)
                 harbor_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
                 for game in harbors:
                     row = self._build_home_list_row(game)
@@ -3705,6 +3875,7 @@ class HomeMixin:
             self.content.pack_start(column, False, False, 0)
         else:
             self.content.pack_start(heading, False, False, 0)
+            # the whole library's number, not the search's: the size stays while typing
             flow = self._home_flow()
             if not self.search_entry.get_text().strip():
                 # games being installed from the Treasure Map, first
@@ -3717,7 +3888,7 @@ class HomeMixin:
             self.content.pack_start(flow, False, False, 0)
             self._nav_groups.append({"launcher_widget": None, "container": flow, "is_grid": True})
             if harbors:
-                self.content.pack_start(self._home_section_heading(self._("section_harbors")), False, False, 0)
+                self.content.pack_start(self._home_section_heading(self._("section_harbors"), len(harbors)), False, False, 0)
                 harbor_flow = self._home_flow()
                 for game in harbors:
                     card = GameCard(self, game, cover_w, cover_h)
@@ -3811,7 +3982,7 @@ class HomeMixin:
         grids = [grid]
         self.content.pack_start(holder, False, False, 0)
         if harbors:
-            self.content.pack_start(self._home_section_heading(self._("section_harbors")), False, False, 0)
+            self.content.pack_start(self._home_section_heading(self._("section_harbors"), len(harbors)), False, False, 0)
             harbor_grid, harbor_holder = make_grid(harbors)
             grids.append(harbor_grid)
             self.content.pack_start(harbor_holder, False, False, 0)
@@ -3850,19 +4021,83 @@ class HomeMixin:
         flow.set_selection_mode(Gtk.SelectionMode.NONE)
         flow.set_max_children_per_line(30)
         flow.set_min_children_per_line(1)
-        flow.set_column_spacing(18)
-        flow.set_row_spacing(14)
+        flow.set_column_spacing(CARD_GAP)
+        flow.set_row_spacing(CARD_GAP - 10)         # and the 10 px a card rises into
         flow.set_homogeneous(True)
         flow.set_valign(Gtk.Align.START)
+        flow.set_halign(Gtk.Align.START)            # the cards' edges on the banner's
+        flow.set_max_children_per_line(self._grid_columns)
+        flow.connect("size-allocate", lambda f, _a: setattr(f, "_card_places", None))
+
+        def holder_known(f, _old):
+            holder = f.get_parent()
+            if holder is None:
+                return
+            flows = getattr(holder, "_card_shadow_flows", None)
+            if flows is None:
+                flows = holder._card_shadow_flows = set()
+                holder.connect("draw", _paint_grid_shadows)
+            if f not in flows:
+                flows.add(f)
+                f._lifted_cards = set()
+        flow.connect("parent-set", holder_known)
         return flow
 
-    def _home_section_heading(self, title: str) -> Gtk.Box:
+    _grid_columns = 30
+    _grid_cover: Optional[int] = None
+    _grid_wait: Optional[int] = None
+
+    def _card_size(self) -> Tuple[int, int]:
+        """The covers' size in the grid now."""
+        size = self._grid_cover or self.cover_size
+        return size, int(size * 4 / 3)
+
+    def _fit_grid(self) -> Tuple[int, int]:
+        """(cover width, columns): as near the size picked in Settings as
+        whole columns allow, so that the row ends where the banner does.
+        The window's width alone decides: the same on every page, the
+        Treasure Map's too, however many games there are."""
+        room = self.main_overlay.get_allocated_width()      # the scroller's own, also while a page covers it
+        if room <= 1:
+            room = (self.get_allocated_width() if self.get_allocated_width() > 1 else self.get_default_size()[0]) - 305
+        room -= self.content.get_margin_start() + self.content.get_margin_end()
+        want = self.cover_size
+
+        def width(n):
+            return (room - CARD_GAP * (n - 1)) // n
+        n = min(range(1, 31), key=lambda n: abs(math.log(max(1, width(n)) / want)))
+        return max(120, width(n)), n
+
+    def _grid_room_changed(self, *_a):
+        """Another width: the cards get their size for it once it stays."""
+        if self._grid_wait is not None:
+            GLib.source_remove(self._grid_wait)
+            self._grid_wait = None
+        if self.card_view_mode == "list" or not self._grid_cover:
+            return
+        if self._fit_grid() == (self._grid_cover, self._grid_columns):
+            return
+
+        def fit():
+            self._grid_wait = None
+            if self.reorder_mode or getattr(self, "console_mode_active", False):
+                return False
+            if self._grid_cover and self._fit_grid() != (self._grid_cover, self._grid_columns):
+                self._render_launchers()
+            return False
+        self._grid_wait = GLib.timeout_add(180, fit)
+
+    def _home_section_heading(self, title: str, count: int = 0) -> Gtk.Box:
         outer = Gtk.Box(spacing=12)
         outer.set_margin_top(14)
         outer.set_margin_bottom(2)
         label = Gtk.Label(label=title, xalign=0)
         label.get_style_context().add_class("home-section")
         outer.pack_start(label, False, False, 0)
+        if count:
+            shown = self._home_count_label("shown")
+            shown.set_text(str(count))
+            outer.pack_start(shown, False, False, 0)
         return outer
 
     def _build_home_hero(self, game: GameItem) -> Gtk.Widget:
@@ -3997,6 +4232,9 @@ class HomeMixin:
             if widget is not None:
                 text.pack_start(widget, False, False, 0)
         overlay.add_overlay(text)
+        # the text has a window of its own, which took the clicks beside its
+        # buttons and gave them to nobody: no menu over the title (12-29)
+        overlay.set_overlay_pass_through(text, True)
         # right-click: the game's menu, as on its card
         box = Gtk.EventBox()
         box.set_visible_window(False)
@@ -4195,6 +4433,19 @@ class HomeMixin:
             except Exception as e:
                 logger.debug(f"Couldn't check hero animation for {uid}: {e}")
         GLib.idle_add(self._home_hero_done, key, pb, moving)
+
+    def _draw_hero_shadow(self, content, cr) -> bool:
+        """Under the banner, as under the cards."""
+        area = getattr(self, "_home_hero_area", None)
+        if area is None or not area.get_mapped():
+            return False
+        at = area.translate_coordinates(content, 0, 0)
+        w, h = area.get_allocated_width(), area.get_allocated_height()
+        if at is not None and w > 1 and h > 1:
+            shadow, pad = _soft_shadow(w, h, 18, ((24, 8, (0, 0, 0, 0.42)),))
+            cr.set_source_surface(shadow, at[0] - pad, at[1] - pad)
+            cr.paint()
+        return False
 
     def _home_hero_done(self, key, pb, moving) -> bool:
         if getattr(self, "_home_hero_wanted", None) != key:

@@ -17,6 +17,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 
+import json
 import os
 import re
 import shutil
@@ -142,6 +143,39 @@ def bottles_library_path() -> Optional[Path]:
 def faugus_games_path() -> Optional[Path]:
     base = _first_existing_data_dir(FAUGUS_DATA_DIR_CANDIDATES, "games.json")
     return (base / "games.json") if base else None
+
+
+def faugus_config_dir(games_path: Path) -> Path:
+    """Faugus' config folder (config.json, its stores' own files) for this games.json."""
+    parts = games_path.parts
+    if ".var" in parts and "data" in parts:
+        # Flatpak: ~/.var/app/<id>/data/... -> ~/.var/app/<id>/config/...
+        return Path(*parts[:parts.index("data")]) / "config" / "faugus-launcher"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "faugus-launcher"
+
+
+# Faugus 2.6 and newer install games from the stores themselves, without the
+# store's launcher: the entry's field with the store's id, and the list of what's
+# installed in Faugus' config folder. "path" is only that id again, not a file.
+FAUGUS_STORES: Dict[str, str] = {"epic_app": "legendary", "gog_app": "gog", "bnet_app": "battlenet", "steam_app": ""}
+
+
+def faugus_store_of(entry: dict) -> Optional[Tuple[str, str]]:
+    """(field, the store's id) of a game Faugus installs itself, else None."""
+    return next(((f, str(entry[f])) for f in FAUGUS_STORES if entry.get(f)), None)
+
+
+def faugus_store_dir(games_path: Path, field: str, app: str) -> Optional[str]:
+    """Where Faugus installed that game; None when it isn't installed."""
+    if not FAUGUS_STORES.get(field):
+        return None
+    try:
+        data = json.loads((faugus_config_dir(games_path) / FAUGUS_STORES[field] / "installed.json")
+                          .read_text(encoding="utf-8"))
+        path = str(data[app]["install_path"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return path if os.path.isdir(path) else None
 
 
 def faugus_umu_path() -> Optional[Path]:

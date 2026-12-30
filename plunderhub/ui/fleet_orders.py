@@ -66,6 +66,9 @@ FIELDS = {
     "dlss": ("dlss",) + _attr("dlss"),
     "dlss_indicator": ("dlss_indicator",) + _attr("dlss_indicator"),
     "proton_log": ("proton_log",) + _attr("proton_log"),
+    "xinput_async": ("xinput_async",) + _attr("xinput_async"),
+    "cnc_ddraw": ("cnc_ddraw",) + _attr("cnc_ddraw"),
+    "low_latency": ("low_latency",) + _attr("low_latency"),
     "battleye": ("battleye",) + _attr("battleye"),
     "eac": ("eac",) + _attr("eac"),
     "args": ("args",) + _attr("args"),
@@ -136,7 +139,8 @@ class FleetOrdersPage(Gtk.Box):
         self._ = sw.app._
         self.set_margin_start(28)
         self.set_margin_end(28)
-        self.set_margin_bottom(18)
+        self.set_margin_top(16)
+        self.set_margin_bottom(14)
         self.games = []
         self.opts: Dict[str, lo.LaunchOptions] = {}
         for g in self.app._home_all_visible_games():
@@ -171,6 +175,7 @@ class FleetOrdersPage(Gtk.Box):
         self.template = min(self.games, key=lambda g: (len(lo.backend_for(g).unsupported(g)),
                                                        g.launcher == "Steam", g.title.lower()))
         self.scroller = self._tab_panel()
+        self.pack_start(self._head(), False, False, 0)
         self.pack_start(self.scroller, True, True, 0)
         self.pack_start(self._bar(), False, False, 0)
         self._blank()
@@ -197,7 +202,7 @@ class FleetOrdersPage(Gtk.Box):
             if name in tab.chip_buttons:     # one game's own
                 tab.chip_buttons[name].set_no_show_all(True)
                 tab.chip_buttons[name].hide()
-        hide = [getattr(tab, "hint_strip", None), tab.ui.get("fleet_card")]
+        hide = [getattr(tab, "hint_strip", None), tab.ui.get("fleet_card"), _ancestor(tab.ui["recommended"], "gp-card")]
         if "target_exe" in tab.ui:
             hide.append(_ancestor(tab.ui["target_exe"], "gp-card"))
         for w in hide:
@@ -219,12 +224,62 @@ class FleetOrdersPage(Gtk.Box):
             self.rows[field] = row
         self.available = set(self.rows)
         self._watch(tab.ui)
+        room = self.sw.deck.get_allocated_width()
+        for name in ("general", "gamescope"):
+            self._side_by_side(tab.stack.get_child_by_name(name), 3 if room >= 1350 else 2 if room >= 1000 else 1)
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.set_overlay_scrolling(False)
         scroller.get_style_context().add_class("settings-scroll")
         scroller.add(tab)
         return scroller
+
+    @staticmethod
+    def _side_by_side(column, n: int):
+        """The form's cards in n columns: most of it in sight at once."""
+        if n < 2 or not isinstance(column, Gtk.Box):
+            return
+        cards = [c for c in column.get_children() if not c.get_no_show_all()]
+        n = min(n, len(cards))
+        if n < 2:
+            return
+        beside = Gtk.Box(spacing=14, homogeneous=True)
+        sides = [Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14) for _n in range(n)]
+        for side in sides:
+            beside.pack_start(side, True, True, 0)
+        filled = [0] * n
+        for card in cards:
+            column.remove(card)
+            i = filled.index(min(filled))
+            sides[i].pack_start(card, False, False, 0)
+            filled[i] += 1 + len(card.get_children())
+        column.pack_start(beside, False, False, 0)
+
+    def _head(self) -> Gtk.Widget:
+        """One line over the form, and staying there: its parts, whose orders
+        these are, and Recommended."""
+        tab, head = self.tab, Gtk.Box(spacing=14)
+        chips = next(c for c in tab.get_children() if isinstance(c, WrapRow))
+        tab.remove(chips)
+        chips.set_valign(Gtk.Align.CENTER)
+        head.pack_start(chips, True, True, 0)
+        button = tab.ui["recommended"]
+        button.get_parent().remove(button)      # its card is hidden with the rest (_tab_panel)
+        head.pack_end(button, False, False, 0)
+        games = Gtk.Box(spacing=6)
+        games.set_valign(Gtk.Align.CENTER)
+        for g in self.games[:6]:
+            image = self._game_image(g, 26)
+            image.set_tooltip_text(g.title)
+            games.pack_start(image, False, False, 0)
+        if len(self.games) > 6:
+            more = Gtk.Label(label=f"+{len(self.games) - 6}")
+            more.get_style_context().add_class("settings-row-sub")
+            games.pack_start(more, False, False, 0)
+        if self.sw.deck.get_allocated_width() < 1000:
+            return head
+        head.pack_end(games, False, False, 0)
+        return head
 
     # --- Proton: one list for every launcher, by the build's name ---------------------------
     @staticmethod
@@ -391,12 +446,14 @@ class FleetOrdersPage(Gtk.Box):
     # --- the bar ----------------------------------------------------------------------------
     def _bar(self) -> Gtk.Widget:
         _ = self._
-        bar = Gtk.Box(spacing=10)
+        small = self.sw.deck.get_allocated_width() < 1000
+        bar = Gtk.Box(spacing=6 if small else 10, orientation=Gtk.Orientation.VERTICAL if small else Gtk.Orientation.HORIZONTAL)
         bar.get_style_context().add_class("fo-bar")
         self.summary = Gtk.Label(xalign=0)
-        self.summary.set_line_wrap(True)
-        self.summary.set_lines(3)
-        self.summary.set_max_width_chars(24)        # the buttons' line first; it fills what's left
+        if not small:           # there one line, over the buttons
+            self.summary.set_line_wrap(True)
+            self.summary.set_lines(3)
+        self.summary.set_max_width_chars(44)        # the buttons' line first; it fills what's left
         self.summary.set_ellipsize(Pango.EllipsizeMode.END)
         self.summary.get_style_context().add_class("fo-strong")
         bar.pack_start(self.summary, True, True, 0)

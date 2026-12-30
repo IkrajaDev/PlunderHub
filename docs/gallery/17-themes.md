@@ -1,9 +1,9 @@
 <h2 align="center">15 themes</h2>
 
 <p align="center">
-  <a href="16-settings-appearance.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 22 / 23 &nbsp;·&nbsp;
-  <a href="18-report-bug.md"><b>Next →</b></a>
+  <a href="04-console-mode.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 6 / 23 &nbsp;·&nbsp;
+  <a href="25-shipwright-shelf.md"><b>Next →</b></a>
 </p>
 
 <p align="center">
