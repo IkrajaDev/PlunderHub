@@ -344,9 +344,12 @@ class Scanner:
         seen = set()
         for lib, steam_invocation in libraries.items():
             steamapps = lib / "steamapps"
-            if not steamapps.exists():
+            try:
+                manifests = list(steamapps.glob("appmanifest_*.acf")) if steamapps.exists() else []
+            except OSError as e:            # a failing or locked drive: the other libraries' games still show
+                logger.warning(f"Steam library {lib} can't be read: {e}")
                 continue
-            for manifest in steamapps.glob("appmanifest_*.acf"):
+            for manifest in manifests:
                 data = parse_appmanifest(manifest)
                 if not data:
                     continue
@@ -436,7 +439,7 @@ class Scanner:
                     or item.get("name")
                     or item.get("display_name")
                 )
-                if not title and "install_path" in item:
+                if not title and isinstance(item.get("install_path"), str):
                     title = Path(item["install_path"]).name
                 if not title:
                     title = str(game_id)
@@ -663,20 +666,25 @@ class Scanner:
                 libraries.update(steam_library_paths(root))
             for lib in libraries:
                 steamapps = lib / "steamapps"
-                if steamapps.exists():
-                    paths.extend(steamapps.glob("appmanifest_*.acf"))
+                try:
+                    if steamapps.exists():
+                        paths.extend(steamapps.glob("appmanifest_*.acf"))
+                except OSError:
+                    continue
             return paths
         if name == "Heroic":
             return heroic_roots()
         if name == "Faugus":
             path = faugus_games_path()
-            return [path, *faugus_config_dir(path).glob("*/installed.json")] if path else []
+            # config.json: the default runner the games' commands carry
+            return [path, faugus_config_dir(path) / "config.json",
+                    *faugus_config_dir(path).glob("*/installed.json")] if path else []
         if name == "Lutris":
             path = lutris_db_path()
             return [path] if path else []
         if name == "Bottles":
             path = bottles_library_path()
-            return [path] if path else []
+            return [path, path.parent / "data.yml"] if path else []
         return None
 
     def scan_all(self):
@@ -694,7 +702,11 @@ class Scanner:
                 launcher_list.append({"name": ldef.name, "cmd": cmd, "games": []})
                 continue
 
-            source_paths = self._source_paths_for(ldef.name)
+            try:
+                source_paths = self._source_paths_for(ldef.name)
+            except Exception as e:          # no shortcut then: read anew
+                logger.warning(f"{ldef.name}: its files can't be listed: {e}")
+                source_paths = None
             sig = mtime_signature(source_paths) if source_paths is not None else None
             games: Optional[List[GameItem]] = None
 

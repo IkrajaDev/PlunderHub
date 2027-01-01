@@ -534,6 +534,9 @@ msgstr "to the Trash"
 msgid "bg_in_use"
 msgstr "The game is running. Close it first, then restore."
 
+msgid "bg_installed_again"
+msgstr "its game is installed again"
+
 msgid "bg_kind_cache"
 msgstr "shader cache"
 
@@ -2353,7 +2356,7 @@ msgid "lo_new_apply_restart"
 msgstr "Apply & restart"
 
 msgid "lo_new_auto_sub"
-msgstr "On: new games get them without asking. Off: PlunderHub asks you."
+msgstr "On: new games get them and Proton-GE Latest without asking. Off: PlunderHub asks you."
 
 msgid "lo_new_auto_title"
 msgstr "Recommended launch options for new games"

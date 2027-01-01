@@ -706,6 +706,10 @@ msgstr "в корзину"
 msgid "bg_in_use"
 msgstr "Игра запущена. Сначала закрой её, потом восстанавливай."
 
+#. English: its game is installed again
+msgid "bg_installed_again"
+msgstr "его игра снова установлена"
+
 #. English: shader cache
 msgid "bg_kind_cache"
 msgstr "кэш шейдеров"
@@ -3130,9 +3134,9 @@ msgstr "Применить"
 msgid "lo_new_apply_restart"
 msgstr "Применить и перезапустить"
 
-#. English: On: new games get them without asking. Off: PlunderHub asks you.
+#. English: On: new games get them and Proton-GE Latest without asking. Off: PlunderHub asks you.
 msgid "lo_new_auto_sub"
-msgstr "Включено: новые игры получают их без вопроса. Выключено: PlunderHub спросит."
+msgstr "Включено: новые игры получают их и Proton-GE Latest без вопроса. Выключено: PlunderHub спросит."
 
 #. English: Recommended launch options for new games
 msgid "lo_new_auto_title"

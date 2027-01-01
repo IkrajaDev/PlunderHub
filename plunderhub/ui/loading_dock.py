@@ -858,9 +858,13 @@ class LoadingDock(Gtk.ScrolledWindow):
 
     def _steam_action(self, fn, *args):
         def work():
-            fn(*args)
-            time.sleep(0.6)
-            state = steam_cef.downloads()
+            state = None
+            try:
+                fn(*args)
+                time.sleep(0.6)
+                state = steam_cef.downloads()
+            except Exception as e:
+                logger.warning(f"Loading Dock: Steam didn't take it: {e}")
             GLib.idle_add(lambda: self._got_steam(state) and False)
         threading.Thread(target=work, name="plunderhub-steam-control", daemon=True).start()
 
@@ -912,8 +916,12 @@ class LoadingDock(Gtk.ScrolledWindow):
             want_state = bool(self._steam_uids())
 
             def work():
-                port = steam_cef.available()
-                state = steam_cef.downloads() if port and want_state else None
+                port, state = False, None
+                try:
+                    port = steam_cef.available()
+                    state = steam_cef.downloads() if port and want_state else None
+                except Exception as e:          # else it was never asked again
+                    logger.debug(f"Loading Dock: Steam's state not read: {e}")
                 GLib.idle_add(lambda: self._got_steam(state, port) and False)
             threading.Thread(target=work, name="plunderhub-steam-state", daemon=True).start()
         elif not steam_cef.enabled():

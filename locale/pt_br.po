@@ -706,6 +706,10 @@ msgstr "para a lixeira"
 msgid "bg_in_use"
 msgstr "O jogo está aberto. Fecha-o primeiro e depois restaura."
 
+#. English: its game is installed again
+msgid "bg_installed_again"
+msgstr "o jogo está instalado de novo"
+
 #. English: shader cache
 msgid "bg_kind_cache"
 msgstr "cache de shaders"
@@ -3130,9 +3134,9 @@ msgstr "Aplicar"
 msgid "lo_new_apply_restart"
 msgstr "Aplicar e reiniciar"
 
-#. English: On: new games get them without asking. Off: PlunderHub asks you.
+#. English: On: new games get them and Proton-GE Latest without asking. Off: PlunderHub asks you.
 msgid "lo_new_auto_sub"
-msgstr "Ligado: novos jogos as recebem sem perguntar. Desligado: o PlunderHub pergunta."
+msgstr "Ligado: novos jogos as recebem, com o Proton-GE Latest, sem perguntar. Desligado: o PlunderHub pergunta."
 
 #. English: Recommended launch options for new games
 msgid "lo_new_auto_title"

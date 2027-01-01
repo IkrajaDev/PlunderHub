@@ -1088,15 +1088,19 @@ class ProtonPage(Gtk.Box):
 
 def latest_choice(game) -> str:
     """Proton-GE Latest's id in the game's Proton list - "" when it isn't
-    downloaded, the game runs natively or is already on it."""
+    downloaded, the game is already on it or is better left on its Linux
+    version (SteamBackend.stays_native)."""
     from plunderhub.core import proton_store
     latest = proton_store.FAMILIES["ge"].latest_name
-    if proton_store.find(latest) is None:
-        return ""
     entry = _game_proton(game)
-    if entry is None or entry.native:
+    if entry is None:
+        return ""
+    if entry.native and entry.backend.stays_native(entry.backend._appid(game), game.title):
         return ""
     target = next((i for i, label in entry.choices if _proton_name(i if "/" in i else label) == latest), "")
+    # another tool's Latest (Faugus, ProtonPlus) is as good as ours
+    if target and proton_store.find(latest) is None and not _on_disk(target, latest):
+        return ""
     return "" if target == entry.choice else target
 
 

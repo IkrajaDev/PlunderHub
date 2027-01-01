@@ -180,6 +180,7 @@ def apply_answer(game: GameItem, ctx: Context, use_recommended: bool, proton: Op
         after = copy.deepcopy(before)
         if proton:
             after.proton = proton       # first: some options depend on it
+            after.native = False
         if use_recommended:
             if hdr_detect.shows_hdr():
                 hdr_games.look_up(game)

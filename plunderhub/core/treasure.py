@@ -1044,6 +1044,33 @@ def _game_tool(appid: str) -> str:
     return str(default.get("name")) if isinstance(default, dict) and default.get("name") else ""
 
 
+def steam_linux_version(appid: str) -> bool:
+    """Whether the game also has a Linux version (Steam's app info, read already)."""
+    common = (_STEAM_INFO.get(int(appid)) or {}).get("common") or {}
+    return "linux" in str(common.get("oslist") or "").lower().split(",")
+
+
+def steam_native_first(appid: str, title: str) -> bool:
+    """What its card starts on: the Linux version or Proton."""
+    from plunderhub.core.launch_options import SteamBackend
+    backend = SteamBackend()
+    try:
+        if backend._mapped_tool(backend._compat_mapping(), str(appid)):
+            return False            # a Proton picked for it before
+    except (OSError, ValueError):
+        pass
+    return backend.stays_native(appid, title, (_STEAM_INFO.get(int(appid)) or {}).get("common") or {})
+
+
+def steam_set_native(appid: str, native: bool) -> None:
+    """Written before the install (Steam closed); on a failure Steam picks as always."""
+    from plunderhub.core.launch_options import SteamBackend
+    try:
+        SteamBackend().set_before_install(str(appid), native)
+    except Exception as e:  # noqa: BLE001 - the game is installed anyway
+        logger.warning(f"Treasure Map: couldn't set what {appid} runs on: {e}")
+
+
 def steam_missing_tools(appid: str) -> List[int]:
     """The Steam tools (runtimes, Valve's Protons) the game needs that
     aren't installed, the ones they need first."""
@@ -1116,6 +1143,35 @@ def steam_queue_install(appid: str, library: str, disabled_dlcs: Optional[List[s
     return True, ""
 
 
+def _told(fn):
+    """(False, why) instead of an exception: a worker that died left its card on "Removing" for an hour."""
+    import functools
+
+    @functools.wraps(fn)
+    def safe(*args, **kw):
+        try:
+            return fn(*args, **kw)
+        except Exception as e:  # noqa: BLE001 - said to the player
+            logger.exception(f"Treasure Map: {fn.__name__}")
+            return False, str(e) or e.__class__.__name__
+    return safe
+
+
+def _shares_folder(steamapps: Path, acf: Path, installdir: str) -> str:
+    """Another installed Steam game in the same folder (Counter-Strike, Day of Defeat... all live in Half-Life's):
+    its name, "" when none."""
+    for other in steamapps.glob("appmanifest_*.acf"):
+        if other == acf:
+            continue
+        text = other.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r'"installdir"\s+"([^"]*)"', text)
+        if m and m.group(1).lower() == installdir.lower():
+            name = re.search(r'"name"\s+"([^"]*)"', text)
+            return name.group(1) if name else other.name
+    return ""
+
+
+@_told
 def steam_remove_files(appid: str) -> Tuple[bool, str]:
     """Uninstalls appid the way Steam leaves it: its folder, manifest,
     download leftovers, shader cache and workshop items. Its Proton prefix
@@ -1132,7 +1188,10 @@ def steam_remove_files(appid: str) -> Tuple[bool, str]:
         installdir = m.group(1) if m else ""
         if installdir and "/" not in installdir and installdir not in (".", ".."):
             folder = steamapps / "common" / installdir
-            if folder.is_dir() and not folder.is_symlink():
+            other = _shares_folder(steamapps, acf, installdir)
+            if other:                       # only Steam knows which file is whose: the folder stays for the other game
+                logger.info(f"Treasure Map: {folder} is {other}'s too - its files stay")
+            elif folder.is_dir() and not folder.is_symlink():
                 shutil.rmtree(folder, ignore_errors=True)
                 if folder.exists():
                     return False, f"couldn't remove {folder}"
@@ -1452,6 +1511,7 @@ def _remove_shortcuts(title: str, app_name: str):
                 pass
 
 
+@_told
 def heroic_uninstall(store: str, app_name: str, title: str) -> Tuple[bool, str]:
     """Uninstalls one Heroic game the way Heroic does, prefix and settings
     kept. Blocks (minutes for a big game): call it from a worker thread.
@@ -1581,9 +1641,20 @@ def _usable_wine(w) -> Dict:
     return {}
 
 
+def latest_wine(versions: List[Dict]) -> Dict:
+    """Proton-GE Latest among these builds, {} when it isn't downloaded."""
+    from plunderhub.core.proton_store import FAMILIES
+    name = FAMILIES["ge"].latest_name
+    return next((v for v in versions if v.get("type") == "proton" and v.get("bin")
+                 and name in (Path(str(v["bin"])).parent.name, v.get("name"))), {})
+
+
 def preferred_wine(versions: List[Dict]) -> Dict:
-    """The build to offer when Heroic has no usable default: a Proton
-    named ...Latest (Heroic's own Proton-GE Latest), else the first."""
+    """The build to offer first: Proton-GE Latest, else another Proton
+    named ...Latest, else the first."""
+    latest = latest_wine(versions)
+    if latest:
+        return latest
     for v in versions:
         if v.get("type") == "proton" and "latest" in str(v.get("name", "")).lower():
             return v
@@ -1732,7 +1803,7 @@ def _run_tool(cmd: List[str], env: Dict, on_progress, on_proc) -> Tuple[bool, st
     import subprocess
     try:
         proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, bufsize=1, start_new_session=True)
+                                text=True, errors="replace", bufsize=1, start_new_session=True)
     except OSError as e:
         return False, str(e)
     if on_proc:
@@ -1765,6 +1836,7 @@ def _run_tool(cmd: List[str], env: Dict, on_progress, on_proc) -> Tuple[bool, st
     return True, ""
 
 
+@_told
 def heroic_install(store: str, app_name: str, title: str, base_path: str, prefix: str, wine: Dict,
                    on_progress=None, on_proc=None, lang: str = "en-US",
                    dlcs: Optional[List[str]] = None) -> Tuple[bool, str]:
@@ -1831,7 +1903,11 @@ def heroic_install(store: str, app_name: str, title: str, base_path: str, prefix
         with held(path):            # an uninstall's worker may rewrite it meanwhile
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+            except FileNotFoundError:
+                data = {}
+            except ValueError:              # damaged: kept aside - the other games' entries may still be had from it
+                shutil.copy2(path, path.with_name(f"{path.name}.damaged-{time.strftime('%Y%m%d-%H%M%S')}"))
+                logger.warning(f"Treasure Map: {path} was damaged - a copy is kept beside it")
                 data = {}
             if not isinstance(data, dict):
                 data = {}

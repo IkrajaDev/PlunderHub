@@ -80,7 +80,7 @@ from plunderhub.core.steam_heroic import (
 )
 from plunderhub.core.utils import (
     HEADERS, GameProcessMatch, find_game_pids, format_bytes, http_get_json, is_game_process_running,
-    process_start_time, run, split_minutes_by_day,
+    process_start_time, run, split_minutes_by_day, steady,
 )
 from plunderhub.core.update_check import (
     CHECK_EVERY_S, CHECK_OPENED_S, GitHubLimit, fetch_latest_release_tag, is_newer_version, look_due,
@@ -530,8 +530,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         GLib.timeout_add_seconds(60, self._sync_store_games)
         if self.settings.get("bilge_waiting"):
             GLib.timeout_add_seconds(20, self._bilge_check_waiting)
-        GLib.timeout_add(1000, self._poll_running_games)
-        GLib.timeout_add(1000, self._poll_running_launchers)
+        GLib.timeout_add(1000, steady(self._poll_running_games))
+        GLib.timeout_add(1000, steady(self._poll_running_launchers))
 
         self.main_overlay = Gtk.Overlay()
         self.main_overlay.add(self.bubble_canvas)
@@ -4191,7 +4191,12 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
 
         def work():
             why = ""
-            for choice in self.save_location_choices(game):
+            try:
+                choices = self.save_location_choices(game)
+            except Exception as e:
+                logger.warning(f"{game.title}'s saves weren't backed up: {e}")
+                choices, why = [], "error"
+            for choice in choices:
                 try:
                     auto_back_up_saves(uid, game.title, choice.locations, choice.variant)
                 except BlockingIOError as e:
@@ -5007,9 +5012,12 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         for day, minutes in per_day.items():
             day_entry = self.playtime_history.setdefault(day, {})
             day_entry[uid] = day_entry.get(uid, 0) + minutes
-        save_playtime_history(self.playtime_history)
         self.playtime[uid] = self.playtime.get(uid, 0) + sum(per_day.values())
-        save_playtime(self.playtime)
+        try:
+            save_playtime_history(self.playtime_history)
+            save_playtime(self.playtime)
+        except OSError as e:            # a full disk: counted here, written with the next one
+            logger.warning(f"Couldn't save the playtime: {e}")
 
     def _process_group_members(self, pgid: int) -> List[int]:
         members: List[int] = []
@@ -7404,7 +7412,11 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self._detector_gen = gen = getattr(self, "_detector_gen", 0) + 1
 
         def set_detector_targets(games=list(all_games)):
-            targets = build_targets(games)
+            try:
+                targets = build_targets(games)
+            except Exception as e:      # the ones known before stay watched
+                logger.warning(f"Which processes are the games' wasn't worked out: {e}")
+                return
             if gen == self._detector_gen:
                 self._running_detector.set_targets(targets)
         threading.Thread(target=set_detector_targets, name="plunderhub-detector-targets", daemon=True).start()

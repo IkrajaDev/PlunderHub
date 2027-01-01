@@ -47,6 +47,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import cairo
 
+from plunderhub.core.utils import steady
 from plunderhub.logging_setup import logger
 from plunderhub.perf_guard import allow_hover_relayout
 from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib, Gtk, Pango, logical_size, pixbuf_surface, ui_scale
@@ -1169,6 +1170,8 @@ class GameCard:
             # with Steam open its own install window asks (start_steam_install):
             # the picks give way to a line saying so - followed while the card is up
             self.steam_opts = self._steam_options()
+            self.steam_opts.show_all()          # its rows: show_all passes over it below
+            self.steam_opts.hide()
             self.steam_opts.set_no_show_all(True)
             body.pack_start(self.steam_opts, False, False, 0)
             self.steam_note = Gtk.Label(label=app._("tm_steam_open_note"), xalign=0)
@@ -1254,8 +1257,6 @@ class GameCard:
             self._steam_open = running
             self.steam_note.set_visible(running)
             self.steam_opts.set_visible(not running)
-            if self.steam_opts.get_visible():
-                self.steam_opts.show_all()
             self._show_dlc_slot()
         return True
 
@@ -1274,7 +1275,9 @@ class GameCard:
         app = self.app
         d = hold_data.heroic_defaults(self.game.title)
         versions = hold_data.heroic_wine_versions()
-        default_wine = d["wine"] or hold_data.preferred_wine(versions)
+        # a downloaded Proton-GE Latest before Heroic's own default: that one is often an old build, or plain
+        # Wine, nobody picked (user 01-01: Latest was there, another one was selected)
+        default_wine = hold_data.latest_wine(versions) or d["wine"] or hold_data.preferred_wine(versions)
         if default_wine and not any(v.get("name") == default_wine.get("name") for v in versions):
             versions.insert(0, default_wine)
         self.choice = {"path": d["install_path"], "prefix": d["prefix"], "wine": default_wine}
@@ -1380,6 +1383,14 @@ class GameCard:
         if pick is not None:
             combo.set_tooltip_text(pick["path"])
         grid.attach(combo, 1, 0, 1, 1)
+        if hold_data.steam_linux_version(self.game.app_id):
+            self.choice["native"] = hold_data.steam_native_first(self.game.app_id, self.game.title)
+            native = Gtk.CheckButton(label=app._("gp_lo_native"))
+            native.set_tooltip_text(app._("gp_lo_native_sub"))
+            native.set_focus_on_click(False)
+            native.set_active(self.choice["native"])
+            native.connect("toggled", lambda b: self.choice.__setitem__("native", b.get_active()))
+            grid.attach(native, 1, 1, 1, 1)
         return grid
 
     def _fill_dlcs(self, dlcs: List[Dict]):
@@ -2331,7 +2342,7 @@ class TreasureMap(Gtk.Box):
         # games a store launcher in Faugus downloads by itself (storedl:<kind>:<code>), shown in the dock
         self.store_dl_games: Dict[str, object] = {}
         self._store_dl_busy = False
-        GLib.timeout_add_seconds(3, self._poll_store_downloads)
+        GLib.timeout_add_seconds(3, steady(self._poll_store_downloads))
         self.faugus_running: set = set()                   # Faugus games with a program up in their prefix
         self._fg_poll_id: Optional[int] = None
         self._signature = None
@@ -2358,7 +2369,7 @@ class TreasureMap(Gtk.Box):
         and watch them while it's on screen."""
         self.reload()
         if self._watch_id is None:
-            self._watch_id = GLib.timeout_add_seconds(3, self._watch)
+            self._watch_id = GLib.timeout_add_seconds(3, steady(self._watch))
         if not self._gog_dates_asked:
             self._gog_dates_asked = True
             threading.Thread(target=self._gog_dates, daemon=True).start()
@@ -3043,7 +3054,7 @@ class TreasureMap(Gtk.Box):
             except Exception:  # noqa: BLE001 - unreadable appinfo: Steam's own default for them
                 optional = []
             self.start_steam_install(game, card.choice["path"], card.info or {}, disabled_dlcs=off,
-                                     optional_dlcs=optional)
+                                     optional_dlcs=optional, native=card.choice.get("native"))
         elif answer == "dig":
             self.start_download(game)
         elif answer == "sail":
@@ -3142,6 +3153,7 @@ class TreasureMap(Gtk.Box):
         self.queue.append(game.uid)
         self._refresh(keep_scroll=True)                 # up into Aboard
         logger.info(f"Treasure Map: install {game.title}: Heroic's steps -> {choice['path']}")
+        self.app.__dict__.setdefault("_proton_picked", set()).add(str(game.app_id))
         self._own_submit(game.uid, dl, lambda: self._run_heroic_install(game, choice, info, dl))
 
     def _run_heroic_install(self, game: OwnedGame, choice: Dict, info: Dict, dl: Dict):
@@ -3665,7 +3677,8 @@ class TreasureMap(Gtk.Box):
         logger.info("Treasure Map: Steam closed again (it wasn't running before)")
 
     def start_steam_install(self, game: OwnedGame, library: str, info: Dict, disabled_dlcs=None,
-                            optional_dlcs=None):
+                            optional_dlcs=None, native: Optional[bool] = None):
+        """native: for a game that also has a Linux version - that one, or the Windows one with Proton."""
         # not known whether it shows a window (GNOME on Wayland): the gentle way, its own window
         if self.app._launcher_is_running("Steam") and self.app.launcher_windowed("Steam") is not False:
             # Steam is open with its window: not closed and started again for a
@@ -3677,6 +3690,8 @@ class TreasureMap(Gtk.Box):
             return
         if not self._steam_stop_for_work():
             return
+        if native is not None:
+            hold_data.steam_set_native(game.app_id, native)     # first: the tools it needs depend on it
         ok, why = hold_data.steam_queue_install(game.app_id, library, disabled_dlcs, optional_dlcs)
         logger.info(f"Treasure Map: install {game.title}: manifest in {library} ({'ok' if ok else why})")
         if not ok:
@@ -3718,7 +3733,7 @@ class TreasureMap(Gtk.Box):
 
     def _ensure_tick(self):
         if self._tick_id is None:
-            self._tick_id = GLib.timeout_add(1000, self._tick)
+            self._tick_id = GLib.timeout_add(1000, steady(self._tick))
 
     def _tick(self):
         now = time.monotonic()

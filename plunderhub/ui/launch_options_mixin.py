@@ -112,7 +112,10 @@ class LaunchOptionsMixin:
                     # can't be written now stays unknown, for a later scan.
                     ctx = self._lo_context()
                     for game in ask:
-                        if launch_defaults.apply_answer(game, ctx, True, None):
+                        # Proton-GE Latest too, as the question's own picks (not for a game that has its own)
+                        picked = game.uid.startswith("heroic:") and game.uid.split(":", 2)[2] in self.__dict__.get("_proton_picked", ())      # on the Treasure Map's card
+                        latest = "" if picked or game.store_platform == "launcher-game" else latest_choice(game)
+                        if launch_defaults.apply_answer(game, ctx, True, latest or None):
                             after["games"] = sorted(set(after["games"]) | {game.uid})
                     ask = []
                 # a store launcher's game shares its launcher's prefix, and so its Proton

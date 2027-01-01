@@ -3896,6 +3896,7 @@ class _Tile(Gtk.DrawingArea):
                 req = urllib.request.Request(url, headers=HEADERS)
                 try:
                     with urllib.request.urlopen(req, timeout=20) as resp, open(part, "wb") as out:
+                        size = int(resp.headers.get("Content-Length") or 0)
                         while True:
                             chunk = resp.read(1 << 16)
                             if not chunk:
@@ -3903,6 +3904,8 @@ class _Tile(Gtk.DrawingArea):
                             if self.dropped:
                                 return      # its tile is gone: the pool's worker is free again
                             out.write(chunk)
+                    if part.stat().st_size < size:
+                        raise OSError("the connection broke off")
                     part.replace(target)    # only a whole file ever gets the name
                 finally:
                     part.unlink(missing_ok=True)

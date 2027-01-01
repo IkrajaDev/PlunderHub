@@ -628,8 +628,16 @@ def _write_with_backup(path: Path, text: str) -> None:
         shutil.copy2(path, backup)
     except OSError as e:
         logger.warning(f"Couldn't back up {path} before editing it: {e}")
+    path = Path(os.path.realpath(path))         # a linked config (dotfiles) stays a link
     tmp = path.with_name(f".{path.name}.plunderhub-tmp")
-    tmp.write_text(text, encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:     # odd bytes go back as they were
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())                    # a power cut must not leave the launcher an empty file
+    try:
+        shutil.copymode(path, tmp)
+    except OSError:
+        pass
     os.replace(tmp, path)
 
 
@@ -728,6 +736,15 @@ def _steam_builtin_proton_id(dir_name: str) -> Optional[str]:
     return f"proton_{major}" if minor == "0" else f"proton_{major}{minor}"
 
 
+_PROTON_MINORS = {"37": (3, 7), "316": (3, 16), "42": (4, 2), "411": (4, 11), "513": (5, 13), "63": (6, 3)}
+
+
+def _builtin_proton_version(tool: str) -> Tuple[int, int]:
+    """proton_513 -> (5, 13), proton_10 -> (10, 0): as plain numbers 5.13 came out newer than 10."""
+    digits = tool[len("proton_"):]
+    return _PROTON_MINORS.get(digits) or (int(digits), 0)
+
+
 _vdf_cache: Dict[str, Tuple[int, int, dict]] = {}
 _vdf_cache_lock = threading.Lock()
 
@@ -821,6 +838,14 @@ def _save_native_record(record: Dict[str, List[str]]) -> None:
     save_json({k: sorted(set(v), key=int) for k, v in record.items()}, STEAM_NATIVE_FILE)
 
 
+# Online games with a Linux version, known without asking anything: Counter-Strike (2, 1.6, Source, Condition Zero),
+# Team Fortress 2, Dota 2, Dota Underlords, Artifact, Insurgency, War Thunder, Unturned
+_COMPETITIVE = frozenset({"730", "10", "240", "80", "440", "570", "1046930", "583950", "222880", "236390", "304930"})
+_VAC_CATEGORY = "category_8"        # the store page's "Valve Anti-Cheat enabled"
+_SINGLE_CATEGORY = "category_2"     # "Single-player"
+_ONLINE_CATEGORIES = {"category_1", "category_20", "category_36", "category_49"}     # Multi-player, MMO, (Online) PvP
+
+
 class SteamBackend(LaunchOptionsBackend):
     launcher = "Steam"
     anticheat_mode = "steam"     # Steam uses the runtimes on its own
@@ -898,7 +923,7 @@ class SteamBackend(LaunchOptionsBackend):
         if tool:
             return tool
         builtin = [c.id for c in self.proton_choices(None, None) if c.id.startswith("proton_")]
-        numbered = sorted((c for c in builtin if c[len("proton_"):].isdigit()), key=lambda c: int(c[7:]))
+        numbered = sorted((c for c in builtin if c[len("proton_"):].isdigit()), key=_builtin_proton_version)
         return numbered[-1] if numbered else "proton_experimental"
 
     def load(self, game: GameItem) -> LaunchOptions:
@@ -931,7 +956,7 @@ class SteamBackend(LaunchOptionsBackend):
             # before localconfig.vdf is touched: no half-saved change
             raise FileNotFoundError(f"{self._config_vdf()} wasn't found")
         local = self._localconfig()
-        text = local.read_text(encoding="utf-8", errors="ignore")
+        text = local.read_text(encoding="utf-8", errors="surrogateescape")
         current = _vdf_get_ci(parse_vdf_text(text), *_STEAM_APPS_PATH, appid, "LaunchOptions")
         line = keep_raw_line(opts, opts.raw, current if isinstance(current, str) else None)
         if line:
@@ -959,7 +984,7 @@ class SteamBackend(LaunchOptionsBackend):
             if any(tools.values()):
                 raise FileNotFoundError(f"{config} wasn't found")
             return
-        ctext = config.read_text(encoding="utf-8", errors="ignore")
+        ctext = config.read_text(encoding="utf-8", errors="surrogateescape")
         new_ctext = ctext
         for appid, tool in tools.items():
             if tool:
@@ -970,35 +995,49 @@ class SteamBackend(LaunchOptionsBackend):
         if new_ctext != ctext:
             _write_with_backup(config, new_ctext)
 
-    def apply_default_proton(self, appids) -> List[str]:
-        """Sets Steam Play's default Proton for games that also have a Linux
-        version and haven't been handled yet - once each, and only while
-        Steam is closed (it would overwrite config.vdf). Windows-only games
-        need nothing: Steam already runs them with the default Proton.
-        Returns the appids that were switched."""
-        appids = [str(a) for a in appids]
-        if not appids or self.blocking_process_running():
-            return []
+    def stays_native(self, appid: str, title: str = "", common: Optional[Dict] = None) -> bool:
+        """Whether a game with a Linux version is best left on it: picked so by the person, or played online with
+        an anti-cheat and only so (Counter-Strike 2, Dota 2...) - on Proton those don't get into a match, or only the Windows
+        build. Every other one is offered Proton first (user, 01-01)."""
+        appid = str(appid)
+        if appid in _load_native_record()["native"] or appid in _COMPETITIVE:
+            return True
+        if common is None:
+            from plunderhub.core import steam_appinfo
+            try:
+                info = steam_appinfo.read(self._localconfig().parents[3], {int(appid)}).get(int(appid))
+                common = info.get("common") if isinstance(info, dict) else None
+            except (OSError, ValueError, struct.error):
+                common = None
+        category = common.get("category") if isinstance(common, dict) else None
+        if not isinstance(category, dict) or not category or _SINGLE_CATEGORY in category \
+                or not _ONLINE_CATEGORIES & set(category):
+            return False            # Dying Light, SHOGUN 2...: an anti-cheat, but played alone as well
+        if _VAC_CATEGORY in category:
+            return True
+        from plunderhub.core import anticheat
+        entry = anticheat.of(f"steam:{appid}", title)
+        return entry is not None and bool(entry.systems)
+
+    def set_before_install(self, appid: str, native: bool) -> None:
+        """What a game with a Linux version will run on, written before Steam downloads it: Steam takes the
+        Windows or the Linux files by this. A Proton picked for it earlier stays. Steam must be closed."""
+        from plunderhub.core.file_lock import held
+        with held(self._config_vdf()):
+            mapped = self._mapped_tool(self._compat_mapping(), appid)
+            if native or not mapped:
+                self._set_compat_tools_locked({appid: None if native else self._first_proton()})
         record = _load_native_record()
-        handled = set(record["native"]) | set(record["defaulted"])
-        candidates = [a for a in appids if a not in handled]
-        if not candidates:
-            return []
-        try:
-            mapping = self._compat_mapping()
-        except OSError:
-            return []
-        capable = self.native_capable_appids(candidates)
-        switch = [a for a in candidates if a in capable and self._mapped_tool(mapping, a) is None]
-        if switch:
-            tool = self.default_tool()
-            self._set_compat_tools({a: tool for a in switch})
-            logger.info(f"Set {tool} as the default for {len(switch)} Steam game(s) that also have "
-                        f"a Linux version: {', '.join(switch)}")
-        # Already mapped (or Windows-only) ones count as handled, too.
-        record["defaulted"] = sorted(set(record["defaulted"]) | set(candidates), key=int)
+        record["native"] = [a for a in record["native"] if a != appid] + ([appid] if native else [])
+        record["defaulted"] = [a for a in record["defaulted"] if a != appid] + [appid]
         _save_native_record(record)
-        return switch
+
+    def _first_proton(self) -> str:
+        """Proton-GE Latest when it's downloaded, else Steam's default one."""
+        from plunderhub.core.proton_store import FAMILIES
+        latest = FAMILIES["ge"].latest_name
+        found = next((c.id for c in self.proton_choices(None, None) if latest in (c.id, c.label)), None)
+        return found or self.default_tool()
 
     def proton_choices(self, game: GameItem, current: Optional[str]) -> List[ProtonChoice]:
         choices: List[ProtonChoice] = []

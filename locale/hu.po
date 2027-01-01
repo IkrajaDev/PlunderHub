@@ -706,6 +706,10 @@ msgstr "a Kukába"
 msgid "bg_in_use"
 msgstr "A játék fut. Előbb zárd be, utána állítsd vissza."
 
+#. English: its game is installed again
+msgid "bg_installed_again"
+msgstr "a játéka újra telepítve van"
+
 #. English: shader cache
 msgid "bg_kind_cache"
 msgstr "shader cache"
@@ -3130,9 +3134,9 @@ msgstr "Alkalmaz"
 msgid "lo_new_apply_restart"
 msgstr "Alkalmaz és újraindítás"
 
-#. English: On: new games get them without asking. Off: PlunderHub asks you.
+#. English: On: new games get them and Proton-GE Latest without asking. Off: PlunderHub asks you.
 msgid "lo_new_auto_sub"
-msgstr "Bekapcsolva: az új játékok kérdés nélkül megkapják. Kikapcsolva: a PlunderHub megkérdez."
+msgstr "Bekapcsolva: az új játékok ezeket és a Proton-GE Latestet kérdés nélkül megkapják. Kikapcsolva: a PlunderHub megkérdez."
 
 #. English: Recommended launch options for new games
 msgid "lo_new_auto_title"

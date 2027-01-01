@@ -197,7 +197,7 @@ class BackupMixin:
         # in place of a previous, working backup.
         tmp_target = target.with_name(f".{target.name}.partial")
         try:
-            with zipfile.ZipFile(tmp_target, "w", zipfile.ZIP_DEFLATED) as zf:
+            with zipfile.ZipFile(tmp_target, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf:
                 zf.writestr("manifest.json", json.dumps({
                     "backup_schema": BACKUP_SCHEMA_VERSION,
                     "app_version": APP_VERSION,
@@ -361,7 +361,13 @@ class BackupMixin:
                 found.update(f for f in place.glob("plunderhub-backup*.zip") if f.is_file())
             except OSError:
                 pass
-        return sorted(found, key=lambda f: f.stat().st_mtime, reverse=True)[:6]
+        dated = []
+        for f in found:
+            try:
+                dated.append((f.stat().st_mtime, f))
+            except OSError:
+                pass
+        return [f for _when, f in sorted(dated, reverse=True)[:6]]
 
     @staticmethod
     def _peek_backup(path: Path) -> Optional[Tuple[Dict, Dict]]:

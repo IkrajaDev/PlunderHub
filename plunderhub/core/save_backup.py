@@ -158,7 +158,7 @@ def back_up(uid: str, title: str, locations: List[Tuple[str, str]], kind: str = 
         n += 1
     tmp = target.with_suffix(".zip.part")
     try:
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf:     # a save dated 1970
             zf.writestr(_MANIFEST, json.dumps({
                 "uid": uid, "title": title, "created": time.time(), "variant": variant,
                 "locations": [{"name": name, "path": str(folder)} for name, folder in folders],
@@ -310,6 +310,13 @@ def _restore(backup: Path, uid: str, title: str, locations: List[Tuple[str, str]
         manifest = json.loads(zf.read(_MANIFEST))
         targets = {loc["name"]: Path(current.get(loc["name"], loc["path"])) for loc in manifest["locations"]}
         names = zf.namelist()
+        # read through first: the saves there now are only taken away for a whole backup
+        try:
+            broken = zf.testzip()
+        except (zlib.error, EOFError, zipfile.BadZipFile) as e:
+            broken = str(e) or "?"
+        if broken:
+            raise OSError(f"the backup is damaged ({broken}) - the saves were left as they are")
         for member in names:
             if member != _MANIFEST and (".." in Path(member).parts or member.startswith("/")):
                 raise OSError(f"unsafe path in backup: {member}")

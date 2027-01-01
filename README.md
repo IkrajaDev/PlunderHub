@@ -327,7 +327,7 @@
 
 #### Your games and stores
 
-- **Treasure Map**: every game you own on Steam, Epic, GOG and Amazon on one page, installed or not. Install or uninstall one with a click, its DLCs picked along. Right-click an installed game for the same menu as in your library.
+- **Treasure Map**: every game you own on Steam, Epic, GOG and Amazon on one page, installed or not. Install or uninstall one with a click, its DLCs picked along. A Steam game with a Linux version gets Proton unless you tick **Run natively** (online games with an anti-cheat start ticked). Right-click an installed game for the same menu as in your library.
 - **Loading Dock**: every install you start from the Treasure Map, in one place - what's loading now, what's next (in order, move them up and down), what's paused. Each one shows how long it's been going, its top, lowest and average speed and its own speed graph. Heroic installs pause and resume, any can be stopped. Finished installs stay under Aboard with their numbers until you clear the list. It picks up installs that went on while PlunderHub was closed, and says what Steam is busy with while a download stands at 0 %. A game you download inside a store launcher in Faugus (Battle.net, EA app, Epic, GOG Galaxy, Ubisoft Connect, Rockstar, Wargaming) shows up here too, with how far it is and its speed, and gets its card once it's installed.
 - **Steer Steam's downloads**: an opt-in switch in the Loading Dock to pause, resume and reorder Steam's own downloads. Off by default, and it switches itself off once Steam's installs are done.
 - **Harbors**: Battle.net, EA app, Epic, GOG Galaxy, Ubisoft Connect, Rockstar, Amazon and Wargaming get a row of their own under your games, one click away.
@@ -381,9 +381,9 @@
 PlunderHub reads what your launchers already have. Browsing your library changes nothing, and you need no extra account.
 
 - **Games you own but haven't installed:** Steam and Heroic keep a list of them on your PC. Epic, GOG and Amazon come through your Heroic sign-in.
-- **A new game turns up:** PlunderHub asks whether you want the recommended launch options and Proton-GE Latest for it. Steam games with a Linux version run natively unless you pick a Proton.
+- **A new game turns up:** PlunderHub asks whether you want the recommended launch options and Proton-GE Latest for it. That goes for Steam games with a Linux version too, except online games with an anti-cheat such as Counter-Strike 2: those stay native. You can switch any of them between native and Proton in its launch options.
 - **Launch options, installs, uninstalls and cleaning:** only when you ask.
-- **Prefer it automatic?** Settings can apply the recommended options and update Proton-GE without asking. Both are off by default.
+- **Prefer it automatic?** Settings can give new games the recommended options and Proton-GE Latest, and update Proton-GE, without asking. Both are off by default.
 
 Three things happen on their own: Proton versions you've downloaded are linked into your launchers' Proton folders so they can see them, a game set to a Proton that no longer exists moves to Proton-GE Latest (or its launcher's default), and a game you install with a store launcher in Faugus is added to Faugus' list (and leaves it when you uninstall it there).
 
@@ -482,7 +482,7 @@ Other distros (in the PlunderHub folder):
 - **Games inside store launchers** (Faugus): Amazon Games hasn't been tried yet. With Faugus as a Flatpak, PlunderHub can't reach into a running launcher: a Battle.net or Wargaming game opens its launcher, press Play there. Epic and Amazon games are uninstalled in their launcher.
 - **GOG games with GOG Galaxy closed** start straight from their own files (much faster than waiting for Galaxy) - Galaxy's cloud saves sync only for a game started while Galaxy is open.
 - **Read-only systems** (Bazzite, Silverblue): Shipwright installs launchers and tools as Flatpaks. System packages come through your system's own tools.
-- **Installing with Steam**: with Steam's window open, Steam's own install window asks. If you press Cancel there, PlunderHub lets the install go after a minute - Steam doesn't tell. With Steam closed or in the tray, Steam is closed for a moment and started again the way it was. On GNOME PlunderHub can't see whether Steam shows a window, so Steam's own install window always asks there.
+- **Installing with Steam**: with Steam's window open, Steam's own install window asks. If you press Cancel there, PlunderHub lets the install go after a minute - Steam doesn't tell. With Steam closed or in the tray, Steam is closed for a moment and started again the way it was. On GNOME PlunderHub can't see whether Steam shows a window, so Steam's own install window always asks there. That window installs a game's Linux version if it has one. Pick Proton afterwards and Steam downloads the Windows files.
 - **FSR 4** needs an RX 6000, 7000 or 9000 card, a Ryzen AI 9 or AI Max, or a Z2 Extreme or Z2 A handheld, and Proton-GE or Proton-CachyOS. It has only been tried on an RX 9070 so far. A few games hide the file PlunderHub looks for: add `PROTON_FSR4_UPGRADE=1` as an environment variable there.
 - **Latest DLSS** needs an RTX card with NVIDIA's own driver, and Proton-GE or Proton-CachyOS. It hasn't been tried on a real RTX card yet.
 - **HDR inside gamescope**: a game in its own exclusive fullscreen mode can start black or as a small picture in a corner. Pick borderless (windowed) in the game's settings - gamescope fills the screen itself.

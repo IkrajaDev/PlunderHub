@@ -73,8 +73,9 @@ def check_waiting(app) -> bool:
 
     def work():
         done, keep = [], []
+        known = {str(b.path): b for b in bilge.backups()}
         for folder in waiting:
-            backup = next((b for b in bilge.backups() if str(b.path) == folder), None)
+            backup = known.get(folder)
             if backup is None:
                 continue                    # the backup was deleted: nothing to wait for
             try:
@@ -90,7 +91,9 @@ def check_waiting(app) -> bool:
 
     def finish(done, keep):
         app._bilge_checking = False
-        app.settings[WAITING_KEY] = keep
+        # one that began to wait meanwhile stays on the list
+        later = [f for f in app.settings.get(WAITING_KEY) or [] if f not in waiting]
+        app.settings[WAITING_KEY] = keep + later
         save_settings(app.settings)
         page = getattr(app, "_bilge_page", None)
         for title, aside, targets in done:
@@ -201,6 +204,10 @@ def real_delete(app, item: bilge.Item, to_trash: bool) -> Optional[str]:
             return None
         except Exception as e:
             return str(e)
+    if item.kind in ("steam_prefix", "shader_cache") and item.appid:
+        from plunderhub.core.treasure import steam_manifest
+        if steam_manifest(item.appid) is not None:      # installed again since the list was made
+            return app._("bg_installed_again")
     return bilge.delete(item.path, to_trash)
 
 
@@ -1062,7 +1069,12 @@ class BilgePage(Gtk.Box):
             self.sel_button.set_visible(False)
 
         def work():
-            results = [(item, DELETE(self.app, item, to_trash)) for item in items]
+            results = []
+            for item in items:
+                try:
+                    results.append((item, DELETE(self.app, item, to_trash)))
+                except Exception as e:      # one that can't go doesn't hold up the rest
+                    results.append((item, str(e) or type(e).__name__))
             GLib.idle_add(done, results)
 
         def done(results):

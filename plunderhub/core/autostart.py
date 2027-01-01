@@ -93,7 +93,9 @@ def enable_autostart() -> bool:
     try:
         _AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
         content = _DESKTOP_ENTRY_TEMPLATE.format(exec_cmd=_resolve_exec_command())
-        _AUTOSTART_FILE.write_text(content, encoding="utf-8")
+        tmp = _AUTOSTART_FILE.with_name(_AUTOSTART_FILE.name + ".tmp")
+        tmp.write_text(content, encoding="utf-8")
+        os.replace(tmp, _AUTOSTART_FILE)
         return True
     except Exception as e:
         logger.warning(f"Couldn't enable run-on-startup: {e}")

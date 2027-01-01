@@ -656,7 +656,12 @@ def _swap_in(name: str) -> bool:
     retired = store / f"{RETIRED}{name}-{int(time.time())}"
     if current.exists():
         os.replace(current, retired)
-    os.replace(staging, current)
+    try:
+        os.replace(staging, current)
+    except OSError:
+        if retired.exists():                # the build that was there stays usable
+            os.replace(retired, current)
+        raise
     try:
         link_everywhere(name)
     finally:

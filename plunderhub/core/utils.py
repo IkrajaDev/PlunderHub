@@ -17,6 +17,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 
+import functools
 import json
 import math
 import os
@@ -38,6 +39,24 @@ HEADERS = {
     "Accept": "image/webp,image/apng,image/*,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
 }
+def steady(poll):
+    """A repeating GLib timer that outlives an error: one exception in its callback (a full disk as a playtime was
+    saved) took the timer away for good, and no game was seen ending any more. Said in the log once per kind."""
+    said = set()
+
+    @functools.wraps(poll)
+    def again(*args):
+        try:
+            return poll(*args)
+        except Exception as e:  # noqa: BLE001
+            what = f"{type(e).__name__}: {e}"
+            if what not in said and len(said) < 50:
+                said.add(what)
+                logger.exception(f"{getattr(poll, '__name__', 'timer')} failed - looked at again next time")
+            return True
+    return again
+
+
 def run(cmd: List[str], env: Optional[Dict[str, str]] = None, cwd: Optional[str] = None) -> subprocess.Popen:
     run_env = os.environ.copy()
     if env:

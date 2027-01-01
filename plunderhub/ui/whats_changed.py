@@ -147,7 +147,11 @@ def _end(app, uid: str, ran: float, result: str, error: str):
     def work():
         if thread is not None:
             thread.join(10)
-        session = history.record_end(uid, at, ran, result)
+        try:
+            session = history.record_end(uid, at, ran, result)
+        except Exception as e:              # not noted down, but the player still hears it failed
+            logger.warning(f"{uid}'s launch wasn't noted down: {e}")
+            session = None
         if show:
             GLib.idle_add(_open_after, app, uid, session, error)
     threading.Thread(target=work, name="plunderhub-launch-end", daemon=True).start()

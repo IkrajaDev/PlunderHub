@@ -303,6 +303,7 @@ class Updater:
                 package = self._makepkg(source_dir, workdir)
                 self._check_cancelled()
                 self._on_step(STEP_INSTALL)
+                self._wait_for_pacman()
                 self._cancellable = False
                 self._run_privileged(["pacman", "-U", "--noconfirm", str(package)])
             else:
@@ -401,16 +402,22 @@ class Updater:
             raise UpdateError("update_error_build", "makepkg finished but produced no package")
         return packages[-1]
 
+    def _wait_for_pacman(self, limit_s: int = 30 * 60):
+        """PlunderGear (or a terminal) installing: pacman would stop at once - waited for (user 12-10). Cancel works
+        meanwhile, and it isn't waited for ever (a lock left behind beside an idle PackageKit looks busy)."""
+        import time
+        from plunderhub.core.root_helper import _pacman_busy
+        end = time.monotonic() + limit_s
+        said = False
+        while time.monotonic() < end and _pacman_busy():
+            if not said:
+                said = True
+                self._on_log("Another program is installing right now - waiting for it to finish…")
+            self._check_cancelled()
+            time.sleep(1)
+
     def _run_privileged(self, cmd: List[str]):
         self._on_progress(STEP_INSTALL, None, "")
-        if cmd and cmd[0] == "pacman":
-            import time
-            from plunderhub.core.root_helper import _pacman_busy
-            if _pacman_busy():
-                # PlunderGear (or a terminal) installing: pacman would stop at once - waited for (user 12-10)
-                self._on_log("Another program is installing right now - waiting for it to finish…")
-                while _pacman_busy():
-                    time.sleep(1)
         self._on_log("Waiting for authorization (pkexec)…")
         self._run(["pkexec"] + cmd, step=STEP_INSTALL, error_key="update_error_install")
 

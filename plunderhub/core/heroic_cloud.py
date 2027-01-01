@@ -229,7 +229,7 @@ def run_sync(saves: CloudSaves, mode: str) -> Tuple[bool, str]:
 def _run(cmd: List[str], env: Dict[str, str]) -> Tuple[bool, str, str]:
     logger.info(f"Cloud sync: {shlex.join(cmd)}")
     try:
-        done = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
+        done = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace", timeout=600)
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e), ""
     out = (done.stderr or "") + (done.stdout or "")

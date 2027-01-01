@@ -111,7 +111,10 @@ def read_shortcuts(path: Path) -> list:
         return [(0x00, "shortcuts", [])]
     if not data:
         return [(0x00, "shortcuts", [])]
-    top, _end = parse(data)
+    try:
+        top, _end = parse(data)
+    except (IndexError, RecursionError) as e:       # cut short
+        raise ValueError(f"{path} is damaged") from e
     if not top or top[0][1].lower() != "shortcuts" or top[0][0] != 0x00:
         raise ValueError(f"{path} isn't a shortcuts file")
     return top

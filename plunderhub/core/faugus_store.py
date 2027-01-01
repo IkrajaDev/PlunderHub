@@ -495,7 +495,8 @@ def found_games(kind: str, prefix: Path) -> Optional[List[StoreGame]]:
     try:
         return _READERS[kind](prefix)
     except FileNotFoundError:
-        return []
+        # the prefix has no registry yet, or a record went as it was read: not "nothing is installed"
+        return None
     except Exception as e:
         logger.info(f"Faugus store games: {kind} in {prefix} not read: {e}")
         return None
@@ -521,6 +522,25 @@ def _save(data: Dict[str, Dict]) -> None:
     tmp = _sidecar_path().with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, _sidecar_path())
+
+
+def drive_away(folder: str, fstab: str = "/etc/fstab") -> bool:
+    """Whether folder is out of reach because its drive isn't mounted now (not because it was removed)."""
+    path = Path(os.path.realpath(folder)) if folder else Path("/")
+    if not folder or path.is_dir():
+        return False
+    here = path
+    while not here.is_dir() and here != here.parent:
+        here = here.parent
+    if str(here) in ("/", "/mnt", "/media", "/run/media") or str(here.parent) in ("/media", "/run/media"):
+        return True                 # not even its mount point is there
+    try:
+        with open(fstab, encoding="utf-8", errors="replace") as f:
+            points = {line.split()[1].replace("\\040", " ") for line in f
+                      if line.strip() and not line.lstrip().startswith("#") and len(line.split()) > 1}
+    except OSError:
+        points = set()
+    return str(here) in points and not os.path.ismount(here)
 
 
 def sync(site) -> bool:
@@ -559,7 +579,9 @@ def _sync(site) -> bool:
             continue
         lid = str(launcher.get("gameid"))
         ids = {g.store_id for g in found}
-        gone += [gid for (owner, store_id), gid in have.items() if owner == lid and store_id not in ids]
+        # a drive that isn't mounted now: its games stay (the entry took their playtime and art with it)
+        gone += [gid for (owner, store_id), gid in have.items() if owner == lid and store_id not in ids
+                 and not drive_away(str(side[gid].get("install_dir") or ""))]
         for game in found:
             gid = have.get((lid, game.store_id))
             if gid is not None:

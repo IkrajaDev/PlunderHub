@@ -310,7 +310,10 @@ def _shortcut_texts() -> str:
 def _named_in(text: str, path: Path) -> bool:
     """path (as written or its real one) is in text, whole: followed by a
     /, a quote, a space or the end - ~/Games/x, not ~/Games/x2."""
-    for p in {str(path), str(_real(path))}:
+    names = {str(path), str(_real(path))}
+    home = str(Path.home())
+    names |= {short + n[len(home):] for n in list(names) if n.startswith(home + "/") for short in ("~", "$HOME", "${HOME}")}
+    for p in names:
         if re.search(re.escape(p) + r"""(?=[/"'\s\x00;]|$)""", text):
             return True
     return False
@@ -388,8 +391,12 @@ def proton_leftovers(found: Found, used_names: Iterable[str]) -> None:
     for f in _launcher_setting_files():
         try:
             texts.append(f.read_text(encoding="utf-8", errors="replace"))
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             continue
+        except OSError as e:                # it's there but can't be read: what it uses isn't known
+            logger.info(f"Bilge: {f} unreadable ({e}) - no Proton is called unused")
+            found.skipped.append(("PlunderHub", "unreadable"))
+            return
     blob = "\n".join(texts)
     for build in proton_store.installed():
         if build.latest or build.name in used or build.name in blob:
@@ -599,9 +606,9 @@ def scan(kept_prefixes: Iterable[Path], healthy: Set[str], used_protons: Iterabl
         shortcuts = _shortcut_texts()
     except Exception as e:
         logger.warning(f"Bilge: shortcuts: {e}")
-        shortcuts = ""
+        shortcuts = None                    # what they start isn't known: no prefix is called a leftover
     for launcher in PREFIX_FOLDERS:
-        if launcher not in healthy:
+        if launcher not in healthy or shortcuts is None:
             found.skipped.append((launcher, "unreadable"))
             continue
         try:

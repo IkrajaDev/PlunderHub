@@ -690,6 +690,9 @@ class AddJob:
         if self._cancel:
             part.unlink(missing_ok=True)
             return dest
+        if total and got < total:           # the line broke: half an installer isn't started
+            part.unlink(missing_ok=True)
+            raise OSError(f"the download of {dest.name} broke off at {got} of {total} bytes")
         os.replace(part, dest)
         return dest
 
@@ -1047,8 +1050,12 @@ def uninstall_store_files(site: FaugusSite, entry: Dict) -> str:
 
 def remove_game(site: FaugusSite, gid: str, with_prefix: bool, to_trash: bool = True) -> Tuple[bool, str]:
     from plunderhub.core.file_lock import held
-    with held(site.games_json):
-        return _remove_game(site, gid, with_prefix, to_trash)
+    try:
+        with held(site.games_json):
+            return _remove_game(site, gid, with_prefix, to_trash)
+    except Exception as e:  # noqa: BLE001 - said to the player, the card isn't left on "Removing"
+        logger.exception("Faugus remove")
+        return False, str(e) or e.__class__.__name__
 
 
 def _remove_game(site: FaugusSite, gid: str, with_prefix: bool, to_trash: bool = True) -> Tuple[bool, str]:
