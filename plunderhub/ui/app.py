@@ -48,7 +48,7 @@ from plunderhub.constants import (
     RESOLUTION_TIER_FONT_SCALE, REVEAL_FADE_DURATION_MS, REVEAL_FADE_STEP_MS,
 )
 from plunderhub.core.models import GameItem, resolve_protondb_url, resolve_store_url
-from plunderhub.core.steam_launch_status import STALL_SECONDS, eula_accepted_since
+from plunderhub.core.steam_launch_status import STALL_SECONDS, STEAM_GONE, eula_accepted_since
 from plunderhub.core.heroic_cloud import CloudSaves, cloud_saves_all, run_sync as run_cloud_sync
 from plunderhub.core.save_backup import back_up as back_up_saves, list_backups as list_save_backups
 from plunderhub.core.save_backup import NoRoom, TooBig, auto_back_up as auto_back_up_saves, note_failure as note_backup_failure, backup_dir as save_backup_dir, restore as restore_saves
@@ -1976,6 +1976,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         self.show_dlss_badge = self.settings.get("show_dlss_badge", True)
         self.show_hdr_badge = self.settings.get("show_hdr_badge", True)
         self.show_anticheat_badge = self.settings.get("show_anticheat_badge", True)
+        self.show_mods_badge = self.settings.get("show_mods_badge", True)
         self.show_protondb_badge = self.settings.get("show_protondb_badge", True)
         self.show_game_titles = self.settings.get("show_game_titles", True)
         self.auto_close = self.settings.get("auto_close", False)
@@ -3580,6 +3581,20 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             return
         self.launch(cmd, label, env, uid, install_dir)
 
+    def _fit_mods(self, uid: str) -> None:
+        """The game's prefix told of its mods, if it's new or wasn't free when they came."""
+        from plunderhub.core import mod_install, mod_prefix
+        from plunderhub.core.launch_options import backend_for
+        game = self.game_index.get(uid)
+        try:
+            if game is None or not mod_install.has_mods(game):
+                return
+            backend = backend_for(game)
+            info = backend.prefix(game) if backend is not None else None
+            mod_prefix.fit(mod_install.store_of(game), info.prefix if info else None)
+        except Exception as e:
+            logger.warning(f"{uid}: the prefix wasn't told of the game's mods: {e}")
+
     def launch(self, cmd: List[str], label: str = "", env: Optional[Dict[str, str]] = None,
                uid: Optional[str] = None, install_dir: Optional[str] = None):
         if uid and uid in self.detected_running and not self._is_store_launcher(uid):
@@ -3600,6 +3615,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             if uid.startswith("steam:"):
                 from plunderhub.core.steam_launch_guard import cancel_block
                 cancel_block(uid.split(":", 1)[1])
+            self._fit_mods(uid)
         # The first game launched: whether games open on the next workspace,
         # asked once (where moving them is possible at all).
         if uid and "workspace_choice_asked" not in self.settings and self.workspace_mover() is not None:
@@ -4180,6 +4196,11 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         from plunderhub.ui import perf_tab
         perf_tab.after_session(self, uid)
         self._back_up_after_session(uid)
+        page = getattr(self, "_game_page", None)
+        mods = getattr(page, "mods", None)
+        if mods is not None and mods.game.uid == uid:
+            # Wine writes its registry down a moment after the game quit
+            GLib.timeout_add_seconds(5, lambda: not mods.gone and mods.played() and False)
 
     def _back_up_after_session(self, uid: str, attempt: int = 0) -> None:
         """Its saves are backed up by themselves, for every launcher; again a
@@ -4244,7 +4265,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
                 # cancels) and the main window it brings up: minimized, not
                 # closed - Skip shaders is on the hero
                 return "minimize"
-            return not (stage is not None and stage.stage == "waiting")
+            # steam_updating: closing its updater's window would cancel the update
+            return not (stage is not None and stage.stage in ("waiting", "steam_updating"))
         settled = self._launch_settled_at.get(uid)
         if settled is not None and time.time() - settled < self._STEAM_TRAY_AFTER_START_SECONDS:
             return True
@@ -4374,6 +4396,8 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         return text
 
     def _launch_failed_text(self, uid: str, error: str) -> str:
+        if error == STEAM_GONE:
+            return self._("steam_gone_text")
         game = self.game_index.get(uid)
         which = "heroic" if uid.startswith("heroic:") else "bottles" if uid.startswith("bottles:") else "steam"
         text = self._(f"{which}_launch_failed_text") if uid.startswith(("heroic:", "bottles:", "steam:")) \
@@ -4670,6 +4694,7 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
 
         finished = []
         failed_launches = []
+        steam_gone: List[str] = []          # Steam itself quit before starting the game
         crashed: set = set()
         game_showed_up: List[str] = []      # a launcher's game seen: Setting sail -> playing at once
         detected = self._running_detector.snapshot()
@@ -4677,7 +4702,11 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             if uid.startswith("steam:"):
                 steam_running = self._process_probe.reading(uid)
                 if steam_running is True:
-                    self._directory_confirmed_running.add(uid)
+                    stage = self._process_probe.stage(uid) if uid in self.launching_uids else None
+                    if stage is None or stage.stage in ("starting", "running"):
+                        self._directory_confirmed_running.add(uid)
+                    # else an install script between two downloads (Baldur's Gate 3, 01-02:
+                    # 3 s of .NET, then 1 GB more) - the game's turn is still to come
                     self._gone_since.pop(uid, None)
                 elif steam_running is False and uid in self._directory_confirmed_running:
                     # Steam marks the app running for its install scripts too
@@ -4758,6 +4787,11 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             stage = self._process_probe.stage(uid)
             if stage is not None and stage.stage == "failed" and uid not in finished:
                 finished.append(uid)
+                if stage.error == STEAM_GONE:
+                    # the game never got its turn: no failed start of its own
+                    logger.info(f"Steam quit during {uid}'s launch - the launch is over")
+                    steam_gone.append(uid)
+                    continue
                 failed_launches.append((uid, stage.error))
         for uid, waiting in list(self._battlenet_launches.items()):
             if uid not in self.launching_uids or waiting.poll(time.time()):
@@ -4790,6 +4824,11 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
             from plunderhub.ui import whats_changed
             errors = dict(failed_launches)
             for uid in finished:
+                if uid in steam_gone:
+                    whats_changed.launch_dropped(self, uid)
+                    GLib.idle_add(self._show_launch_failed, uid, STEAM_GONE)
+                    self._session_over(uid)
+                    continue
                 whats_changed.launch_ended(self, uid, failed=uid in errors, crashed=uid in crashed,
                                            error=errors.get(uid, ""))
                 self._session_over(uid)
@@ -5773,6 +5812,9 @@ class App(OptionsMixin, LaunchOptionsMixin, ConsoleModeMixin, PlaytimeMixin, Hom
         if game.launcher == "Bottles":
             return self._bottles_runner_version(game)
         if game.launcher == "Heroic":
+            from plunderhub.core.launch_options import HeroicBackend
+            if HeroicBackend()._platform(game) == "linux":
+                return None                 # GOG's Linux version: no Proton, whatever its settings hold
             return self._heroic_runner_version(game)
         return None
 

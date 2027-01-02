@@ -82,6 +82,9 @@ _TASK_STAGES = {
     "Completed": "starting",
 }
 # Steam waits on these for the player, in a window of its own.
+# SteamLaunchStage("failed").error when Steam itself quit during the launch
+STEAM_GONE = "steam_gone"
+
 _BOOTSTRAP_UPDATING = ("Downloading update", "Extracting package", "Installing update",
                        "Verifying installation")
 

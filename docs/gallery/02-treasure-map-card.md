@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="12-shipwright.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 3 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 3 / 26 &nbsp;·&nbsp;
   <a href="03-game-overview.md"><b>Next →</b></a>
 </p>
 

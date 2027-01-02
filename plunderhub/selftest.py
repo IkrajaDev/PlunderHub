@@ -678,6 +678,10 @@ def _build_steps(window) -> List[Tuple[str, Callable[[], None]]]:
                         perf_guard.assert_calm(page, "game page (header folded)")
                         page._place_header(0.0)
                         page._show_tab("overview")
+                for name in ("mods", "windows"):
+                    if getattr(page, name) is not None:
+                        page._show_tab(name)
+                        perf_guard.assert_calm(page, f"game page ({name})")
                 if getattr(page, "perf", None) is not None:
                     page._show_tab("perf")
                     perf_guard.assert_calm(page, "game page (performance)")

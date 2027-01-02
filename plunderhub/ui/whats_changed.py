@@ -104,6 +104,13 @@ def launch_closed(app, uid: str):
     _end(app, uid, _ran(app, uid), "ok", "")
 
 
+def launch_dropped(app, uid: str):
+    """The launcher quit before the game's turn came: says nothing about
+    the game, neither a good start nor a failed one."""
+    _state(app)["at"].pop(uid, None)
+    _state(app)["threads"].pop(uid, None)
+
+
 def launch_ended(app, uid: str, failed: bool, crashed: bool, error: str = ""):
     """The game's session is over (App._poll_running_games, before it
     forgets the session)."""

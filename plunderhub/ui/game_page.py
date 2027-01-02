@@ -55,7 +55,8 @@ gi.require_version("PangoCairo", "1.0")
 from gi.repository import GObject, PangoCairo  # noqa: E402
 
 from plunderhub.core.launch_options import (  # noqa: E402
-    LAUNCHER_SKIP_ARG, QUALITY_PRESETS, WRAPPER_KEY, LaunchOptions, SteamBackend, backend_for, missing_tools,
+    LARIAN_SKIP_ARG, LAUNCHER_SKIP_ARG, QUALITY_PRESETS, WRAPPER_KEY, LaunchOptions, SteamBackend, backend_for, launcher_skip_arg,
+    missing_tools,
     to_command_line, window_mode_in, with_arg, with_window_mode,
 )
 from plunderhub.constants import CACHE_DIR  # noqa: E402
@@ -64,7 +65,7 @@ from plunderhub.core.persistence import save_settings  # noqa: E402
 from plunderhub.core.heroic_cloud import SYNC_MODES, cloud_saves  # noqa: E402
 from plunderhub.core.save_backup import backup_dir, failure as backup_failure, list_backups  # noqa: E402
 from plunderhub.core.heroic_launch import runner_of, updates_before_launch  # noqa: E402
-from plunderhub.core import dlss, flatpak_layers, fsr4, ge_switches, hdr_detect, hdr_games, prefix_tools  # noqa: E402
+from plunderhub.core import dlss, flatpak_layers, fsr4, ge_switches, hdr_detect, hdr_games, mod_install, prefix_tools  # noqa: E402
 from plunderhub.core.apng import open_animation  # noqa: E402
 from plunderhub.core.tools import TOOLS_BY_ID  # noqa: E402
 from plunderhub.core.utils import HEADERS, format_bytes  # noqa: E402
@@ -429,6 +430,9 @@ class GameMenu(Gtk.Popover):
         if backend_for(game) is not None:
             page.pack_start(self._row("zap-symbolic", _("gp_tab_launch"),
                                       action=lambda: GamePage(app, game, tab="launch")), False, False, 0)
+        if mod_install.game_folder(game) is not None:
+            page.pack_start(self._row("puzzle-symbolic", _("md_tab"),
+                                      action=lambda: GamePage(app, game, tab="mods")), False, False, 0)
         cloud = cloud_saves(game.uid) is not None
         if cloud or game.store_platform != "store-launcher":
             page.pack_start(self._row("triangle-alert-symbolic" if self._backup_trouble() == "failed" else "document-save-symbolic",
@@ -877,6 +881,24 @@ class GamePage(Gtk.Dialog):
                 tab_specs.append(("launch", self._("gp_tab_launch")))
             except Exception as e:
                 logger.error(f"Couldn't read the launch options of {game.title!r}: {e}")
+        self.mods = self.windows = None
+        prefix = self.launch.prefix if self.launch is not None else None
+        if mod_install.game_folder(game) is not None:
+            try:
+                from plunderhub.ui.mods_tab import ModsTab
+                self.mods = ModsTab(app, game, self, prefix.prefix if prefix else None)
+                self.pages.add_named(self.mods, "mods")
+                tab_specs.append(("mods", self._("md_tab")))
+            except Exception as e:
+                logger.exception(f"Couldn't build the mods tab of {game.title!r}: {e}")
+        if prefix is not None and prefix.problem != "pfx_native":
+            try:
+                from plunderhub.ui.windows_tab import WindowsTab
+                self.windows = WindowsTab(app, game, self)
+                self.pages.add_named(self.windows, "windows")
+                tab_specs.append(("windows", "Windows"))
+            except Exception as e:
+                logger.exception(f"Couldn't build the Windows tab of {game.title!r}: {e}")
         from plunderhub.ui import perf_tab
         self.perf = None
         if perf_tab.wanted(game, backend):
@@ -1949,8 +1971,6 @@ class LaunchOptionsTab(Gtk.Box):
             logger.debug(f"No Wine prefix for {game.title!r}: {e}")
             self.prefix = None
         sections = [("general", "lo_tab_general"), ("gamescope", "lo_tab_gamescope"), ("env", "lo_tab_env")]
-        if self.prefix is not None:
-            sections.append(("prefix", "lo_tab_prefix"))
         if own_page:
             sections.insert(1, ("compat", "nl_compat"))
         self.chips = chips
@@ -1971,8 +1991,6 @@ class LaunchOptionsTab(Gtk.Box):
             self.stack.add_named(compat, "compat")
         self.stack.add_named(self._gamescope(), "gamescope")
         self.stack.add_named(self._env(), "env")
-        if self.prefix is not None:
-            self.stack.add_named(self._prefix_page(), "prefix")
         self.stack.add_named(self._text_mode(), "text")
         self.pack_start(self.stack, False, False, 0)
         self.current = "general"
@@ -1992,6 +2010,8 @@ class LaunchOptionsTab(Gtk.Box):
         self._wire_gamescope_conflicts()
         if "native" in self.ui:
             self.ui["native"].connect("toggled", lambda s: app._lo_apply_native(self.ui, s.get_active()))
+        elif self._linux_build:
+            app._lo_apply_native(self.ui, True)
         self.ui["proton"].connect("changed", self._check_upscaler_proton)
         self.footer = self._footer()
 
@@ -2100,6 +2120,19 @@ class LaunchOptionsTab(Gtk.Box):
             control.set_valign(Gtk.Align.CENTER)
             row.pack_end(control, False, False, 0)
         return row
+
+    _linux_build = False            # GOG's Linux version is the installed one
+
+    def _switch_version(self, btn: Gtk.Button, to: str):
+        from plunderhub.ui import treasure_map
+        parent = self._dialog_parent()
+        if parent is None:
+            return
+        btn.set_sensitive(False)            # the store is asked for the size first
+        GLib.timeout_add_seconds(5, lambda: btn.set_sensitive(True) and False)
+        treasure_map.switch_version(self.app, self.game, to, parent,
+                                    lambda: parent.response(Gtk.ResponseType.CLOSE)
+                                    if isinstance(parent, Gtk.Dialog) else None)
 
     def _dialog_parent(self) -> Optional[Gtk.Window]:
         """The window the tab sits in, for its dialogs: the game page, or
@@ -2439,6 +2472,15 @@ class LaunchOptionsTab(Gtk.Box):
         runtime = [proton_row]
         if native:
             runtime.insert(0, self._row(_("gp_lo_native"), _("gp_lo_native_sub"), self._toggle("native")))
+        other = backend.other_version(game)
+        if other:
+            # GOG's Linux version is another download, so a button, not a switch
+            btn = Gtk.Button(label=_("gp_version_get_linux" if other == "linux" else "gp_version_get_windows"))
+            btn.set_focus_on_click(False)
+            btn.connect("clicked", lambda *_a: self._switch_version(btn, other))
+            runtime.insert(0, self._row(_("gp_lo_native") if other == "linux" else _("gp_version_is_linux"),
+                                        _("gp_version_sub") if other == "linux" else _("gp_lo_native_sub"), btn))
+            self._linux_build = other == "windows"
         col.pack_start(self._section("rocket-symbolic", _("gp_runs_with"), runtime), False, False, 0)
         if backend.launcher == "Heroic":
             col.pack_start(self._section("package-symbolic", _("lo_section_exe"), [
@@ -2775,8 +2817,9 @@ class LaunchOptionsTab(Gtk.Box):
         args = self._entry("args", 30)
         switches = {}
         rows = []
+        skip = launcher_skip_arg(self.game)
         for key, words in (("win_fullscreen", "-fullscreen"), ("win_borderless", "-windowed -borderless"),
-                           ("launcher_skip", LAUNCHER_SKIP_ARG)):
+                           ("launcher_skip", skip)):
             sw = ToggleSwitch()
             self.ui[key] = sw
             switches[key] = sw
@@ -2793,7 +2836,7 @@ class LaunchOptionsTab(Gtk.Box):
                 mode = window_mode_in(text)
                 switches["win_fullscreen"].set_active(mode == "fullscreen")
                 switches["win_borderless"].set_active(mode == "borderless")
-                switches["launcher_skip"].set_active(LAUNCHER_SKIP_ARG in text.split())
+                switches["launcher_skip"].set_active(skip in text.split())
             finally:
                 syncing["on"] = False
 
@@ -2804,7 +2847,9 @@ class LaunchOptionsTab(Gtk.Box):
             try:
                 text = args.get_text()
                 if key == "launcher_skip":
-                    text = with_arg(text, LAUNCHER_SKIP_ARG, sw.get_active())
+                    for word in {LAUNCHER_SKIP_ARG, LARIAN_SKIP_ARG} - {skip}:
+                        text = with_arg(text, word, False)
+                    text = with_arg(text, skip, sw.get_active())
                 else:
                     other = switches["win_borderless" if key == "win_fullscreen" else "win_fullscreen"]
                     if sw.get_active():
@@ -3008,103 +3053,7 @@ class LaunchOptionsTab(Gtk.Box):
 
     # switching, saving --------------------------------------------------------------
 
-    # the Wine prefix ------------------------------------------------------------
-
-    def _prefix_page(self) -> Gtk.Box:
-        """Where the game's prefix is and what runs it, and winecfg,
-        Winetricks (Protontricks for Steam) and Run EXE on it - Heroic's
-        Wine tab, for every launcher."""
-        _, info = self._, self.prefix
-        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        if info.problem:
-            col.pack_start(self._notice(_(info.problem), "dialog-information-symbolic"), False, False, 0)
-
-        path = Gtk.Label(label=info.prefix or "-", xalign=0)
-        path.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
-        path.set_selectable(True)
-        path.set_can_focus(False)       # the arrows go to its folder button
-        path.get_style_context().add_class("gp-note")
-        folder = Gtk.Button()
-        folder.add(_icon("folder-symbolic", 16))
-        folder.set_tooltip_text(_("pfx_open_folder"))
-        folder.set_sensitive(bool(info.prefix))
-        folder.connect("clicked", lambda *_: self._open_folder(info.prefix))
-        path_row = Gtk.Box(spacing=12)
-        path_row.get_style_context().add_class("gp-setting")
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        texts.pack_start(Gtk.Label(label=_("pfx_path"), xalign=0), False, False, 0)
-        texts.pack_start(path, False, False, 0)
-        path_row.pack_start(texts, True, True, 0)
-        folder.set_valign(Gtk.Align.CENTER)
-        path_row.pack_end(folder, False, False, 0)
-        runner = _("pfx_runner_steam") if info.mode == "steam" else info.runner or "-"
-        runner_label = Gtk.Label(label=runner)
-        runner_label.get_style_context().add_class("gp-note")
-        col.pack_start(self._section("folder-symbolic", _("pfx_section"), [
-            path_row, self._row(_("pfx_runner"), None, runner_label)], named=False), False, False, 0)
-
-        tricks = "Protontricks" if info.mode == "steam" else "Winetricks"
-        self.pfx_status = Gtk.Label(xalign=0)
-        self.pfx_status.set_line_wrap(True)
-        self.pfx_status.get_style_context().add_class("gp-note")
-        self.pfx_status.set_no_show_all(True)
-        rows = [self._row("Winecfg", _("pfx_winecfg_sub"), self._pfx_button(prefix_tools.WINECFG, _("sw_open"))),
-                self._row(tricks, _("pfx_tricks_sub"), self._pfx_button(prefix_tools.TRICKS, _("sw_open"))),
-                self._row(_("pfx_run"), _("pfx_run_sub"), self._pfx_button(prefix_tools.RUN_EXE, _("pfx_browse"))),
-                self.pfx_status]
-        col.pack_start(self._section("hammer-symbolic", _("pfx_tools"), rows), False, False, 0)
-        return col
-
-    def _pfx_button(self, action: str, text: str) -> Gtk.Widget:
-        """The action's button - or, while its tool isn't installed, the
-        amber Install one that opens Shipwright on it."""
-        box = Gtk.Box(spacing=6)
-        btn = Gtk.Button(label=text)
-        btn.set_sensitive(not self.prefix.problem)
-        btn.connect("clicked", lambda *_: self._pfx_run(action))
-        tool = prefix_tools.needed_tool(self.prefix, action)
-        if tool and not self.prefix.problem:
-            warn = Gtk.Button()
-            warn.get_style_context().add_class("gp-tool-missing")
-            warn.set_relief(Gtk.ReliefStyle.NONE)
-            inner = Gtk.Box(spacing=6)
-            inner.pack_start(_icon("triangle-alert-symbolic", 16, "#e8a33d"), False, False, 0)
-            inner.pack_start(Gtk.Label(label=self._("install_btn")), False, False, 0)
-            warn.add(inner)
-            warn.set_tooltip_text(self._("lo_tool_missing_shipwright").format(tool=TOOLS_BY_ID[tool].name))
-
-            def closed():
-                if not prefix_tools.needed_tool(self.prefix, action):
-                    warn.hide()
-                    btn.show()
-            warn.connect("clicked", lambda *_: self.app.show_shipwright(
-                focus=tool, parent=self.get_toplevel(), on_closed=closed))
-            box.pack_start(warn, False, False, 0)
-            btn.set_no_show_all(True)
-        else:
-            btn.show()
-        box.pack_start(btn, False, False, 0)
-        return box
-
-    def _pfx_run(self, action: str):
-        exe = None
-        if action == prefix_tools.RUN_EXE:
-            exe = self._choose_exe()
-            if not exe:
-                return
-        try:
-            prefix_tools.run(self.prefix, action, exe)
-        except prefix_tools.MissingTool as e:
-            self._pfx_say(self._("lo_tool_missing_shipwright").format(tool=TOOLS_BY_ID[str(e)].name))
-        except OSError as e:
-            logger.warning(f"Couldn't start the prefix tool: {e}")
-            self._pfx_say(self._("pfx_failed").format(error=e))
-        else:
-            self._pfx_say(self._("pfx_started"))
-
-    def _pfx_say(self, text: str):
-        self.pfx_status.set_text(text)
-        self.pfx_status.show()
+    # a program for the Windows tab ------------------------------------------------
 
     def _choose_exe(self) -> Optional[str]:
         """A card listing the programs in the game's folder and in the
@@ -3302,6 +3251,18 @@ class LaunchOptionsTab(Gtk.Box):
     def _open_fleet_orders(self):
         from plunderhub.ui import shipwright
         shipwright.show(self.app, self.page, focus="fleet")
+
+    def changed_elsewhere(self, change: Callable) -> None:
+        """Another tab of this page saved a change: shown here too, and what's
+        edited here but not saved yet stays."""
+        now = self._read()
+        for opts in (self.loaded, now):
+            change(opts)
+        self.opts = now
+        self.app._lo_write_widgets(self.ui, now)
+        self._rebuild_env_rows()
+        if self.current == "text":
+            self.ui["text"].get_buffer().set_text(to_command_line(now))
 
     def _read(self) -> LaunchOptions:
         if self.current == "text":

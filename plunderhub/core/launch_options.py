@@ -51,7 +51,7 @@ from plunderhub.core.hdr_detect import FORCE_HDR_KEY, needs_force_hdr
 from plunderhub.core.models import GameItem
 from plunderhub.constants import CONFIG_DIR
 from plunderhub.core.persistence import load_config_json, load_json, save_json
-from plunderhub.core.prefix_tools import PrefixInfo, find_proton, proton_wine, wine_prefix
+from plunderhub.core.prefix_tools import PrefixInfo, find_proton, proton_wine, steam_wine, wine_prefix
 from plunderhub.core.scan_paths import HEROIC_CONFIG_ROOTS
 from plunderhub.core.steam_heroic import (
     _vdf_get_ci, parse_vdf_text, steam_libraries, steam_localconfig_path, steam_roots,
@@ -157,6 +157,13 @@ WINDOW_ARGS: Dict[str, Tuple[str, ...]] = {"fullscreen": ("-fullscreen",),
                                            "borderless": ("-windowed", "-borderless")}
 # Skips a game's own launcher (Paradox, some Ubisoft and EA games)
 LAUNCHER_SKIP_ARG = "--launcher-skip"
+LARIAN_SKIP_ARG = "--skip-launcher"     # Baldur's Gate 3
+
+
+def launcher_skip_arg(game) -> str:
+    """The word this game's launcher knows."""
+    larian = game is not None and re.sub(r"\W+", "", game.title.lower()).startswith("baldursgate3")
+    return LARIAN_SKIP_ARG if larian else LAUNCHER_SKIP_ARG
 
 
 def _join(words: List[str]) -> str:
@@ -655,6 +662,11 @@ WRAPPER_KEY = "wrappers"
 
 class LaunchOptionsBackend:
     launcher = ""
+
+    def other_version(self, game: GameItem) -> Optional[str]:
+        """The version to switch to where that takes a download ("linux",
+        "windows"), None without one."""
+        return None
     # "toggles": per-game BattlEye/EAC switches; "steam": runtime status
     # only (Steam uses them automatically); None: the launcher has neither.
     anticheat_mode: Optional[str] = "toggles"
@@ -791,6 +803,18 @@ def _compat_tools_in(directory: Path) -> List[ProtonChoice]:
 _APPINFO_CACHE: Dict[str, Tuple[Tuple, Dict[str, str]]] = {}
 
 
+def has_linux_build(info: Dict) -> bool:
+    """Whether Steam runs a Linux version of the game unless told otherwise: it says so (common/oslist), or
+    only its config does - Baldur's Gate 3's, made for the Steam Deck, runs in a runtime by the game's own rule."""
+    common, config = (info.get(k) if isinstance(info.get(k), dict) else {} for k in ("common", "config"))
+    if "linux" in str(common.get("oslist") or "").lower().split(","):
+        return True
+    rules = config.get("app_mappings")
+    return isinstance(rules, dict) and any(
+        isinstance(r, dict) and str(r.get("platform")).lower() == "linux" and
+        str(r.get("tool")).lower().startswith("steamlinuxruntime") for r in rules.values())
+
+
 def read_appinfo_oslists(path: Path, appids) -> Dict[str, str]:
     """appinfo/common/oslist ("windows,linux", ...) of the given apps, from
     Steam's app cache (path = <root>/appcache/appinfo.vdf; the shard files
@@ -814,7 +838,10 @@ def read_appinfo_oslists(path: Path, appids) -> Dict[str, str]:
     found: Dict[str, str] = dict(cached[1]) if cached and cached[0] == stamp else {}
     for appid, info in steam_appinfo.read(root, wanted).items():
         common = info.get("common", {}) if isinstance(info, dict) else {}
-        found[str(appid)] = str(common.get("oslist", "")) if isinstance(common, dict) else ""
+        oslist = str(common.get("oslist", "")) if isinstance(common, dict) else ""
+        if isinstance(info, dict) and "linux" not in oslist.lower().split(",") and has_linux_build(info):
+            oslist = f"{oslist},linux".lstrip(",")
+        found[str(appid)] = oslist
     for appid in wanted:
         found.setdefault(str(appid), "")
     _APPINFO_CACHE[str(root)] = (stamp, found)
@@ -885,7 +912,7 @@ class SteamBackend(LaunchOptionsBackend):
         for lib in steam_libraries():
             found = wine_prefix(lib / "steamapps" / "compatdata" / appid)
             if found:
-                info.prefix = found
+                info.prefix, info.wine = found, steam_wine(found)
                 break
         else:
             # Steam makes it the first time the game starts with Proton
@@ -1437,6 +1464,15 @@ class HeroicBackend(LaunchOptionsBackend):
                     return str(item.get("platform") or "").lower()
         return ""
 
+    def other_version(self, game: GameItem) -> Optional[str]:
+        """"linux" or "windows": the version GOG also has beside the installed
+        one - a download of its own. None: there's no Linux version."""
+        from plunderhub.core.treasure import heroic_linux_version
+        _h, store_dir, game_id = game.uid.split(":", 2)
+        if store_dir != "gog_store" or not heroic_linux_version("gog", game_id):
+            return None
+        return {"windows": "linux", "linux": "windows"}.get(self._platform(game))
+
     def prefix(self, game: GameItem) -> Optional[PrefixInfo]:
         _doc, s = self._settings(game)
         wine = s.get("wineVersion") if isinstance(s.get("wineVersion"), dict) else {}
@@ -1841,7 +1877,7 @@ class FaugusBackend(LaunchOptionsBackend):
         data, entry = self._entries(game)
         if game.store_platform in ("store-launcher", "launcher-game"):
             from plunderhub.core.faugus_add import LAUNCHER_ENV, launcher_kind
-            words = set(LAUNCHER_SKIP_ARG.split()) | {w for ws in WINDOW_ARGS.values() for w in ws}
+            words = {LAUNCHER_SKIP_ARG, LARIAN_SKIP_ARG} | {w for ws in WINDOW_ARGS.values() for w in ws}
             # a launcher's game keeps its FPS cap and FSR (see LAUNCHER_GAME_LOCKED)
             game_of_launcher = game.store_platform == "launcher-game"
             opts = replace(opts, wayland=False, hdr=False,

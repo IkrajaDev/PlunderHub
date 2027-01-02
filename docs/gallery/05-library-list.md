@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="19-bounty-board.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 19 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 22 / 26 &nbsp;·&nbsp;
   <a href="06-edit-order.md"><b>Next →</b></a>
 </p>
 

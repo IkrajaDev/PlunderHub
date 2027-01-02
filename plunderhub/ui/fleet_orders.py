@@ -198,7 +198,7 @@ class FleetOrdersPage(Gtk.Box):
         for child in list(tab.get_children()):
             if child.get_style_context().has_class("gp-notice"):
                 tab.remove(child)       # about that one game
-        for name in ("prefix", "text"):
+        for name in ("text",):
             if name in tab.chip_buttons:     # one game's own
                 tab.chip_buttons[name].set_no_show_all(True)
                 tab.chip_buttons[name].hide()

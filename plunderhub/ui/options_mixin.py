@@ -338,6 +338,7 @@ class OptionsMixin:
         new_show_dlss_badge = self.show_dlss_badge_check.get_active()
         new_show_hdr_badge = self.show_hdr_badge_check.get_active()
         new_show_anticheat_badge = self.show_anticheat_badge_check.get_active()
+        new_show_mods_badge = self.show_mods_badge_check.get_active()
         new_show_protondb_badge = self.show_protondb_badge_check.get_active()
         new_theme = self._settings_theme_choice if self._settings_theme_choice in THEME_ORDER else "plunderhub"
         new_enabled = {name for name, check in self.source_toggles.items() if check.get_active()}
@@ -374,6 +375,7 @@ class OptionsMixin:
         self.settings["show_dlss_badge"] = new_show_dlss_badge
         self.settings["show_hdr_badge"] = new_show_hdr_badge
         self.settings["show_anticheat_badge"] = new_show_anticheat_badge
+        self.settings["show_mods_badge"] = new_show_mods_badge
         self.settings["show_protondb_badge"] = new_show_protondb_badge
         self.settings["theme"] = new_theme
         save_settings(self.settings)
@@ -420,6 +422,7 @@ class OptionsMixin:
         self.show_dlss_badge = new_show_dlss_badge
         self.show_hdr_badge = new_show_hdr_badge
         self.show_anticheat_badge = new_show_anticheat_badge
+        self.show_mods_badge = new_show_mods_badge
         self.show_protondb_badge = new_show_protondb_badge
         self.theme = new_theme
         self._init_strings()

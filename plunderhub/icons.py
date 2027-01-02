@@ -44,6 +44,7 @@ ICON_MAP: Dict[str, Tuple[str, str]] = {
     "video-symbolic": ("video.svg", "stroke"),
     "stethoscope-symbolic": ("stethoscope.svg", "stroke"),
     "package-symbolic": ("package.svg", "stroke"),
+    "puzzle-symbolic": ("puzzle.svg", "stroke"),
     "bluetooth-symbolic": ("bluetooth.svg", "stroke"),
     "usb-symbolic": ("usb.svg", "stroke"),
     "non-starred-symbolic": ("star.svg", "stroke"),

@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="02-treasure-map-card.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 4 / 23 &nbsp;·&nbsp;
-  <a href="04-console-mode.md"><b>Next →</b></a>
+  &nbsp;·&nbsp; 4 / 26 &nbsp;·&nbsp;
+  <a href="33-mods.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

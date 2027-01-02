@@ -1569,6 +1569,42 @@ msgstr "Upload a file…"
 msgid "gp_version"
 msgstr "Version"
 
+msgid "gp_version_get_linux"
+msgstr "Linux version…"
+
+msgid "gp_version_get_windows"
+msgstr "Windows version…"
+
+msgid "gp_version_go"
+msgstr "Install"
+
+msgid "gp_version_is_linux"
+msgstr "Runs natively"
+
+msgid "gp_version_linux_t"
+msgstr "Install the Linux version?"
+
+msgid "gp_version_no_answer"
+msgstr "GOG didn't answer. Nothing was changed."
+
+msgid "gp_version_room"
+msgstr "It needs {size} of room."
+
+msgid "gp_version_running"
+msgstr "Quit the game first"
+
+msgid "gp_version_saves"
+msgstr "The saves in the game's folder couldn't be backed up. Nothing was changed."
+
+msgid "gp_version_sub"
+msgstr "Its Linux version is a separate download"
+
+msgid "gp_version_text"
+msgstr "{size} to download. It replaces the version you have now. Saves and mods don't carry over between the two; your saves are backed up first."
+
+msgid "gp_version_windows_t"
+msgstr "Install the Windows version?"
+
 msgid "harbor_games"
 msgstr "{n} games · {size}"
 
@@ -1976,6 +2012,9 @@ msgstr "Steam is reserving disk space"
 
 msgid "ld_act_dialog"
 msgstr "Waiting for you in Steam's install window"
+
+msgid "ld_act_error"
+msgstr "Steam stopped it: {why}"
 
 msgid "ld_act_other"
 msgstr "Steam updates {name} first"
@@ -2475,9 +2514,6 @@ msgstr "Gamescope"
 msgid "lo_tab_general"
 msgstr "General"
 
-msgid "lo_tab_prefix"
-msgstr "Wine prefix"
-
 msgid "lo_tab_text"
 msgstr "Text mode"
 
@@ -2555,6 +2591,294 @@ msgstr "PlunderHub {version} is aboard - here's what changed."
 
 msgid "log_title"
 msgstr "Captain's Log"
+
+msgid "md_again"
+msgstr "Try again"
+
+msgid "md_ask_other"
+msgstr "Another folder…"
+
+msgid "md_ask_root"
+msgstr "The game's main folder"
+
+msgid "md_ask_text"
+msgstr "The files don't say for sure. The mod's description usually does."
+
+msgid "md_ask_title"
+msgstr "Where does it go?"
+
+msgid "md_back"
+msgstr "Back"
+
+msgid "md_broken_text"
+msgstr "It can't be opened. Download it again."
+
+msgid "md_broken_title"
+msgstr "The file is damaged"
+
+msgid "md_card_on"
+msgstr "Mods switched on: {n}"
+
+msgid "md_change_failed"
+msgstr "Couldn't change it"
+
+msgid "md_changed_text"
+msgstr "An earlier mod wrote over them. The launcher's file check brings the originals back."
+
+msgid "md_changed_title"
+msgstr "Changed game files"
+
+msgid "md_doing_fetch"
+msgstr "Downloading… {n}%"
+
+msgid "md_doing_install"
+msgstr "Installing, nothing for you to do…"
+
+msgid "md_doing_look"
+msgstr "Having a look at it…"
+
+msgid "md_doing_mirror"
+msgstr "Making a copy of the game…"
+
+msgid "md_doing_part"
+msgstr "It needs something that's missing ({part}). Installing that, then trying again…"
+
+msgid "md_doing_place"
+msgstr "Finding where the files go in the game…"
+
+msgid "md_doing_prepare"
+msgstr "Getting a place ready for the installer…"
+
+msgid "md_doing_unpack"
+msgstr "Unpacking…"
+
+msgid "md_doing_window"
+msgstr "This installer has a window: click through it. If it asks for a folder, pick the game's folder or G:\\Game – either works. The files are put in place afterwards."
+
+msgid "md_done_lacks_title"
+msgstr "It's in, but it still needs something"
+
+msgid "md_done_replaced"
+msgstr "Originals replaced: {n}. They can be put back at any time."
+
+msgid "md_done_text"
+msgstr "Files put into the game: {n}."
+
+msgid "md_done_title"
+msgstr "Done, the game is ready to start"
+
+msgid "md_drop_sub"
+msgstr "Installer (.exe, .msi) or archive (.zip, .7z, .rar)"
+
+msgid "md_drop_title"
+msgstr "Drop a mod here"
+
+msgid "md_elsewhere"
+msgstr "Somewhere else…"
+
+msgid "md_failed_text"
+msgstr "The installer stopped with an error. The game wasn't touched."
+
+msgid "md_failed_title"
+msgstr "It didn't work"
+
+msgid "md_files"
+msgstr "Files: {n}"
+
+msgid "md_filter"
+msgstr "Installer or archive"
+
+msgid "md_first_go"
+msgstr "Start the game"
+
+msgid "md_first_text"
+msgstr "A mod here only works from the second start on. PlunderHub does the rest."
+
+msgid "md_first_title"
+msgstr "Start the game once, then quit it"
+
+msgid "md_found"
+msgstr "already here"
+
+msgid "md_found_ask"
+msgstr "Delete {name}?"
+
+msgid "md_found_ask_text"
+msgstr "It wasn't installed with PlunderHub, so there's no copy of it here."
+
+msgid "md_found_delete"
+msgstr "Delete"
+
+msgid "md_get"
+msgstr "Install {name}"
+
+msgid "md_get_failed_text"
+msgstr "Check your internet connection, or get it from its own page."
+
+msgid "md_get_failed_title"
+msgstr "{name} couldn't be downloaded"
+
+msgid "md_guide_no"
+msgstr "No, keep waiting"
+
+msgid "md_guide_open"
+msgstr "Open the page"
+
+msgid "md_guide_text"
+msgstr "It can only be downloaded in your browser. Once it has arrived, it goes into the game by itself."
+
+msgid "md_guide_this"
+msgstr "Is this {name}?"
+
+msgid "md_guide_title"
+msgstr "Needed: {name}"
+
+msgid "md_guide_wait"
+msgstr "Waiting for the file in your Downloads folder…"
+
+msgid "md_guide_yes"
+msgstr "Yes, put it in"
+
+msgid "md_hint_cheat"
+msgstr "This game has an anti-cheat: playing online with mods can get you banned."
+
+msgid "md_hint_go"
+msgstr "Set it up"
+
+msgid "md_hint_inside"
+msgstr "Switch the mods on in the game or its launcher too."
+
+msgid "md_hint_loader"
+msgstr "This game doesn't start its mod loader by itself."
+
+msgid "md_hint_mismatch"
+msgstr "The game's launcher says \"Data mismatch\" because of these mods. Nothing is wrong: just close it, or skip the launcher."
+
+msgid "md_hint_online"
+msgstr "With Mod Engine the game starts without its anti-cheat: no online play until you switch it off."
+
+msgid "md_hint_skip"
+msgstr "Skip the launcher"
+
+msgid "md_install_go_on"
+msgstr "Install and go on"
+
+msgid "md_lacks"
+msgstr "Still needs:"
+
+msgid "md_lacks_then"
+msgstr "It switches on by itself once everything is there."
+
+msgid "md_list"
+msgstr "In this game"
+
+msgid "md_merge"
+msgstr "The mods have changed: run Script Merger again, its old merge no longer fits them."
+
+msgid "md_need_runner"
+msgstr "It runs the installers of mods."
+
+msgid "md_needs_text"
+msgstr "It gets installed, then this goes on by itself."
+
+msgid "md_needs_title"
+msgstr "Needed first: {tool}"
+
+msgid "md_next"
+msgstr "Next"
+
+msgid "md_no_room_text"
+msgstr "Free up some space on the game's disk, then try again."
+
+msgid "md_no_room_title"
+msgstr "Not enough space"
+
+msgid "md_none_of_these"
+msgstr "None of these"
+
+msgid "md_nothing_text"
+msgstr "It ran, but put nothing into the game. It may be for another version of the game."
+
+msgid "md_nothing_title"
+msgstr "Nothing changed"
+
+msgid "md_overwritten"
+msgstr "An update or a file check of the game overwrote it."
+
+msgid "md_password_text"
+msgstr "You'll find the password where you downloaded the file."
+
+msgid "md_password_title"
+msgstr "It needs a password"
+
+msgid "md_pick_btn"
+msgstr "Choose a file…"
+
+msgid "md_pick_none"
+msgstr "No downloaded mod or installer."
+
+msgid "md_pick_sub"
+msgstr "Your downloads, the newest first."
+
+msgid "md_pick_title"
+msgstr "Which one should go into the game?"
+
+msgid "md_program_files"
+msgstr "Only put the files in"
+
+msgid "md_program_run"
+msgstr "Run {name}"
+
+msgid "md_program_text"
+msgstr "If its instructions say to run it in the game's folder, run it."
+
+msgid "md_program_title"
+msgstr "There's a program in the archive too"
+
+msgid "md_put_back"
+msgstr "Put it back"
+
+msgid "md_remove_tip"
+msgstr "Remove and restore the original files"
+
+msgid "md_running_text"
+msgstr "Its files can't be changed while it's running."
+
+msgid "md_running_title"
+msgstr "Quit the game first"
+
+msgid "md_saves_go"
+msgstr "Take it out"
+
+msgid "md_saves_text"
+msgstr "In this game mods write into the saves too. If you take it out now, saves made with it may go wrong. Your saves are backed up first."
+
+msgid "md_saves_title"
+msgstr "Your saves could break"
+
+msgid "md_step_install"
+msgstr "Install"
+
+msgid "md_step_look"
+msgstr "Recognise"
+
+msgid "md_step_place"
+msgstr "Put into the game"
+
+msgid "md_tab"
+msgstr "Mods"
+
+msgid "md_tool_text"
+msgstr "Only that program can put it in, PlunderHub can't. Nothing was changed in the game."
+
+msgid "md_tool_title"
+msgstr "This mod needs {tool}"
+
+msgid "md_under"
+msgstr "{name} replaces files of it."
+
+msgid "md_win"
+msgstr "Let this one win"
 
 msgid "next_workspace_check"
 msgstr "Open games on the next workspace"
@@ -2817,14 +3141,8 @@ msgstr "The Wine / Proton set for this game wasn't found - pick an installed one
 msgid "pfx_none_found"
 msgstr "No programs found here - use Other file… to pick one elsewhere."
 
-msgid "pfx_open_folder"
-msgstr "Open the folder"
-
 msgid "pfx_other_file"
 msgstr "Other file…"
-
-msgid "pfx_path"
-msgstr "Folder"
 
 msgid "pfx_pick_sub"
 msgstr "Pick the program to start inside this game's prefix - from the game's folder or from what's installed in the prefix."
@@ -2835,9 +3153,6 @@ msgstr "Run a program in the prefix"
 msgid "pfx_run_btn"
 msgstr "Run"
 
-msgid "pfx_run_sub"
-msgstr "An .exe or .msi started inside this game's prefix - a mod manager, a patch, an installer."
-
 msgid "pfx_runner"
 msgstr "Runs with"
 
@@ -2847,20 +3162,11 @@ msgstr "The Proton set in Steam"
 msgid "pfx_searching"
 msgstr "Looking for programs…"
 
-msgid "pfx_section"
-msgstr "Wine prefix"
-
 msgid "pfx_started"
 msgstr "Started - its window opens in a moment."
 
 msgid "pfx_tools"
 msgstr "Tools"
-
-msgid "pfx_tricks_sub"
-msgstr "Install missing Windows parts into this game's prefix: Visual C++, DirectX, .NET, fonts."
-
-msgid "pfx_winecfg_sub"
-msgstr "Wine's settings for this game: Windows version, DLL overrides, audio, graphics."
 
 msgid "ph_badge_fix"
 msgstr "Proton fix"
@@ -3801,6 +4107,12 @@ msgstr "Show game titles under cards"
 msgid "show_hdr_badge_check"
 msgstr "Show HDR on cards"
 
+msgid "show_mods_badge_check"
+msgstr "Show mods on cards"
+
+msgid "show_mods_badge_sub"
+msgstr "A puzzle piece beside the name when the game has mods switched on"
+
 msgid "show_playtime_check"
 msgstr "Show playtime on cards"
 
@@ -3923,6 +4235,9 @@ msgstr "Preparing the ship…"
 
 msgid "startup_reading"
 msgstr "Reading the {launcher} games…"
+
+msgid "steam_gone_text"
+msgstr "Steam closed before the game could start. Just start it again."
 
 msgid "steam_launch_failed"
 msgstr "Couldn't start {title}"
@@ -4073,6 +4388,9 @@ msgstr "{n} update(s)"
 
 msgid "sw_clear"
 msgstr "Clear"
+
+msgid "sw_desc_7zip"
+msgstr "Unpacks .7z and .rar files, downloaded mods for example."
 
 msgid "sw_desc_corectrl"
 msgstr "Profiles that set the CPU and GPU up the moment a game starts."
@@ -5703,6 +6021,138 @@ msgstr "Minimize"
 msgid "wm_xwayland_note"
 msgstr "On Wayland {wm} lets only XWayland windows be moved – Wine and Proton games are among them, games running natively on Wayland stay where they open."
 
+msgid "wn_busy"
+msgstr "Something is still running in the game's Windows. Close it and try again."
+
+msgid "wn_folder"
+msgstr "Windows folder"
+
+msgid "wn_folder_sub"
+msgstr "The game's C: drive."
+
+msgid "wn_installed"
+msgstr "Installed"
+
+msgid "wn_missing"
+msgstr "Is the game missing something?"
+
+msgid "wn_needs"
+msgstr "Missing parts can be installed from here with it."
+
+msgid "wn_none"
+msgstr "No such part. It may be one of the game's own files: have its launcher check the game's files."
+
+msgid "wn_not_ours"
+msgstr "It wasn't put in from here (or before this version), so it can't be removed here."
+
+msgid "wn_own"
+msgstr "Built in"
+
+msgid "wn_own_sub"
+msgstr "“Built in” means Proton's own version. Put in the original only if the game has trouble with it."
+
+msgid "wn_part_corefonts"
+msgstr "Windows fonts"
+
+msgid "wn_part_corefonts_sub"
+msgstr "If letters are missing or look odd."
+
+msgid "wn_part_d3dcompiler_47"
+msgstr "DirectX shader compiler"
+
+msgid "wn_part_d3dcompiler_47_sub"
+msgstr "If \"d3dcompiler_47.dll\" is missing."
+
+msgid "wn_part_d3dx9"
+msgstr "DirectX 9"
+
+msgid "wn_part_d3dx9_sub"
+msgstr "For older games, if \"d3dx9_43.dll\" or similar is missing."
+
+msgid "wn_part_dotnet48"
+msgstr ".NET 4.8"
+
+msgid "wn_part_dotnet48_sub"
+msgstr "For mod managers and installers. Can take several minutes."
+
+msgid "wn_part_failed"
+msgstr "Couldn't install it. Check the internet connection and try again."
+
+msgid "wn_part_vcrun2022"
+msgstr "Visual C++"
+
+msgid "wn_part_vcrun2022_sub"
+msgstr "If \"MSVCP140.dll\" or \"VCRUNTIME140.dll\" is missing. Many games and mods need it."
+
+msgid "wn_part_xact"
+msgstr "XACT sound"
+
+msgid "wn_part_xact_sub"
+msgstr "For older games with no sound."
+
+msgid "wn_program"
+msgstr "Run a program"
+
+msgid "wn_program_sub"
+msgstr "Any .exe or .msi next to the game."
+
+msgid "wn_remove_ask"
+msgstr "The game's Windows goes back to how it was before it. Saves stay."
+
+msgid "wn_remove_failed"
+msgstr "Couldn't remove it."
+
+msgid "wn_remove_title"
+msgstr "Remove {name}?"
+
+msgid "wn_run_failed"
+msgstr "It started, but quit right away with an error."
+
+msgid "wn_search"
+msgstr "Type what the game is looking for, e.g. msvcp140.dll"
+
+msgid "wn_setting_failed"
+msgstr "Couldn't change the setting."
+
+msgid "wn_settings"
+msgstr "Settings"
+
+msgid "wn_stage_cancel"
+msgstr "Cancelling, putting everything back…"
+
+msgid "wn_stage_download"
+msgstr "Downloading"
+
+msgid "wn_stage_install"
+msgstr "Installing"
+
+msgid "wn_stage_prepare"
+msgstr "Getting ready…"
+
+msgid "wn_stage_settle"
+msgstr "Almost done…"
+
+msgid "wn_stage_undo"
+msgstr "Putting everything back…"
+
+msgid "wn_tricks_sub"
+msgstr "Every part there is, in its own window."
+
+msgid "wn_version"
+msgstr "Windows version"
+
+msgid "wn_version_sub"
+msgstr "What the game sees. Change it only if an old game won't start."
+
+msgid "wn_window"
+msgstr "In its own window"
+
+msgid "wn_window_sub"
+msgstr "If an old game messes up the screen resolution."
+
+msgid "wn_winecfg_sub"
+msgstr "Wine's own settings window."
+
 msgid "ws_ask_hint"
 msgstr "You can change this any time in {settings}."
 
@@ -5725,7 +6175,7 @@ msgid "wt_couch_t"
 msgstr "Comfortably, from the couch"
 
 msgid "wt_fix_s"
-msgstr "Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting."
+msgstr "Proton, launch options, missing Windows parts and save backups: all in one place. If you're not sure what to pick, there's a recommended setting."
 
 msgid "wt_fix_t"
 msgstr "When a game acts up"
@@ -5747,6 +6197,12 @@ msgstr "The helm is yours, Captain."
 
 msgid "wt_land"
 msgstr "Land ho!"
+
+msgid "wt_mods_s"
+msgstr "Drop the file you downloaded on the game's page and PlunderHub puts it in the right place. Switch a mod off or take it out whenever you like: the original files come back."
+
+msgid "wt_mods_t"
+msgstr "Mods made easy"
 
 msgid "wt_next"
 msgstr "Next"

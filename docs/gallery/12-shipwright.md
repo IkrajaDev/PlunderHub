@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="01-library-grid.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 2 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 2 / 26 &nbsp;·&nbsp;
   <a href="02-treasure-map-card.md"><b>Next →</b></a>
 </p>
 

@@ -2048,6 +2048,13 @@ list.pfx-pick-list {{ background-color: transparent; }}
 .batch-failed {{ color: {DANGER}; }}
 .batch-skipped {{ color: {fg_dim}; }}
 .gp-status-on {{ color: {accent}; font-weight: 700; }}
+/* the Mods tab: where a file is dropped */
+.md-drop {{ border: 2px dashed {tint(0.28)}; border-radius: 16px; padding: 24px;
+    transition: background-color 150ms ease, border-color 150ms ease; }}
+.md-drop.md-over {{ border-color: {accent}; background-color: alpha({accent}, 0.16); }}
+.md-drop.md-small {{ padding: 12px 16px; }}
+.md-title {{ font-size: 125%; font-weight: 700; }}
+.md-small .md-title {{ font-size: 106%; }}
 .gp-setting {{ padding: 8px 0; }}
 button.gp-close {{
     background-image: none;

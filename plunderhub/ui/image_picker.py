@@ -284,7 +284,8 @@ class ImageFilePicker(Gtk.Dialog):
         self.get_content_area().pack_start(self.root, True, True, 0)
 
         # a file dragged in from a file manager or a browser
-        self.drag_dest_set(Gtk.DestDefaults.ALL, [], Gdk.DragAction.COPY)
+        # without HIGHLIGHT: GTK's own thin box round the window; _drop_hint shows it
+        self.drag_dest_set(Gtk.DestDefaults.MOTION | Gtk.DestDefaults.DROP, [], Gdk.DragAction.COPY)
         self.drag_dest_add_uri_targets()
         self.connect("drag-data-received", self._on_drop)
         self.connect("drag-motion", lambda *_: self._drop_hint(True) or False)

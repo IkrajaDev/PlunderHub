@@ -2086,6 +2086,54 @@ msgstr "Enviar um arquivo…"
 msgid "gp_version"
 msgstr "Versão"
 
+#. English: Linux version…
+msgid "gp_version_get_linux"
+msgstr "Versão para Linux…"
+
+#. English: Windows version…
+msgid "gp_version_get_windows"
+msgstr "Versão para Windows…"
+
+#. English: Install
+msgid "gp_version_go"
+msgstr "Instalar"
+
+#. English: Runs natively
+msgid "gp_version_is_linux"
+msgstr "Roda nativamente"
+
+#. English: Install the Linux version?
+msgid "gp_version_linux_t"
+msgstr "Instalar a versão para Linux?"
+
+#. English: GOG didn't answer. Nothing was changed.
+msgid "gp_version_no_answer"
+msgstr "A GOG não respondeu. Nada foi alterado."
+
+#. English: It needs {size} of room.
+msgid "gp_version_room"
+msgstr "Ela precisa de {size} de espaço."
+
+#. English: Quit the game first
+msgid "gp_version_running"
+msgstr "Feche o jogo primeiro"
+
+#. English: The saves in the game's folder couldn't be backed up. Nothing was changed.
+msgid "gp_version_saves"
+msgstr "Não foi possível fazer backup dos saves da pasta do jogo. Nada foi alterado."
+
+#. English: Its Linux version is a separate download
+msgid "gp_version_sub"
+msgstr "A versão para Linux é um download separado"
+
+#. English: {size} to download. It replaces the version you have now. Saves and mods don't carry over between the two; your saves are backed up first.
+msgid "gp_version_text"
+msgstr "{size} para baixar. Ela substitui a versão atual. Saves e mods não passam de uma para a outra; antes é feito um backup dos seus saves."
+
+#. English: Install the Windows version?
+msgid "gp_version_windows_t"
+msgstr "Instalar a versão para Windows?"
+
 #. English: {n} games · {size}
 msgid "harbor_games"
 msgstr "{n} jogos · {size}"
@@ -2629,6 +2677,10 @@ msgstr "O Steam está reservando espaço em disco"
 #. English: Waiting for you in Steam's install window
 msgid "ld_act_dialog"
 msgstr "Esperando por você na janela de instalação do Steam"
+
+#. English: Steam stopped it: {why}
+msgid "ld_act_error"
+msgstr "O Steam interrompeu: {why}"
 
 #. English: Steam updates {name} first
 msgid "ld_act_other"
@@ -3294,10 +3346,6 @@ msgstr "Gamescope"
 msgid "lo_tab_general"
 msgstr "Geral"
 
-#. English: Wine prefix
-msgid "lo_tab_prefix"
-msgstr "Prefixo do Wine"
-
 #. English: Text mode
 msgid "lo_tab_text"
 msgstr "Modo texto"
@@ -3401,6 +3449,390 @@ msgstr "O PlunderHub {version} está a bordo - veja o que mudou."
 #. English: Captain's Log
 msgid "log_title"
 msgstr "Diário do capitão"
+
+#. English: Try again
+msgid "md_again"
+msgstr "Tentar de novo"
+
+#. English: Another folder…
+msgid "md_ask_other"
+msgstr "Outra pasta…"
+
+#. English: The game's main folder
+msgid "md_ask_root"
+msgstr "A pasta principal do jogo"
+
+#. English: The files don't say for sure. The mod's description usually does.
+msgid "md_ask_text"
+msgstr "Os arquivos não dizem com certeza. A descrição do mod costuma dizer."
+
+#. English: Where does it go?
+msgid "md_ask_title"
+msgstr "Para onde vai?"
+
+#. English: Back
+msgid "md_back"
+msgstr "Voltar"
+
+#. English: It can't be opened. Download it again.
+msgid "md_broken_text"
+msgstr "Não dá para abrir. Baixe-o de novo."
+
+#. English: The file is damaged
+msgid "md_broken_title"
+msgstr "O arquivo está danificado"
+
+#. English: Mods switched on: {n}
+msgid "md_card_on"
+msgstr "Mods ativados: {n}"
+
+#. English: Couldn't change it
+msgid "md_change_failed"
+msgstr "Não foi possível alterar"
+
+#. English: An earlier mod wrote over them. The launcher's file check brings the originals back.
+msgid "md_changed_text"
+msgstr "Um mod anterior os sobrescreveu. A verificação de arquivos do launcher traz os originais de volta."
+
+#. English: Changed game files
+msgid "md_changed_title"
+msgstr "Arquivos do jogo alterados"
+
+#. English: Downloading… {n}%
+msgid "md_doing_fetch"
+msgstr "Baixando… {n}%"
+
+#. English: Installing, nothing for you to do…
+msgid "md_doing_install"
+msgstr "Instalando, você não precisa fazer nada…"
+
+#. English: Having a look at it…
+msgid "md_doing_look"
+msgstr "Vendo o que é…"
+
+#. English: Making a copy of the game…
+msgid "md_doing_mirror"
+msgstr "Fazendo uma cópia do jogo…"
+
+#. English: It needs something that's missing ({part}). Installing that, then trying again…
+msgid "md_doing_part"
+msgstr "Falta algo para ele ({part}). Instalando isso e tentando de novo…"
+
+#. English: Finding where the files go in the game…
+msgid "md_doing_place"
+msgstr "Procurando o lugar dos arquivos no jogo…"
+
+#. English: Getting a place ready for the installer…
+msgid "md_doing_prepare"
+msgstr "Preparando um lugar para o instalador…"
+
+#. English: Unpacking…
+msgid "md_doing_unpack"
+msgstr "Descompactando…"
+
+#. English: This installer has a window: click through it. If it asks for a folder, pick the game's folder or G:\\Game – either works. The files are put in place afterwards.
+msgid "md_doing_window"
+msgstr "Este instalador tem uma janela: siga os passos dela. Se pedir uma pasta, escolha a do jogo ou G:\\Game – as duas servem. Depois os arquivos vão para o lugar certo."
+
+#. English: It's in, but it still needs something
+msgid "md_done_lacks_title"
+msgstr "Já está no jogo, mas ainda falta algo"
+
+#. English: Originals replaced: {n}. They can be put back at any time.
+msgid "md_done_replaced"
+msgstr "Originais substituídos: {n}. Podem ser recuperados a qualquer momento."
+
+#. English: Files put into the game: {n}.
+msgid "md_done_text"
+msgstr "Arquivos colocados no jogo: {n}."
+
+#. English: Done, the game is ready to start
+msgid "md_done_title"
+msgstr "Pronto, o jogo já pode começar"
+
+#. English: Installer (.exe, .msi) or archive (.zip, .7z, .rar)
+msgid "md_drop_sub"
+msgstr "Instalador (.exe, .msi) ou compactado (.zip, .7z, .rar)"
+
+#. English: Drop a mod here
+msgid "md_drop_title"
+msgstr "Solte aqui um mod"
+
+#. English: Somewhere else…
+msgid "md_elsewhere"
+msgstr "Em outro lugar…"
+
+#. English: The installer stopped with an error. The game wasn't touched.
+msgid "md_failed_text"
+msgstr "O instalador parou com um erro. O jogo não foi alterado."
+
+#. English: It didn't work
+msgid "md_failed_title"
+msgstr "Não funcionou"
+
+#. English: Files: {n}
+msgid "md_files"
+msgstr "Arquivos: {n}"
+
+#. English: Installer or archive
+msgid "md_filter"
+msgstr "Instalador ou arquivo compactado"
+
+#. English: Start the game
+msgid "md_first_go"
+msgstr "Iniciar o jogo"
+
+#. English: A mod here only works from the second start on. PlunderHub does the rest.
+msgid "md_first_text"
+msgstr "Um mod daqui só funciona a partir do segundo início. O PlunderHub cuida do resto."
+
+#. English: Start the game once, then quit it
+msgid "md_first_title"
+msgstr "Inicie o jogo uma vez e saia"
+
+#. English: already here
+msgid "md_found"
+msgstr "já estava aqui"
+
+#. English: Delete {name}?
+msgid "md_found_ask"
+msgstr "Excluir {name}?"
+
+#. English: It wasn't installed with PlunderHub, so there's no copy of it here.
+msgid "md_found_ask_text"
+msgstr "Ele não foi instalado pelo PlunderHub, então não há cópia aqui."
+
+#. English: Delete
+msgid "md_found_delete"
+msgstr "Excluir"
+
+#. English: Install {name}
+msgid "md_get"
+msgstr "Instalar {name}"
+
+#. English: Check your internet connection, or get it from its own page.
+msgid "md_get_failed_text"
+msgstr "Verifique sua conexão com a internet ou baixe na página dele."
+
+#. English: {name} couldn't be downloaded
+msgid "md_get_failed_title"
+msgstr "Não foi possível baixar {name}"
+
+#. English: No, keep waiting
+msgid "md_guide_no"
+msgstr "Não, continuar esperando"
+
+#. English: Open the page
+msgid "md_guide_open"
+msgstr "Abrir a página"
+
+#. English: It can only be downloaded in your browser. Once it has arrived, it goes into the game by itself.
+msgid "md_guide_text"
+msgstr "Só dá para baixar no navegador. Quando chegar, ele entra no jogo sozinho."
+
+#. English: Is this {name}?
+msgid "md_guide_this"
+msgstr "Isto é {name}?"
+
+#. English: Needed: {name}
+msgid "md_guide_title"
+msgstr "É preciso: {name}"
+
+#. English: Waiting for the file in your Downloads folder…
+msgid "md_guide_wait"
+msgstr "Esperando o arquivo na pasta Downloads…"
+
+#. English: Yes, put it in
+msgid "md_guide_yes"
+msgstr "Sim, adicionar"
+
+#. English: This game has an anti-cheat: playing online with mods can get you banned.
+msgid "md_hint_cheat"
+msgstr "Este jogo tem antitrapaça: jogar online com mods pode levar a banimento."
+
+#. English: Set it up
+msgid "md_hint_go"
+msgstr "Configurar"
+
+#. English: Switch the mods on in the game or its launcher too.
+msgid "md_hint_inside"
+msgstr "Ative os mods também no jogo ou no launcher dele."
+
+#. English: This game doesn't start its mod loader by itself.
+msgid "md_hint_loader"
+msgstr "Este jogo não inicia sozinho o carregador de mods."
+
+#. English: The game's launcher says \"Data mismatch\" because of these mods. Nothing is wrong: just close it, or skip the launcher.
+msgid "md_hint_mismatch"
+msgstr "O launcher do jogo mostra “Data mismatch” por causa destes mods. Está tudo certo: é só fechar ou pular o launcher."
+
+#. English: With Mod Engine the game starts without its anti-cheat: no online play until you switch it off.
+msgid "md_hint_online"
+msgstr "Com o Mod Engine, o jogo inicia sem o antitrapaça: nada de jogar online até você desativá-lo."
+
+#. English: Skip the launcher
+msgid "md_hint_skip"
+msgstr "Pular o launcher"
+
+#. English: Install and go on
+msgid "md_install_go_on"
+msgstr "Instalar e continuar"
+
+#. English: Still needs:
+msgid "md_lacks"
+msgstr "Ainda precisa de:"
+
+#. English: It switches on by itself once everything is there.
+msgid "md_lacks_then"
+msgstr "Ele será ativado sozinho quando tudo estiver lá."
+
+#. English: In this game
+msgid "md_list"
+msgstr "Neste jogo"
+
+#. English: The mods have changed: run Script Merger again, its old merge no longer fits them.
+msgid "md_merge"
+msgstr "Os mods mudaram: execute o Script Merger de novo, a mesclagem antiga não serve mais para eles."
+
+#. English: It runs the installers of mods.
+msgid "md_need_runner"
+msgstr "Ele executa os instaladores de mods."
+
+#. English: It gets installed, then this goes on by itself.
+msgid "md_needs_text"
+msgstr "Ele será instalado e depois tudo continua sozinho."
+
+#. English: Needed first: {tool}
+msgid "md_needs_title"
+msgstr "Primeiro é preciso: {tool}"
+
+#. English: Next
+msgid "md_next"
+msgstr "Avançar"
+
+#. English: Free up some space on the game's disk, then try again.
+msgid "md_no_room_text"
+msgstr "Libere espaço no disco do jogo e tente de novo."
+
+#. English: Not enough space
+msgid "md_no_room_title"
+msgstr "Espaço insuficiente"
+
+#. English: None of these
+msgid "md_none_of_these"
+msgstr "Nenhum destes"
+
+#. English: It ran, but put nothing into the game. It may be for another version of the game.
+msgid "md_nothing_text"
+msgstr "Foi executado, mas não colocou nada no jogo. Talvez seja para outra versão do jogo."
+
+#. English: Nothing changed
+msgid "md_nothing_title"
+msgstr "Nada mudou"
+
+#. English: An update or a file check of the game overwrote it.
+msgid "md_overwritten"
+msgstr "Uma atualização ou verificação do jogo o sobrescreveu."
+
+#. English: You'll find the password where you downloaded the file.
+msgid "md_password_text"
+msgstr "A senha está onde você baixou o arquivo."
+
+#. English: It needs a password
+msgid "md_password_title"
+msgstr "Precisa de uma senha"
+
+#. English: Choose a file…
+msgid "md_pick_btn"
+msgstr "Escolher um arquivo…"
+
+#. English: No downloaded mod or installer.
+msgid "md_pick_none"
+msgstr "Nenhum mod ou instalador baixado."
+
+#. English: Your downloads, the newest first.
+msgid "md_pick_sub"
+msgstr "Seus downloads, os mais recentes primeiro."
+
+#. English: Which one should go into the game?
+msgid "md_pick_title"
+msgstr "Qual deve ir para o jogo?"
+
+#. English: Only put the files in
+msgid "md_program_files"
+msgstr "Só colocar os arquivos"
+
+#. English: Run {name}
+msgid "md_program_run"
+msgstr "Executar {name}"
+
+#. English: If its instructions say to run it in the game's folder, run it.
+msgid "md_program_text"
+msgstr "Se as instruções pedem para executá-lo na pasta do jogo, execute."
+
+#. English: There's a program in the archive too
+msgid "md_program_title"
+msgstr "Há também um programa no pacote"
+
+#. English: Put it back
+msgid "md_put_back"
+msgstr "Colocar de volta"
+
+#. English: Remove and restore the original files
+msgid "md_remove_tip"
+msgstr "Remover e restaurar os arquivos originais"
+
+#. English: Its files can't be changed while it's running.
+msgid "md_running_text"
+msgstr "Os arquivos dele não podem ser alterados enquanto ele está aberto."
+
+#. English: Quit the game first
+msgid "md_running_title"
+msgstr "Saia do jogo primeiro"
+
+#. English: Take it out
+msgid "md_saves_go"
+msgstr "Tirar"
+
+#. English: In this game mods write into the saves too. If you take it out now, saves made with it may go wrong. Your saves are backed up first.
+msgid "md_saves_text"
+msgstr "Neste jogo os mods também gravam nos saves. Se você o tirar agora, os saves feitos com ele podem dar erro. Antes é feito um backup dos seus saves."
+
+#. English: Your saves could break
+msgid "md_saves_title"
+msgstr "Seus saves podem estragar"
+
+#. English: Install
+msgid "md_step_install"
+msgstr "Instalar"
+
+#. English: Recognise
+msgid "md_step_look"
+msgstr "Reconhecer"
+
+#. English: Put into the game
+msgid "md_step_place"
+msgstr "Colocar no jogo"
+
+#. English: Mods
+msgid "md_tab"
+msgstr "Mods"
+
+#. English: Only that program can put it in, PlunderHub can't. Nothing was changed in the game.
+msgid "md_tool_text"
+msgstr "Só esse programa consegue instalá-lo, o PlunderHub não. Nada mudou no jogo."
+
+#. English: This mod needs {tool}
+msgid "md_tool_title"
+msgstr "Este mod precisa do {tool}"
+
+#. English: {name} replaces files of it.
+msgid "md_under"
+msgstr "{name} substitui arquivos dele."
+
+#. English: Let this one win
+msgid "md_win"
+msgstr "Dar prioridade"
 
 #. English: Open games on the next workspace
 msgid "next_workspace_check"
@@ -3750,17 +4182,9 @@ msgstr "O Wine/Proton definido para este jogo não foi encontrado - escolha um i
 msgid "pfx_none_found"
 msgstr "Nenhum programa encontrado aqui - use Outro arquivo… para escolher em outro lugar."
 
-#. English: Open the folder
-msgid "pfx_open_folder"
-msgstr "Abrir a pasta"
-
 #. English: Other file…
 msgid "pfx_other_file"
 msgstr "Outro arquivo…"
-
-#. English: Folder
-msgid "pfx_path"
-msgstr "Pasta"
 
 #. English: Pick the program to start inside this game's prefix - from the game's folder or from what's installed in the prefix.
 msgid "pfx_pick_sub"
@@ -3774,10 +4198,6 @@ msgstr "Rodar um programa no prefixo"
 msgid "pfx_run_btn"
 msgstr "Rodar"
 
-#. English: An .exe or .msi started inside this game's prefix - a mod manager, a patch, an installer.
-msgid "pfx_run_sub"
-msgstr "Um .exe ou .msi aberto dentro do prefixo do jogo - um gerenciador de mods, um patch, um instalador."
-
 #. English: Runs with
 msgid "pfx_runner"
 msgstr "Roda com"
@@ -3790,10 +4210,6 @@ msgstr "O Proton definido no Steam"
 msgid "pfx_searching"
 msgstr "Procurando programas…"
 
-#. English: Wine prefix
-msgid "pfx_section"
-msgstr "Prefixo do Wine"
-
 #. English: Started - its window opens in a moment.
 msgid "pfx_started"
 msgstr "Iniciado - a janela aparece em instantes."
@@ -3801,14 +4217,6 @@ msgstr "Iniciado - a janela aparece em instantes."
 #. English: Tools
 msgid "pfx_tools"
 msgstr "Ferramentas"
-
-#. English: Install missing Windows parts into this game's prefix: Visual C++, DirectX, .NET, fonts.
-msgid "pfx_tricks_sub"
-msgstr "Instala no prefixo do jogo os componentes do Windows que faltam: Visual C++, DirectX, .NET, fontes."
-
-#. English: Wine's settings for this game: Windows version, DLL overrides, audio, graphics.
-msgid "pfx_winecfg_sub"
-msgstr "As configurações do Wine para este jogo: versão do Windows, substituições de DLL, áudio, gráficos."
 
 #. English: Proton fix
 msgid "ph_badge_fix"
@@ -5062,6 +5470,14 @@ msgstr "Mostrar o título do jogo abaixo da capa"
 msgid "show_hdr_badge_check"
 msgstr "Mostrar HDR nos cards"
 
+#. English: Show mods on cards
+msgid "show_mods_badge_check"
+msgstr "Mostrar mods nos cards"
+
+#. English: A puzzle piece beside the name when the game has mods switched on
+msgid "show_mods_badge_sub"
+msgstr "Uma peça de quebra-cabeça ao lado do nome quando o jogo tem mods ativados"
+
 #. English: Show playtime on cards
 msgid "show_playtime_check"
 msgstr "Mostrar tempo de jogo nas capas"
@@ -5225,6 +5641,10 @@ msgstr "Preparando o navio…"
 #. English: Reading the {launcher} games…
 msgid "startup_reading"
 msgstr "Lendo os jogos do {launcher}…"
+
+#. English: Steam closed before the game could start. Just start it again.
+msgid "steam_gone_text"
+msgstr "A Steam foi fechada antes que o jogo pudesse iniciar. É só iniciá-lo de novo."
 
 #. English: Couldn't start {title}
 msgid "steam_launch_failed"
@@ -5425,6 +5845,10 @@ msgstr "{n} atualização(ões)"
 #. English: Clear
 msgid "sw_clear"
 msgstr "Limpar seleção"
+
+#. English: Unpacks .7z and .rar files, downloaded mods for example.
+msgid "sw_desc_7zip"
+msgstr "Descompacta arquivos .7z e .rar, como mods baixados."
 
 #. English: Profiles that set the CPU and GPU up the moment a game starts.
 msgid "sw_desc_corectrl"
@@ -7598,6 +8022,182 @@ msgstr "Minimizar"
 msgid "wm_xwayland_note"
 msgstr "No Wayland, o {wm} só deixa mover janelas do XWayland – os jogos do Wine e do Proton estão entre elas; jogos rodando nativamente no Wayland ficam onde abrem."
 
+#. English: Something is still running in the game's Windows. Close it and try again.
+msgid "wn_busy"
+msgstr "Ainda há algo aberto no Windows do jogo. Feche e tente de novo."
+
+#. English: Windows folder
+msgid "wn_folder"
+msgstr "Pasta do Windows"
+
+#. English: The game's C: drive.
+msgid "wn_folder_sub"
+msgstr "A unidade C: do jogo."
+
+#. English: Installed
+msgid "wn_installed"
+msgstr "Instalado"
+
+#. English: Is the game missing something?
+msgid "wn_missing"
+msgstr "Falta algo para o jogo?"
+
+#. English: Missing parts can be installed from here with it.
+msgid "wn_needs"
+msgstr "Com ele dá para instalar daqui os componentes que faltam."
+
+#. English: No such part. It may be one of the game's own files: have its launcher check the game's files.
+msgid "wn_none"
+msgstr "Esse componente não existe. Talvez falte um arquivo do próprio jogo: mande o launcher verificar os arquivos."
+
+#. English: It wasn't put in from here (or before this version), so it can't be removed here.
+msgid "wn_not_ours"
+msgstr "Não foi instalado por aqui (ou foi antes desta versão), então não dá para remover aqui."
+
+#. English: Built in
+msgid "wn_own"
+msgstr "Já incluído"
+
+#. English: “Built in” means Proton's own version. Put in the original only if the game has trouble with it.
+msgid "wn_own_sub"
+msgstr "“Já incluído” é a versão do próprio Proton. Instale a original só se o jogo tiver problemas com ela."
+
+#. English: Windows fonts
+msgid "wn_part_corefonts"
+msgstr "Fontes do Windows"
+
+#. English: If letters are missing or look odd.
+msgid "wn_part_corefonts_sub"
+msgstr "Se faltarem letras ou elas parecerem estranhas."
+
+#. English: DirectX shader compiler
+msgid "wn_part_d3dcompiler_47"
+msgstr "Compilador de shaders DirectX"
+
+#. English: If \"d3dcompiler_47.dll\" is missing.
+msgid "wn_part_d3dcompiler_47_sub"
+msgstr "Se faltar “d3dcompiler_47.dll”."
+
+#. English: DirectX 9
+msgid "wn_part_d3dx9"
+msgstr "DirectX 9"
+
+#. English: For older games, if \"d3dx9_43.dll\" or similar is missing.
+msgid "wn_part_d3dx9_sub"
+msgstr "Para jogos mais antigos, se faltar “d3dx9_43.dll” ou parecido."
+
+#. English: .NET 4.8
+msgid "wn_part_dotnet48"
+msgstr ".NET 4.8"
+
+#. English: For mod managers and installers. Can take several minutes.
+msgid "wn_part_dotnet48_sub"
+msgstr "Para gerenciadores de mods e instaladores. Pode levar vários minutos."
+
+#. English: Couldn't install it. Check the internet connection and try again.
+msgid "wn_part_failed"
+msgstr "Não foi possível instalar. Verifique a internet e tente de novo."
+
+#. English: Visual C++
+msgid "wn_part_vcrun2022"
+msgstr "Visual C++"
+
+#. English: If \"MSVCP140.dll\" or \"VCRUNTIME140.dll\" is missing. Many games and mods need it.
+msgid "wn_part_vcrun2022_sub"
+msgstr "Se faltar “MSVCP140.dll” ou “VCRUNTIME140.dll”. Muitos jogos e mods precisam dele."
+
+#. English: XACT sound
+msgid "wn_part_xact"
+msgstr "Som XACT"
+
+#. English: For older games with no sound.
+msgid "wn_part_xact_sub"
+msgstr "Para jogos mais antigos sem som."
+
+#. English: Run a program
+msgid "wn_program"
+msgstr "Executar um programa"
+
+#. English: Any .exe or .msi next to the game.
+msgid "wn_program_sub"
+msgstr "Qualquer .exe ou .msi junto do jogo."
+
+#. English: The game's Windows goes back to how it was before it. Saves stay.
+msgid "wn_remove_ask"
+msgstr "O Windows do jogo volta a ser como era antes. Os saves ficam."
+
+#. English: Couldn't remove it.
+msgid "wn_remove_failed"
+msgstr "Não foi possível remover."
+
+#. English: Remove {name}?
+msgid "wn_remove_title"
+msgstr "Remover {name}?"
+
+#. English: It started, but quit right away with an error.
+msgid "wn_run_failed"
+msgstr "Abriu, mas fechou logo em seguida com um erro."
+
+#. English: Type what the game is looking for, e.g. msvcp140.dll
+msgid "wn_search"
+msgstr "Digite o que o jogo procura, ex.: msvcp140.dll"
+
+#. English: Couldn't change the setting.
+msgid "wn_setting_failed"
+msgstr "Não foi possível mudar a configuração."
+
+#. English: Settings
+msgid "wn_settings"
+msgstr "Configurações"
+
+#. English: Cancelling, putting everything back…
+msgid "wn_stage_cancel"
+msgstr "Cancelando e voltando ao que era…"
+
+#. English: Downloading
+msgid "wn_stage_download"
+msgstr "Baixando"
+
+#. English: Installing
+msgid "wn_stage_install"
+msgstr "Instalando"
+
+#. English: Getting ready…
+msgid "wn_stage_prepare"
+msgstr "Preparando…"
+
+#. English: Almost done…
+msgid "wn_stage_settle"
+msgstr "Quase pronto…"
+
+#. English: Putting everything back…
+msgid "wn_stage_undo"
+msgstr "Voltando ao que era…"
+
+#. English: Every part there is, in its own window.
+msgid "wn_tricks_sub"
+msgstr "Todos os componentes, em janela própria."
+
+#. English: Windows version
+msgid "wn_version"
+msgstr "Versão do Windows"
+
+#. English: What the game sees. Change it only if an old game won't start.
+msgid "wn_version_sub"
+msgstr "É o que o jogo vê. Mude só se um jogo antigo não abrir."
+
+#. English: In its own window
+msgid "wn_window"
+msgstr "Em janela própria"
+
+#. English: If an old game messes up the screen resolution.
+msgid "wn_window_sub"
+msgstr "Se um jogo antigo bagunça a resolução da tela."
+
+#. English: Wine's own settings window.
+msgid "wn_winecfg_sub"
+msgstr "A janela de configurações do próprio Wine."
+
 #. English: You can change this any time in {settings}.
 msgid "ws_ask_hint"
 msgstr "Você pode mudar isso a qualquer momento em {settings}."
@@ -7626,9 +8226,9 @@ msgstr "O Modo console foi feito para a tela grande e o controle. O visual é vo
 msgid "wt_couch_t"
 msgstr "No conforto do sofá"
 
-#. English: Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting.
+#. English: Proton, launch options, missing Windows parts and save backups: all in one place. If you're not sure what to pick, there's a recommended setting.
 msgid "wt_fix_s"
-msgstr "Proton, opções de inicialização e backups dos saves ficam em um só lugar. Na dúvida, use a configuração recomendada."
+msgstr "Proton, opções de inicialização, partes do Windows que faltam e backups dos saves: tudo em um só lugar. Na dúvida, use a configuração recomendada."
 
 #. English: When a game acts up
 msgid "wt_fix_t"
@@ -7657,6 +8257,14 @@ msgstr "O leme é seu, capitão."
 #. English: Land ho!
 msgid "wt_land"
 msgstr "Terra à vista!"
+
+#. English: Drop the file you downloaded on the game's page and PlunderHub puts it in the right place. Switch a mod off or take it out whenever you like: the original files come back.
+msgid "wt_mods_s"
+msgstr "Solte o arquivo baixado na página do jogo e o PlunderHub coloca tudo no lugar certo. Desative ou remova um mod quando quiser: os arquivos originais voltam."
+
+#. English: Mods made easy
+msgid "wt_mods_t"
+msgstr "Mods sem complicação"
 
 #. English: Next
 msgid "wt_next"

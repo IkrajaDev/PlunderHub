@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="24-fleet-orders.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 11 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 14 / 26 &nbsp;·&nbsp;
   <a href="07-game-menu.md"><b>Next →</b></a>
 </p>
 

@@ -39,6 +39,10 @@ SETTING = "steam_control_on"
 STEAM_POLL_S = 1
 
 
+# a Steam download that stands: behind another one, stopped, its window unanswered, Steam not running
+WAITS = ("other", "suspended", "dialog", "error", "steam")
+
+
 def activity_text(_, dl) -> str:
     """What Steam does while the bar still stands at 0 (core/treasure.steam_activity)."""
     act = dl.get("activity")
@@ -47,11 +51,23 @@ def activity_text(_, dl) -> str:
     key, arg = act
     # waiting behind something or stopped by Steam: said at any percent;
     # the rest only while nothing has landed yet
-    if key not in ("other", "suspended", "dialog") and float(dl.get("frac") or 0) >= 0.005:
+    if key not in WAITS and float(dl.get("frac") or 0) >= 0.005:
         return ""
+    if key == "error":
+        return _("ld_act_error").format(why=arg)
     if key == "other":
         return _("ld_act_other").format(name=arg) if arg else _("ld_act_other_any")
     return _(f"ld_act_{key}")
+
+
+def state_of(dl) -> Optional[str]:
+    """Its state as shown. Steam loads one game at a time: one it put behind
+    another, or stopped, waits - whatever it has already (user 2027-01-02:
+    Windrose said Downloading at 5 % while Steam had it under Up Next)."""
+    state = dl.get("state")
+    if state in ("downloading", "installing") and (dl.get("activity") or ("",))[0] in WAITS:
+        return "waiting"
+    return state
 
 
 def _fmt(n: float) -> str:
@@ -247,7 +263,7 @@ class LoadingDock(Gtk.ScrolledWindow):
             return "paused"
         if item is not None:
             return "now" if item["active"] else "next"
-        return "now" if dl.get("state") in ("downloading", "installing") else "next"
+        return "now" if state_of(dl) in ("downloading", "installing") else "next"
 
     def refresh(self):
         """Now loading on top, then what's next (numbered, in order), then
@@ -734,7 +750,7 @@ class LoadingDock(Gtk.ScrolledWindow):
             return
         is_steam = dl.get("launcher") == "Steam"
         item = self._steam_item(uid) if is_steam else None
-        state = dl.get("state")
+        state = dl.get("state") if item else state_of(dl)       # steered: Steam itself says it
         paused = state == "paused" or bool(item and (item["paused"] or (self.steam_state or {}).get("paused")))
         if paused:
             key, kind = "ld_state_paused", "bg-pill-warn"
@@ -894,6 +910,9 @@ class LoadingDock(Gtk.ScrolledWindow):
         self.steam_note.set_visible(bool(note))
         # the Pause all / Resume all button
         everything_paused = bool(self._uids()) and not self._groups.get("now") and not self._groups.get("next")
+        # with Steam's own downloads only, and its control off, it had nothing to do
+        self.all_btn.set_visible(s is not None or any(self.view.downloads[u].get("direct")
+                                                      and self.view.downloads[u].get("pausable") for u in self._uids()))
         self.all_btn.set_label(_("ld_resume_all") if everything_paused else _("ld_pause_all"))
 
     def _start_poll(self):
@@ -927,6 +946,8 @@ class LoadingDock(Gtk.ScrolledWindow):
         elif not steam_cef.enabled():
             self.steam_state = None
             self._port_open = False
+            for uid in self._steam_uids():
+                self.view.downloads[uid]["steam_paused"] = False       # not known any more
             self.refresh()
         return True
 
@@ -1146,7 +1167,7 @@ class InstallCard(Gtk.Revealer):
     def update(self, view):
         _ = self.app._
         uids = [u for u in view.queue if view.downloads.get(u, {}).get("state") != "done"]
-        now = next((u for u in uids if view.downloads[u].get("state") in ("downloading", "installing")), None)
+        now = next((u for u in uids if state_of(view.downloads[u]) in ("downloading", "installing")), None)
         uid = now or (uids[0] if uids else None)
         self.set_reveal_child(uid is not None)
         if uid is None:
@@ -1154,7 +1175,7 @@ class InstallCard(Gtk.Revealer):
         dl = view.downloads[uid]
         game = view.dock_game(uid)
         self.title.set_text(game.title if game else uid)
-        state = "paused" if dl.get("steam_paused") else dl.get("state")
+        state = "paused" if dl.get("steam_paused") else state_of(dl)
         key = {"installing": "ld_state_installing", "downloading": "ld_state_downloading",
                "paused": "ld_state_paused"}.get(state, "ld_state_waiting")
         self.state.set_text(_(key))

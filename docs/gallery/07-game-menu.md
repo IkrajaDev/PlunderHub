@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="13-bilge-cleaning.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 12 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 15 / 26 &nbsp;·&nbsp;
   <a href="10-game-launch-options.md"><b>Next →</b></a>
 </p>
 

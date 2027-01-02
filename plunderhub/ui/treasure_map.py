@@ -58,6 +58,7 @@ from plunderhub.ui.home_mixin import _accent_rgb, _on_accent_rgb, _pango_layout,
 from plunderhub.core import treasure as hold_data
 from plunderhub.core.treasure import OwnedGame, StoreState
 from plunderhub.ui.game_page import TIER_COLOURS
+from plunderhub.ui.loading_dock import state_of
 
 TABS = ("all", "steam", "epic", "gog", "amazon", "faugus")
 STORE_NAMES = {"steam": "Steam", "epic": "Epic", "gog": "GOG", "amazon": "Amazon", "faugus": "Faugus"}
@@ -1347,12 +1348,45 @@ class GameCard:
                       if c.get_active() >= 0 else None)
         combo.set_hexpand(True)
         grid.attach(combo, 1, 2, 1, 1)
+        if hold_data.heroic_linux_version(self.game.store, self.game.app_id):
+            # Proton stays the default (user's rule); GOG's Linux version is another download
+            native = Gtk.CheckButton(label=app._("gp_lo_native"))
+            native.set_tooltip_text(app._("gp_lo_native_sub"))
+            native.set_focus_on_click(False)
+
+            def picked(b):
+                self.choice["platform"] = "linux" if b.get_active() else "windows"
+                combo.set_sensitive(not b.get_active())
+                self._ask_sizes(self.choice["platform"])
+            native.connect("toggled", picked)
+            grid.attach(native, 1, 4, 1, 1)
         if fixed:
             note = label(app._("tm_flatpak_fixed_paths"))
             note.set_line_wrap(True)
             note.set_max_width_chars(60)
             grid.attach(note, 0, 3, 2, 1)
         return grid
+
+    def _ask_sizes(self, platform: str):
+        """The other version's size and DLCs, from the store."""
+        game = self.game
+
+        def work():
+            found = hold_data.heroic_install_info(game.store, game.app_id, platform)
+
+            def put():
+                if self.dlg is None or self.choice.get("platform") != platform or not found.get("disk_size"):
+                    return False
+                for w in self.dlc_slot.get_children():
+                    self.dlc_slot.remove(w)
+                self.choice.pop("dlcs", None)
+                self.choice.pop("dlc_sizes", None)
+                self._got({**(self.info or {}), "size": found["disk_size"], "download": found.get("download_size") or 0,
+                           "dlcs": found.get("dlcs") or [], "lang": found.get("lang")}, None)
+                self._show_dlc_slot()
+                return False
+            GLib.idle_add(put)
+        threading.Thread(target=work, daemon=True).start()
 
     def _steam_options(self) -> Gtk.Widget:
         """Steam's install window's one choice: the library - every one
@@ -1395,17 +1429,19 @@ class GameCard:
 
     def _fill_dlcs(self, dlcs: List[Dict]):
         """Heroic's "Select components to install": Install all DLCs, then
-        each one, all ticked (as Heroic and Steam start them)."""
+        each one, all ticked (as Heroic and Steam start them) but a
+        game's modding tools, which Steam leaves out too."""
         app, f = self.app, self.f
         self.choice["dlc_sizes"] = {d["id"]: (int(d.get("size") or 0), int(d.get("download") or d.get("size") or 0))
                                     for d in dlcs}
-        self.choice["dlcs"] = [d["id"] for d in dlcs]
+        self.choice["dlcs"] = [d["id"] for d in dlcs if not d.get("optional")]
         head = Gtk.Label(label=app._("tm_dlc_title"), xalign=0)
         head.get_style_context().add_class("tm-card-hint")
         self.dlc_slot.pack_start(head, False, False, 0)
         every = Gtk.CheckButton(label=app._("tm_dlc_all").format(n=len(dlcs)))
         every.set_focus_on_click(False)
-        every.set_active(True)
+        every.set_active(len(self.choice["dlcs"]) == len(dlcs))
+        every.set_inconsistent(0 < len(self.choice["dlcs"]) < len(dlcs))
         every.set_margin_top(4)
         self.dlc_slot.pack_start(every, False, False, 0)
         listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -1435,7 +1471,7 @@ class GameCard:
         for d in dlcs:
             c = Gtk.CheckButton()
             c.set_focus_on_click(False)
-            c.set_active(True)
+            c.set_active(not d.get("optional"))
             line = Gtk.Box(spacing=10)
             name = Gtk.Label(label=d["title"], xalign=0)
             name.set_ellipsize(Pango.EllipsizeMode.END)
@@ -2343,6 +2379,7 @@ class TreasureMap(Gtk.Box):
         self.store_dl_games: Dict[str, object] = {}
         self._store_dl_busy = False
         GLib.timeout_add_seconds(3, steady(self._poll_store_downloads))
+        GLib.timeout_add_seconds(3, steady(self._look_for_steam_installs))
         self.faugus_running: set = set()                   # Faugus games with a program up in their prefix
         self._fg_poll_id: Optional[int] = None
         self._signature = None
@@ -3174,10 +3211,15 @@ class TreasureMap(Gtk.Box):
             GLib.idle_add(put)
 
         def work():
-            ok, why = hold_data.heroic_install(
-                game.store, game.app_id, game.title, choice["path"], choice["prefix"], choice["wine"],
-                on_progress=progress, on_proc=lambda p: dl.__setitem__("proc", p),
-                lang=info.get("lang") or "en-US", dlcs=choice.get("dlcs"))
+            ok, why = True, ""
+            if choice.get("before"):                # switching versions: the saves, the mods
+                ok, why = choice["before"]()
+            if ok:
+                ok, why = hold_data.heroic_install(
+                    game.store, game.app_id, game.title, choice["path"], choice["prefix"], choice["wine"],
+                    on_progress=progress, on_proc=lambda p: dl.__setitem__("proc", p),
+                    lang=info.get("lang") or "en-US", dlcs=choice.get("dlcs"),
+                    platform=choice.get("platform") or "windows", replace=bool(choice.get("replace")))
 
             def done():
                 if dl.get("paused"):
@@ -3433,13 +3475,38 @@ class TreasureMap(Gtk.Box):
     def _sample_rate(dl: Dict):
         """A sample a second of the speed while it's going, for the
         Loading Dock's graphs and numbers."""
-        if dl.get("state") not in ("downloading", "installing") or dl.get("steam_paused"):
+        if state_of(dl) not in ("downloading", "installing") or dl.get("steam_paused"):
             return
         dl.setdefault("began", time.time())
         samples = dl.setdefault("samples", [])
         samples.append(float(dl.get("rate") or dl.get("speed") or 0))
         if len(samples) > 6 * 3600:
             del samples[: len(samples) - 6 * 3600]
+
+    def _look_for_steam_installs(self) -> bool:
+        """Every 3 s: an install begun in Steam itself - or one given up on
+        while its window was still open - is followed too."""
+        if self.__dict__.get("_steam_look_busy") or not self.games_by_uid \
+                or not self.app._launcher_is_running("Steam"):
+            return True
+        self._steam_look_busy = True
+
+        def work():
+            try:
+                found = hold_data.steam_installing()
+            except Exception as e:  # noqa: BLE001 - looked for again in 3 s
+                logger.debug(f"Treasure Map: Steam's installs not read: {e}")
+                found = {}
+
+            def put():
+                self._steam_look_busy = False
+                if any(f"steam:{a}" in self.games_by_uid and f"steam:{a}" not in self.queue
+                       and f"steam:{a}" not in self.removing for a in found):
+                    self._recover_installs()
+                return False
+            GLib.idle_add(put)
+        threading.Thread(target=work, name="plunderhub-steam-installs", daemon=True).start()
+        return True
 
     def _recover_installs(self):
         """PlunderHub started again while installs went on (Steam and Heroic
@@ -3455,7 +3522,7 @@ class TreasureMap(Gtk.Box):
             for appid, mtime in hold_data.steam_installing().items():
                 uid = f"steam:{appid}"
                 game = self.games_by_uid.get(uid)
-                if game is None or uid in self.downloads:
+                if game is None or uid in self.queue or uid in self.removing:
                     continue
                 self.downloads[uid] = dict(base, launcher="Steam", wall0=min(time.time(), mtime) - 60)
                 self.queue.append(uid)
@@ -3741,7 +3808,7 @@ class TreasureMap(Gtk.Box):
         for uid in list(self.queue):
             game = self.dock_game(uid)
             dl = self.downloads[uid]
-            if game is None:
+            if game is None or uid in self.removing:
                 self.queue.remove(uid)
                 continue
             self._sample_rate(dl)
@@ -3749,8 +3816,6 @@ class TreasureMap(Gtk.Box):
                 continue
             if game.store == "steam":
                 m = hold_data.steam_manifest(game.app_id)
-                if m is not None and not self.app._launcher_is_running("Steam"):
-                    dl["activity"] = ("steam", "")
                 if m is None:
                     # Steam's install window is inside its own window (no window of
                     # its own to watch) and Cancel leaves no line in its logs: waited
@@ -3765,40 +3830,43 @@ class TreasureMap(Gtk.Box):
                 # then the game's files, then the commit) and how big it is, and
                 # the part's own folder shows how much has landed
                 apps = Path(m["lib"]) / "steamapps"
-                # nothing landing yet: what Steam does meanwhile (the Loading Dock says it)
-                dl["activity"] = hold_data.steam_activity(game.app_id, dl["wall0"])
-                p = hold_data.steam_phase(game.app_id, dl["wall0"]) or {}
-                phase = p.get("phase") or "game"
-                if phase != dl.get("phase"):
-                    dl["last"], dl["rate"], dl["bytes"] = None, 0, 0     # a new part: its own count
-                    dl["bytes0"] = dl["got0"] = None
+                if m["StateFlags"] & 4:                  # fully installed (an update may follow at once)
+                    self._landed(uid, game, m["SizeOnDisk"])
+                    changed = True
+                    continue
+                # what Steam does meanwhile, or what this one waits for (the Loading Dock says it)
+                up = self.app._launcher_is_running("Steam")
+                dl["activity"] = hold_data.steam_activity(game.app_id) if up else ("steam", "")
+                p = hold_data.steam_phase(game.app_id)
+                phase = p["phase"]
+                total = p.get("download")
+                if (phase, total) != dl.get("part"):
+                    dl["part"] = (phase, total)
+                    self._forget_rate(dl)                # a new part: its own count
+                    if phase != dl.get("phase"):
+                        dl["got"] = 0
                 dl["phase"] = phase
+                dl["state"] = "installing" if phase == "commit" else "downloading"
+                dl["size"] = total or m["BytesToDownload"] or dl["size"]
+                if state_of(dl) == "waiting":
+                    self._forget_rate(dl)
                 if phase == "shaders":
                     folders = [apps / "shadercache" / game.app_id / "downloads"]
                 else:
-                    folders = [apps / "downloading" / game.app_id] + \
-                        ([apps / "common" / m["installdir"]] if m.get("installdir") else [])
+                    folders = [apps / "downloading" / game.app_id]
                 self._measure_folder(uid, folders)
-                size = p.get("download") or m["BytesToDownload"] or m["SizeOnDisk"]
-                stage = p.get("stage") or m["BytesToStage"] or size
-                got = m["BytesDownloaded"] if phase == "game" and m["BytesToDownload"] == size else 0
-                if stage and dl["bytes"]:
-                    # from where it stood when first measured (a download taken up
-                    # again after a restart has its folder full already): what
-                    # the manifest said then, plus the folder's growth since
-                    if dl.get("bytes0") is None:
-                        dl["bytes0"], dl["got0"] = dl["bytes"], got
-                    grown = max(0, dl["bytes"] - dl["bytes0"]) * size / stage
-                    got = max(got, int(dl["got0"] + grown)) if dl["got0"] else \
-                        max(got, int(size * min(1.0, dl["bytes"] / stage)))
-                dl["size"] = size
-                self._step(dl, got, now)
-                if m["StateFlags"] == 4 and phase in ("game", "between", "commit") and \
-                        m["BytesStaged"] >= m["BytesToStage"] and (phase != "game" or got >= size):
-                    self._landed(uid, game, m["SizeOnDisk"])
-                    changed = True
+                if phase == "commit":
+                    self._step(dl, dl["size"], now)      # all there, being moved into place
+                elif total is None:
+                    self._show_got(dl, max(dl.get("got") or 0, m["BytesDownloaded"]))
+                elif dl.get("measured"):
+                    got = max(dl.get("got") or 0, hold_data.steam_got(p, dl["bytes"]))
+                    if state_of(dl) == "waiting":
+                        self._show_got(dl, got)
+                    else:
+                        self._step(dl, got, now)
                 else:
-                    dl["state"] = "installing" if phase == "commit" else "downloading"
+                    self._show_got(dl, max(dl.get("got") or 0, p["download0"]))
             else:
                 h = hold_data.heroic_download(game.app_id)
                 if h is None or h["added"] < dl["wall0"] - 10:
@@ -3815,12 +3883,14 @@ class TreasureMap(Gtk.Box):
                     changed = True
                     continue
                 dl["size"] = h["size"]
-                if h["status"] in ("queued", "") and dl["state"] == "asked":
-                    dl["state"] = "queued"
+                if not h["active"] or not self.app._launcher_is_running("Heroic"):
+                    dl["state"] = "queued"               # behind another one, or Heroic is closed
+                    self._forget_rate(dl)
                 else:
                     dl["state"] = "downloading"
                     self._measure_folder(uid, h["target"])
-                    self._step(dl, dl["bytes"], now)
+                    if dl.get("measured"):
+                        self._step(dl, dl["bytes"], now)
         for uid in list(self.removing):
             game = self.games_by_uid.get(uid)
             since, limit = self._removing_since.get(uid, (now, 0))
@@ -3854,15 +3924,34 @@ class TreasureMap(Gtk.Box):
             return False
         return True
 
-    def _step(self, dl, got, now):
+    @staticmethod
+    def _forget_rate(dl):
+        """Its speed is counted anew, from the next measure of its folder."""
+        dl.update(last=None, rate=0, measured=False)
+
+    @staticmethod
+    def _show_got(dl, got):
+        dl["got"] = got
         if dl["size"]:
             dl["frac"] = max(0.0, min(1.0, got / dl["size"]))
+
+    _RATE_AFTER = 2.0           # seconds measured before a speed is told
+
+    def _step(self, dl, got, now):
+        self._show_got(dl, got)
         last = dl.get("last")
-        if last is not None and now > last[0]:
-            inst = max(0.0, (got - last[1]) / (now - last[0]))
-            dl["rate"] = inst if not dl["rate"] else dl["rate"] * 0.6 + inst * 0.4
+        if last is None:
+            dl["points"] = []
+        # over the last seconds: a launcher writes to the disk in bursts, and one of
+        # those read as the top speed (144 MB/s on a 1 Gbit line, 01-02)
+        points = dl.setdefault("points", [])
+        points.append((now, got))
+        while len(points) > 2 and now - points[1][0] >= 5.0:
+            points.pop(0)
+        since, had = points[0]
+        if now > since and now - since >= self._RATE_AFTER:
+            dl["rate"] = max(0.0, (got - had) / (now - since))
         dl["last"] = (now, got)
-        dl["got"] = got
 
     def _measure_folder(self, uid, target):
         """Heroic says nothing about bytes: the game's folder, growing - read
@@ -3879,6 +3968,7 @@ class TreasureMap(Gtk.Box):
             def put():
                 dl["bytes"] = n
                 dl["measuring"] = False
+                dl["measured"] = True
                 return False
             GLib.idle_add(put)
         threading.Thread(target=work, daemon=True).start()
@@ -4184,6 +4274,90 @@ def uninstall_action(app, game):
     if game.launcher not in ("Steam", "Heroic", "Faugus"):
         return None
     return lambda: (_uninstall_from_faugus if game.launcher == "Faugus" else _uninstall_from_library)(app, game)
+
+
+def switch_version(app, game, to: str, parent: Gtk.Window, started: Callable[[], None]):
+    """A GOG game's Linux version in place of its Windows one, or back: asked
+    with its size, then downloaded through the Loading Dock. started: it began."""
+    _ = app._
+    view = getattr(app, "_tm_view", None)
+    app_id = game.uid.split(":")[-1]
+    owned = view.games_by_uid.get(f"gog:{app_id}") if view is not None else None
+    if owned is None or owned.uid in view.queue or owned.uid in view.removing:
+        return
+
+    def ask(info, there):
+        size = info.get("download_size") or 0
+        free = hold_data._free_space([Path(there["install_path"]).parent])[0]
+        if not size:
+            return message(_("tm_install_failed").format(game=game.title), _("gp_version_no_answer"))
+        if app._is_game_running(game.uid):
+            return message(_("gp_version_running"), None)
+        if info.get("disk_size", 0) > free + owned.size:
+            return message(_("tm_install_failed").format(game=game.title),
+                           _("gp_version_room").format(size=_fmt_gb(info["disk_size"])))
+        r = app._card_dialog(
+            _("gp_version_linux_t" if to == "linux" else "gp_version_windows_t"),
+            _("gp_version_text").format(size=_fmt_gb(size)),
+            [(_("dialog_cancel"), Gtk.ResponseType.CANCEL, "ghost"),
+             (_("gp_version_go"), Gtk.ResponseType.OK, "accent")],
+            icon_name="package-symbolic", default=Gtk.ResponseType.CANCEL, transient_for=parent)
+        if r != Gtk.ResponseType.OK:
+            return
+        d = hold_data.heroic_defaults(game.title)
+        versions = hold_data.heroic_wine_versions()
+        prefix = hold_data.heroic_game_prefix(app_id)
+        choice = {"path": str(Path(there["install_path"]).parent), "prefix": str(prefix or d["prefix"]),
+                  "wine": {} if to == "linux" else hold_data.latest_wine(versions) or d["wine"]
+                  or hold_data.preferred_wine(versions),
+                  "dlcs": [str(i) for i in there.get("installedDLCs") or []], "platform": to, "replace": True,
+                  "before": before_switch(app, game, there["install_path"])}
+        view.start_heroic_install(owned, choice, {"download": size, "lang": info.get("lang")})
+        if owned.uid in view.queue:
+            started()
+
+    def message(title, text):
+        app._card_dialog(title, text, [(_("dialog_ok"), Gtk.ResponseType.CLOSE, "ghost")],
+                         icon_name="circle-alert-symbolic", transient_for=parent)
+
+    def work():
+        info = hold_data.heroic_install_info("gog", app_id, to)
+        root = hold_data.heroic_root()
+        there = (hold_data._heroic_installed(root, "gog") or {}).get(app_id) if root else None
+        GLib.idle_add(lambda: (ask(info, there) if there and there.get("install_path") and parent.get_visible()
+                               else None) and False)
+    threading.Thread(target=work, daemon=True).start()
+
+
+def before_switch(app, game, folder: str) -> Callable[[], Tuple[bool, str]]:
+    """What's done before the version that's there goes: its saves backed up
+    (some games keep them in their own folder), its mods switched off."""
+    locations = app.save_locations(game)
+    done = []
+
+    def work() -> Tuple[bool, str]:
+        if done:                                    # again after a pause
+            return True, ""
+        from plunderhub.core.mod_install import ModStore
+        from plunderhub.core.save_backup import back_up
+        try:
+            if any(Path(path).is_dir() for _label, path in locations):
+                back_up(game.uid, game.title, locations)
+        except OSError as e:
+            inside = [p for _label, p in locations if Path(folder).resolve() in (Path(p).resolve(), *Path(p).resolve().parents)]
+            logger.warning(f"Version switch: {game.title}: saves not backed up: {e}")
+            if inside:
+                return False, app._("gp_version_saves")
+        try:
+            store = ModStore(Path(folder))
+            for mod in store.load():
+                if mod.on:
+                    store.switch(mod.id, False)
+        except Exception as e:  # noqa: BLE001 - the files go anyway
+            logger.warning(f"Version switch: {game.title}: mods not switched off: {e}")
+        done.append(True)
+        return True, ""
+    return work
 
 
 def attach(app, opts):

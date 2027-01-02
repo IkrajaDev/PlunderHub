@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="16-settings-appearance.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 1 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 1 / 26 &nbsp;·&nbsp;
   <a href="12-shipwright.md"><b>Next →</b></a>
 </p>
 

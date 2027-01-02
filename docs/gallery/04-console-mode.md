@@ -1,8 +1,8 @@
 <h2 align="center">Console Mode</h2>
 
 <p align="center">
-  <a href="03-game-overview.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 5 / 23 &nbsp;·&nbsp;
+  <a href="34-windows.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 7 / 26 &nbsp;·&nbsp;
   <a href="17-themes.md"><b>Next →</b></a>
 </p>
 

@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="22-dlc-tab.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 16 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 19 / 26 &nbsp;·&nbsp;
   <a href="21-loading-dock.md"><b>Next →</b></a>
 </p>
 

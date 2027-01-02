@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="07-game-menu.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 13 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 16 / 26 &nbsp;·&nbsp;
   <a href="20-performance.md"><b>Next →</b></a>
 </p>
 

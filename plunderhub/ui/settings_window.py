@@ -653,6 +653,9 @@ class SettingsWindow:
         app.show_anticheat_badge_check = self.switch(app.show_anticheat_badge)
         self.row(card, self._("show_anticheat_badge_check"), self._("show_anticheat_badge_sub"),
                  [app.show_anticheat_badge_check], icon="shield-check-symbolic")
+        app.show_mods_badge_check = self.switch(app.show_mods_badge)
+        self.row(card, self._("show_mods_badge_check"), self._("show_mods_badge_sub"),
+                 [app.show_mods_badge_check], icon="puzzle-symbolic")
         app.show_fsr4_badge_check = self.switch(app.show_fsr4_badge)
         if fsr4.card() is not None:     # nothing to show on any other card
             self.row(card, self._("show_fsr4_badge_check"), self._("show_fsr4_badge_sub"),

@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="20-performance.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 15 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 18 / 26 &nbsp;·&nbsp;
   <a href="09-treasure-map-faugus.md"><b>Next →</b></a>
 </p>
 

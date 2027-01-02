@@ -349,6 +349,21 @@ def which(name: str) -> Optional[str]:
     return shutil.which(name) or shutil.which(name, path=os.pathsep.join(GAME_BIN_DIRS))
 
 
+@functools.lru_cache(maxsize=1)
+def cp_shares() -> bool:
+    """Whether this cp knows --reflink and --preserve: BusyBox's (Alpine) doesn't, and fails on them."""
+    try:
+        said = subprocess.run(["cp", "--help"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return b"--reflink" in said and b"--preserve" in said
+
+
+def cp_words(how: str = "auto") -> List[str]:
+    """cp for a whole folder, its blocks shared where the file system can."""
+    return ["cp", "-a"] + ([f"--reflink={how}"] if cp_shares() else [])
+
+
 def immutable_system() -> Optional[str]:
     """The system's name when its packages can't be changed the usual
     way - Fedora Atomic (Silverblue, Kinoite, Bazzite, Bluefin) and other

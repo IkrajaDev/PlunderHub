@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="10-game-launch-options.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 14 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 17 / 26 &nbsp;·&nbsp;
   <a href="22-dlc-tab.md"><b>Next →</b></a>
 </p>
 

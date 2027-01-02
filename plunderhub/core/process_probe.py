@@ -22,7 +22,7 @@ import time
 from typing import Dict, Optional, Tuple, Union
 
 from plunderhub.core.steam_heroic import is_steam_appid_running
-from plunderhub.core.steam_launch_status import SteamLaunchStage, steam_launch_stage
+from plunderhub.core.steam_launch_status import STEAM_GONE, SteamLaunchStage, steam_launch_stage
 from plunderhub.core.utils import GameProcessMatch, is_directory_process_running, is_game_process_running
 from plunderhub.logging_setup import logger
 
@@ -31,6 +31,11 @@ Reading = Optional[bool]
 # (steam appid, what identifies the game's processes) - the latter either
 # a plain install directory or a full GameProcessMatch.
 ProbeTarget = Tuple[Optional[str], Union[None, str, GameProcessMatch]]
+
+
+# Steam was there during the launch, and hasn't been for this long: it quit
+# (between updating itself and starting again it's gone for a moment)
+STEAM_GONE_SECONDS = 15.0
 
 
 class ProcessProbe:
@@ -43,6 +48,8 @@ class ProcessProbe:
         # Steam launches still on their way: uid -> when asked for
         self._launches: Dict[str, float] = {}
         self._stages: Dict[str, SteamLaunchStage] = {}
+        # (uid, when asked for) -> when Steam was last seen during it (monotonic)
+        self._steam_seen: Dict[Tuple[str, float], float] = {}
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -112,6 +119,9 @@ class ProcessProbe:
                 fresh[uid] = self._probe(uid, appid, process_match)
                 if appid is not None and uid in launches:
                     stage = steam_launch_stage(appid, launches[uid])
+                    if (stage is None or stage.stage not in ("running", "failed")) and fresh[uid] is not True \
+                            and self._steam_quit(uid, launches[uid]):
+                        stage = SteamLaunchStage("failed", time.time(), STEAM_GONE)
                     if stage is not None:
                         stages[uid] = stage
             with self._lock:
@@ -119,6 +129,19 @@ class ProcessProbe:
                 self._stages = {uid: st for uid, st in stages.items() if uid in self._launches}
             self._wake.wait(self._interval)
             self._wake.clear()
+
+    def _steam_quit(self, uid: str, asked_at: float) -> bool:
+        """Whether Steam came up for this launch and is gone again - its
+        logs just stop then, and the launch would wait forever."""
+        from plunderhub.core.launch_options import launcher_pids
+        key = (uid, asked_at)
+        now = time.monotonic()
+        if launcher_pids("Steam"):
+            self._steam_seen = {k: t for k, t in self._steam_seen.items() if k[0] != uid}
+            self._steam_seen[key] = now
+            return False
+        seen = self._steam_seen.get(key)
+        return seen is not None and now - seen >= STEAM_GONE_SECONDS
 
     def _probe(self, uid: str, appid: Optional[str],
                process_match: Union[None, str, GameProcessMatch]) -> Reading:

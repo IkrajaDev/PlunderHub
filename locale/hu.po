@@ -2086,6 +2086,54 @@ msgstr "Fájl feltöltése…"
 msgid "gp_version"
 msgstr "Verzió"
 
+#. English: Linux version…
+msgid "gp_version_get_linux"
+msgstr "Linuxos változat…"
+
+#. English: Windows version…
+msgid "gp_version_get_windows"
+msgstr "Windowsos változat…"
+
+#. English: Install
+msgid "gp_version_go"
+msgstr "Telepítés"
+
+#. English: Runs natively
+msgid "gp_version_is_linux"
+msgstr "Natívan fut"
+
+#. English: Install the Linux version?
+msgid "gp_version_linux_t"
+msgstr "Telepíted a linuxos változatot?"
+
+#. English: GOG didn't answer. Nothing was changed.
+msgid "gp_version_no_answer"
+msgstr "A GOG nem válaszolt. Semmi sem változott."
+
+#. English: It needs {size} of room.
+msgid "gp_version_room"
+msgstr "{size} hely kell neki."
+
+#. English: Quit the game first
+msgid "gp_version_running"
+msgstr "Előbb lépj ki a játékból"
+
+#. English: The saves in the game's folder couldn't be backed up. Nothing was changed.
+msgid "gp_version_saves"
+msgstr "A játék mappájában lévő mentésekről nem sikerült másolatot készíteni. Semmi sem változott."
+
+#. English: Its Linux version is a separate download
+msgid "gp_version_sub"
+msgstr "A linuxos változata külön letöltés"
+
+#. English: {size} to download. It replaces the version you have now. Saves and mods don't carry over between the two; your saves are backed up first.
+msgid "gp_version_text"
+msgstr "{size} letöltés. A mostani változat helyére kerül. A mentések és a modok nem vihetők át a kettő között; a mentéseidről előbb biztonsági másolat készül."
+
+#. English: Install the Windows version?
+msgid "gp_version_windows_t"
+msgstr "Telepíted a windowsos változatot?"
+
 #. English: {n} games · {size}
 msgid "harbor_games"
 msgstr "{n} játék · {size}"
@@ -2629,6 +2677,10 @@ msgstr "A Steam helyet foglal a lemezen"
 #. English: Waiting for you in Steam's install window
 msgid "ld_act_dialog"
 msgstr "Vár rád a Steam telepítőablakában"
+
+#. English: Steam stopped it: {why}
+msgid "ld_act_error"
+msgstr "A Steam leállította: {why}"
 
 #. English: Steam updates {name} first
 msgid "ld_act_other"
@@ -3294,10 +3346,6 @@ msgstr "Gamescope"
 msgid "lo_tab_general"
 msgstr "Általános"
 
-#. English: Wine prefix
-msgid "lo_tab_prefix"
-msgstr "Wine-prefix"
-
 #. English: Text mode
 msgid "lo_tab_text"
 msgstr "Szöveges mód"
@@ -3401,6 +3449,390 @@ msgstr "A PlunderHub {version} a fedélzeten - ez változott."
 #. English: Captain's Log
 msgid "log_title"
 msgstr "Kapitányi napló"
+
+#. English: Try again
+msgid "md_again"
+msgstr "Próbáld újra"
+
+#. English: Another folder…
+msgid "md_ask_other"
+msgstr "Másik mappa…"
+
+#. English: The game's main folder
+msgid "md_ask_root"
+msgstr "A játék fő mappája"
+
+#. English: The files don't say for sure. The mod's description usually does.
+msgid "md_ask_text"
+msgstr "Ezt a fájlokból nem lehet biztosan tudni. A mod leírása általában megmondja."
+
+#. English: Where does it go?
+msgid "md_ask_title"
+msgstr "Hova való?"
+
+#. English: Back
+msgid "md_back"
+msgstr "Vissza"
+
+#. English: It can't be opened. Download it again.
+msgid "md_broken_text"
+msgstr "Nem lehet megnyitni. Töltsd le újra."
+
+#. English: The file is damaged
+msgid "md_broken_title"
+msgstr "Sérült a fájl"
+
+#. English: Mods switched on: {n}
+msgid "md_card_on"
+msgstr "Bekapcsolt modok: {n}"
+
+#. English: Couldn't change it
+msgid "md_change_failed"
+msgstr "Nem sikerült módosítani"
+
+#. English: An earlier mod wrote over them. The launcher's file check brings the originals back.
+msgid "md_changed_text"
+msgstr "Egy korábbi mod írta át őket. Az eredetit az indító fájlellenőrzése hozza vissza."
+
+#. English: Changed game files
+msgid "md_changed_title"
+msgstr "Átírt játékfájlok"
+
+#. English: Downloading… {n}%
+msgid "md_doing_fetch"
+msgstr "Letöltés… {n}%"
+
+#. English: Installing, nothing for you to do…
+msgid "md_doing_install"
+msgstr "Települ, nincs vele dolgod…"
+
+#. English: Having a look at it…
+msgid "md_doing_look"
+msgstr "Megnézem, mi ez…"
+
+#. English: Making a copy of the game…
+msgid "md_doing_mirror"
+msgstr "Másolatot készítek a játékról…"
+
+#. English: It needs something that's missing ({part}). Installing that, then trying again…
+msgid "md_doing_part"
+msgstr "Hiányzik hozzá valami ({part}). Felteszem, aztán újra megpróbálom…"
+
+#. English: Finding where the files go in the game…
+msgid "md_doing_place"
+msgstr "Megkeresem a fájlok helyét a játékban…"
+
+#. English: Getting a place ready for the installer…
+msgid "md_doing_prepare"
+msgstr "Előkészítem a telepítő helyét…"
+
+#. English: Unpacking…
+msgid "md_doing_unpack"
+msgstr "Kicsomagolom…"
+
+#. English: This installer has a window: click through it. If it asks for a folder, pick the game's folder or G:\\Game – either works. The files are put in place afterwards.
+msgid "md_doing_window"
+msgstr "Ennek a telepítőnek ablaka van: kattints végig rajta. Ha mappát kér, válaszd a játék mappáját vagy ezt: G:\\Game – mindkettő jó. Utána a helyükre teszem a fájlokat."
+
+#. English: It's in, but it still needs something
+msgid "md_done_lacks_title"
+msgstr "Bekerült, de kell még hozzá valami"
+
+#. English: Originals replaced: {n}. They can be put back at any time.
+msgid "md_done_replaced"
+msgstr "{n} eredetit lecseréltem, de bármikor visszatehető."
+
+#. English: Files put into the game: {n}.
+msgid "md_done_text"
+msgstr "{n} fájl került a játékba."
+
+#. English: Done, the game is ready to start
+msgid "md_done_title"
+msgstr "Kész, indulhat a játék"
+
+#. English: Installer (.exe, .msi) or archive (.zip, .7z, .rar)
+msgid "md_drop_sub"
+msgstr "Telepítő (.exe, .msi) vagy tömörített fájl (.zip, .7z, .rar)"
+
+#. English: Drop a mod here
+msgid "md_drop_title"
+msgstr "Húzd ide a modot"
+
+#. English: Somewhere else…
+msgid "md_elsewhere"
+msgstr "Máshol van…"
+
+#. English: The installer stopped with an error. The game wasn't touched.
+msgid "md_failed_text"
+msgstr "A telepítő hibával állt le. A játékhoz nem nyúltam."
+
+#. English: It didn't work
+msgid "md_failed_title"
+msgstr "Nem sikerült"
+
+#. English: Files: {n}
+msgid "md_files"
+msgstr "{n} fájl"
+
+#. English: Installer or archive
+msgid "md_filter"
+msgstr "Telepítő vagy tömörített fájl"
+
+#. English: Start the game
+msgid "md_first_go"
+msgstr "Játék indítása"
+
+#. English: A mod here only works from the second start on. PlunderHub does the rest.
+msgid "md_first_text"
+msgstr "Az egyik mod csak a második indítástól működik. A többit a PlunderHub elintézi."
+
+#. English: Start the game once, then quit it
+msgid "md_first_title"
+msgstr "Indítsd el egyszer a játékot, aztán lépj ki"
+
+#. English: already here
+msgid "md_found"
+msgstr "már fent volt"
+
+#. English: Delete {name}?
+msgid "md_found_ask"
+msgstr "Törlöd: {name}?"
+
+#. English: It wasn't installed with PlunderHub, so there's no copy of it here.
+msgid "md_found_ask_text"
+msgstr "Nem a PlunderHub telepítette, ezért nincs róla másolat."
+
+#. English: Delete
+msgid "md_found_delete"
+msgstr "Törlés"
+
+#. English: Install {name}
+msgid "md_get"
+msgstr "{name} telepítése"
+
+#. English: Check your internet connection, or get it from its own page.
+msgid "md_get_failed_text"
+msgstr "Nézd meg az internetkapcsolatot, vagy töltsd le a saját oldaláról."
+
+#. English: {name} couldn't be downloaded
+msgid "md_get_failed_title"
+msgstr "Nem sikerült letölteni: {name}"
+
+#. English: No, keep waiting
+msgid "md_guide_no"
+msgstr "Nem, várj tovább"
+
+#. English: Open the page
+msgid "md_guide_open"
+msgstr "Oldal megnyitása"
+
+#. English: It can only be downloaded in your browser. Once it has arrived, it goes into the game by itself.
+msgid "md_guide_text"
+msgstr "Ezt csak a böngészőben lehet letölteni. Ha megérkezett, magától bekerül a játékba."
+
+#. English: Is this {name}?
+msgid "md_guide_this"
+msgstr "Ez az? ({name})"
+
+#. English: Needed: {name}
+msgid "md_guide_title"
+msgstr "Ez kell: {name}"
+
+#. English: Waiting for the file in your Downloads folder…
+msgid "md_guide_wait"
+msgstr "Várom a fájlt a Letöltések mappában…"
+
+#. English: Yes, put it in
+msgid "md_guide_yes"
+msgstr "Igen, tedd be"
+
+#. English: This game has an anti-cheat: playing online with mods can get you banned.
+msgid "md_hint_cheat"
+msgstr "Ebben a játékban csalásvédelem van: modokkal online játszva kitilthatnak."
+
+#. English: Set it up
+msgid "md_hint_go"
+msgstr "Állítsd be"
+
+#. English: Switch the mods on in the game or its launcher too.
+msgid "md_hint_inside"
+msgstr "Kapcsold be a modokat a játékban vagy az indítójában is."
+
+#. English: This game doesn't start its mod loader by itself.
+msgid "md_hint_loader"
+msgstr "Ez a játék magától nem indítja el a modbetöltőt."
+
+#. English: The game's launcher says \"Data mismatch\" because of these mods. Nothing is wrong: just close it, or skip the launcher.
+msgid "md_hint_mismatch"
+msgstr "A modok miatt a játék launchere „Data mismatch” üzenetet ad. Nincs baj: zárd be, vagy ugord át a launchert."
+
+#. English: With Mod Engine the game starts without its anti-cheat: no online play until you switch it off.
+msgid "md_hint_online"
+msgstr "A Mod Engine-nel a játék csalásvédelem nélkül indul: online csak akkor játszhatsz, ha kikapcsolod."
+
+#. English: Skip the launcher
+msgid "md_hint_skip"
+msgstr "Launcher átugrása"
+
+#. English: Install and go on
+msgid "md_install_go_on"
+msgstr "Telepítés és folytatás"
+
+#. English: Still needs:
+msgid "md_lacks"
+msgstr "Kell még hozzá:"
+
+#. English: It switches on by itself once everything is there.
+msgid "md_lacks_then"
+msgstr "Magától bekapcsol, amint minden megvan hozzá."
+
+#. English: In this game
+msgid "md_list"
+msgstr "Ebben a játékban"
+
+#. English: The mods have changed: run Script Merger again, its old merge no longer fits them.
+msgid "md_merge"
+msgstr "Megváltoztak a modok: futtasd újra a Script Mergert, mert a régi összefésülés már nem jó hozzájuk."
+
+#. English: It runs the installers of mods.
+msgid "md_need_runner"
+msgstr "Ez futtatja a modok telepítőit."
+
+#. English: It gets installed, then this goes on by itself.
+msgid "md_needs_text"
+msgstr "Felteszem, aztán magától folytatódik."
+
+#. English: Needed first: {tool}
+msgid "md_needs_title"
+msgstr "Ehhez kell még: {tool}"
+
+#. English: Next
+msgid "md_next"
+msgstr "Tovább"
+
+#. English: Free up some space on the game's disk, then try again.
+msgid "md_no_room_text"
+msgstr "Szabadíts fel helyet a játék lemezén, és próbáld újra."
+
+#. English: Not enough space
+msgid "md_no_room_title"
+msgstr "Nincs elég hely"
+
+#. English: None of these
+msgid "md_none_of_these"
+msgstr "Egyik sem"
+
+#. English: It ran, but put nothing into the game. It may be for another version of the game.
+msgid "md_nothing_text"
+msgstr "Lefutott, de a játékba semmi sem került. Lehet, hogy a játék másik verziójához való."
+
+#. English: Nothing changed
+msgid "md_nothing_title"
+msgstr "Nem változott semmi"
+
+#. English: An update or a file check of the game overwrote it.
+msgid "md_overwritten"
+msgstr "A játék frissítése vagy ellenőrzése felülírta."
+
+#. English: You'll find the password where you downloaded the file.
+msgid "md_password_text"
+msgstr "A jelszót ott találod, ahonnan a fájlt letöltötted."
+
+#. English: It needs a password
+msgid "md_password_title"
+msgstr "Jelszó kell hozzá"
+
+#. English: Choose a file…
+msgid "md_pick_btn"
+msgstr "Fájl kiválasztása…"
+
+#. English: No downloaded mod or installer.
+msgid "md_pick_none"
+msgstr "Nincs letöltött mod vagy telepítő."
+
+#. English: Your downloads, the newest first.
+msgid "md_pick_sub"
+msgstr "A letöltéseid, a legújabb elöl."
+
+#. English: Which one should go into the game?
+msgid "md_pick_title"
+msgstr "Melyiket tegyem a játékba?"
+
+#. English: Only put the files in
+msgid "md_program_files"
+msgstr "Csak a fájlok kellenek"
+
+#. English: Run {name}
+msgid "md_program_run"
+msgstr "{name} futtatása"
+
+#. English: If its instructions say to run it in the game's folder, run it.
+msgid "md_program_text"
+msgstr "Ha a leírása szerint a játék mappájában kell futtatni, futtasd le."
+
+#. English: There's a program in the archive too
+msgid "md_program_title"
+msgstr "Egy program is van a csomagban"
+
+#. English: Put it back
+msgid "md_put_back"
+msgstr "Tedd vissza"
+
+#. English: Remove and restore the original files
+msgid "md_remove_tip"
+msgstr "Eltávolítás, az eredeti fájlok visszaállítása"
+
+#. English: Its files can't be changed while it's running.
+msgid "md_running_text"
+msgstr "Amíg fut, nem lehet hozzányúlni a fájljaihoz."
+
+#. English: Quit the game first
+msgid "md_running_title"
+msgstr "Előbb lépj ki a játékból"
+
+#. English: Take it out
+msgid "md_saves_go"
+msgstr "Kiveszem"
+
+#. English: In this game mods write into the saves too. If you take it out now, saves made with it may go wrong. Your saves are backed up first.
+msgid "md_saves_text"
+msgstr "Ennél a játéknál a modok a mentésekbe is beleírnak. Ha most kiveszed, a vele készült mentések hibásak lehetnek. Előtte biztonsági másolatot készítek a mentéseidről."
+
+#. English: Your saves could break
+msgid "md_saves_title"
+msgstr "Elromolhat a mentésed"
+
+#. English: Install
+msgid "md_step_install"
+msgstr "Telepítés"
+
+#. English: Recognise
+msgid "md_step_look"
+msgstr "Felismerés"
+
+#. English: Put into the game
+msgid "md_step_place"
+msgstr "A játékba teszem"
+
+#. English: Mods
+msgid "md_tab"
+msgstr "Modok"
+
+#. English: Only that program can put it in, PlunderHub can't. Nothing was changed in the game.
+msgid "md_tool_text"
+msgstr "Csak az a program tudja berakni, a PlunderHub nem. A játékban semmi sem változott."
+
+#. English: This mod needs {tool}
+msgid "md_tool_title"
+msgstr "Ehhez a modhoz {tool} kell"
+
+#. English: {name} replaces files of it.
+msgid "md_under"
+msgstr "Néhány fájlját felülírja: {name}"
+
+#. English: Let this one win
+msgid "md_win"
+msgstr "Ez nyerjen"
 
 #. English: Open games on the next workspace
 msgid "next_workspace_check"
@@ -3750,17 +4182,9 @@ msgstr "A játékhoz beállított Wine/Proton nem található – válassz egy t
 msgid "pfx_none_found"
 msgstr "Nem találtam programot – a Másik fájl… gombbal máshonnan is választhatsz."
 
-#. English: Open the folder
-msgid "pfx_open_folder"
-msgstr "Mappa megnyitása"
-
 #. English: Other file…
 msgid "pfx_other_file"
 msgstr "Másik fájl…"
-
-#. English: Folder
-msgid "pfx_path"
-msgstr "Mappa"
 
 #. English: Pick the program to start inside this game's prefix - from the game's folder or from what's installed in the prefix.
 msgid "pfx_pick_sub"
@@ -3774,10 +4198,6 @@ msgstr "Program futtatása a prefixben"
 msgid "pfx_run_btn"
 msgstr "Futtatás"
 
-#. English: An .exe or .msi started inside this game's prefix - a mod manager, a patch, an installer.
-msgid "pfx_run_sub"
-msgstr "Egy .exe vagy .msi indítása a játék prefixében – modkezelő, javítás, telepítő."
-
 #. English: Runs with
 msgid "pfx_runner"
 msgstr "Fut vele"
@@ -3790,10 +4210,6 @@ msgstr "A Steamben beállított Proton"
 msgid "pfx_searching"
 msgstr "Programok keresése…"
 
-#. English: Wine prefix
-msgid "pfx_section"
-msgstr "Wine-prefix"
-
 #. English: Started - its window opens in a moment.
 msgid "pfx_started"
 msgstr "Elindítva – az ablaka mindjárt megjelenik."
@@ -3801,14 +4217,6 @@ msgstr "Elindítva – az ablaka mindjárt megjelenik."
 #. English: Tools
 msgid "pfx_tools"
 msgstr "Eszközök"
-
-#. English: Install missing Windows parts into this game's prefix: Visual C++, DirectX, .NET, fonts.
-msgid "pfx_tricks_sub"
-msgstr "Hiányzó Windows-komponensek telepítése a játék prefixébe: Visual C++, DirectX, .NET, betűtípusok."
-
-#. English: Wine's settings for this game: Windows version, DLL overrides, audio, graphics.
-msgid "pfx_winecfg_sub"
-msgstr "A Wine beállításai ehhez a játékhoz: Windows-verzió, DLL-felülírások, hang, grafika."
 
 #. English: Proton fix
 msgid "ph_badge_fix"
@@ -5062,6 +5470,14 @@ msgstr "Játékok nevének kiírása a kártyák alá"
 msgid "show_hdr_badge_check"
 msgstr "HDR jelzés a kártyákon"
 
+#. English: Show mods on cards
+msgid "show_mods_badge_check"
+msgstr "Modok jelzése a kártyákon"
+
+#. English: A puzzle piece beside the name when the game has mods switched on
+msgid "show_mods_badge_sub"
+msgstr "Puzzle-darab a név mellett, ha a játékban be van kapcsolva mod"
+
 #. English: Show playtime on cards
 msgid "show_playtime_check"
 msgstr "Játékidő kiírása a kártyákon"
@@ -5225,6 +5641,10 @@ msgstr "A hajó előkészítése…"
 #. English: Reading the {launcher} games…
 msgid "startup_reading"
 msgstr "A {launcher} játékainak beolvasása…"
+
+#. English: Steam closed before the game could start. Just start it again.
+msgid "steam_gone_text"
+msgstr "A Steam bezárult, mielőtt a játék elindulhatott volna. Indítsd el újra."
 
 #. English: Couldn't start {title}
 msgid "steam_launch_failed"
@@ -5425,6 +5845,10 @@ msgstr "{n} frissítés"
 #. English: Clear
 msgid "sw_clear"
 msgstr "Kijelölés törlése"
+
+#. English: Unpacks .7z and .rar files, downloaded mods for example.
+msgid "sw_desc_7zip"
+msgstr "Kibontja a .7z és .rar fájlokat, például a letöltött modokat."
 
 #. English: Profiles that set the CPU and GPU up the moment a game starts.
 msgid "sw_desc_corectrl"
@@ -7598,6 +8022,182 @@ msgstr "Minimalizálás"
 msgid "wm_xwayland_note"
 msgstr "Waylanden a(z) {wm} csak az XWayland-ablakokat engedi áthelyezni – a Wine- és Proton-játékok ilyenek, a natívan Waylanden futó játékok ott maradnak, ahol megnyílnak."
 
+#. English: Something is still running in the game's Windows. Close it and try again.
+msgid "wn_busy"
+msgstr "Valami még fut a játék Windowsában. Zárd be, és próbáld újra."
+
+#. English: Windows folder
+msgid "wn_folder"
+msgstr "Windows-mappa"
+
+#. English: The game's C: drive.
+msgid "wn_folder_sub"
+msgstr "A játék C: meghajtója."
+
+#. English: Installed
+msgid "wn_installed"
+msgstr "Telepítve"
+
+#. English: Is the game missing something?
+msgid "wn_missing"
+msgstr "Hiányzik valami a játéknak?"
+
+#. English: Missing parts can be installed from here with it.
+msgid "wn_needs"
+msgstr "Ezzel telepíthetők innen a hiányzó összetevők."
+
+#. English: No such part. It may be one of the game's own files: have its launcher check the game's files.
+msgid "wn_none"
+msgstr "Nincs ilyen összetevő. Lehet, hogy a játék saját fájlja hiányzik: ellenőriztesd a játék fájljait a launcherében."
+
+#. English: It wasn't put in from here (or before this version), so it can't be removed here.
+msgid "wn_not_ours"
+msgstr "Nem innen került fel (vagy még a mostani verzió előtt), ezért innen nem távolítható el."
+
+#. English: Built in
+msgid "wn_own"
+msgstr "Alapból megvan"
+
+#. English: “Built in” means Proton's own version. Put in the original only if the game has trouble with it.
+msgid "wn_own_sub"
+msgstr "Ami alapból megvan, az a Proton saját változata. Az eredetit csak akkor tedd fel, ha a játéknak gondja van vele."
+
+#. English: Windows fonts
+msgid "wn_part_corefonts"
+msgstr "Windows-betűtípusok"
+
+#. English: If letters are missing or look odd.
+msgid "wn_part_corefonts_sub"
+msgstr "Ha hiányzó vagy furcsa betűket látsz."
+
+#. English: DirectX shader compiler
+msgid "wn_part_d3dcompiler_47"
+msgstr "DirectX árnyalófordító"
+
+#. English: If \"d3dcompiler_47.dll\" is missing.
+msgid "wn_part_d3dcompiler_47_sub"
+msgstr "Ha „d3dcompiler_47.dll” hiányzik."
+
+#. English: DirectX 9
+msgid "wn_part_d3dx9"
+msgstr "DirectX 9"
+
+#. English: For older games, if \"d3dx9_43.dll\" or similar is missing.
+msgid "wn_part_d3dx9_sub"
+msgstr "Régebbi játékokhoz, ha „d3dx9_43.dll” vagy hasonló hiányzik."
+
+#. English: .NET 4.8
+msgid "wn_part_dotnet48"
+msgstr ".NET 4.8"
+
+#. English: For mod managers and installers. Can take several minutes.
+msgid "wn_part_dotnet48_sub"
+msgstr "Modkezelőkhöz és telepítőkhöz. Több percig is tarthat."
+
+#. English: Couldn't install it. Check the internet connection and try again.
+msgid "wn_part_failed"
+msgstr "Nem sikerült feltenni. Ellenőrizd az internetet, és próbáld újra."
+
+#. English: Visual C++
+msgid "wn_part_vcrun2022"
+msgstr "Visual C++"
+
+#. English: If \"MSVCP140.dll\" or \"VCRUNTIME140.dll\" is missing. Many games and mods need it.
+msgid "wn_part_vcrun2022_sub"
+msgstr "Ha „MSVCP140.dll” vagy „VCRUNTIME140.dll” hiányzik. Sok játéknak és modnak kell."
+
+#. English: XACT sound
+msgid "wn_part_xact"
+msgstr "XACT hang"
+
+#. English: For older games with no sound.
+msgid "wn_part_xact_sub"
+msgstr "Régebbi játékokhoz, ha nincs hang."
+
+#. English: Run a program
+msgid "wn_program"
+msgstr "Program futtatása"
+
+#. English: Any .exe or .msi next to the game.
+msgid "wn_program_sub"
+msgstr "Bármilyen .exe vagy .msi a játék mellett."
+
+#. English: The game's Windows goes back to how it was before it. Saves stay.
+msgid "wn_remove_ask"
+msgstr "A játék Windowsa olyan lesz, mint előtte volt. A mentéseid megmaradnak."
+
+#. English: Couldn't remove it.
+msgid "wn_remove_failed"
+msgstr "Nem sikerült eltávolítani."
+
+#. English: Remove {name}?
+msgid "wn_remove_title"
+msgstr "Eltávolítod: {name}?"
+
+#. English: It started, but quit right away with an error.
+msgid "wn_run_failed"
+msgstr "Elindult, de rögtön hibával kilépett."
+
+#. English: Type what the game is looking for, e.g. msvcp140.dll
+msgid "wn_search"
+msgstr "Írd be, mit keres a játék, például: msvcp140.dll"
+
+#. English: Couldn't change the setting.
+msgid "wn_setting_failed"
+msgstr "Nem sikerült átállítani."
+
+#. English: Settings
+msgid "wn_settings"
+msgstr "Beállítások"
+
+#. English: Cancelling, putting everything back…
+msgid "wn_stage_cancel"
+msgstr "Megszakítás, minden visszaáll…"
+
+#. English: Downloading
+msgid "wn_stage_download"
+msgstr "Letöltés"
+
+#. English: Installing
+msgid "wn_stage_install"
+msgstr "Telepítés"
+
+#. English: Getting ready…
+msgid "wn_stage_prepare"
+msgstr "Előkészítés…"
+
+#. English: Almost done…
+msgid "wn_stage_settle"
+msgstr "Mindjárt kész…"
+
+#. English: Putting everything back…
+msgid "wn_stage_undo"
+msgstr "Visszaállítás…"
+
+#. English: Every part there is, in its own window.
+msgid "wn_tricks_sub"
+msgstr "Az összes összetevő, a saját ablakában."
+
+#. English: Windows version
+msgid "wn_version"
+msgstr "Windows-verzió"
+
+#. English: What the game sees. Change it only if an old game won't start.
+msgid "wn_version_sub"
+msgstr "Ezt látja a játék. Csak akkor írd át, ha egy régi játék nem indul."
+
+#. English: In its own window
+msgid "wn_window"
+msgstr "Külön ablakban"
+
+#. English: If an old game messes up the screen resolution.
+msgid "wn_window_sub"
+msgstr "Ha egy régi játék elrontja a képernyő felbontását."
+
+#. English: Wine's own settings window.
+msgid "wn_winecfg_sub"
+msgstr "A Wine saját beállítóablaka."
+
 #. English: You can change this any time in {settings}.
 msgid "ws_ask_hint"
 msgstr "Ezt bármikor módosíthatod itt: {settings}."
@@ -7626,9 +8226,9 @@ msgstr "A Konzol mód nagy képernyőre és kontrollerre készült. A kinézetet
 msgid "wt_couch_t"
 msgstr "Kényelmesen, a kanapéról"
 
-#. English: Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting.
+#. English: Proton, launch options, missing Windows parts and save backups: all in one place. If you're not sure what to pick, there's a recommended setting.
 msgid "wt_fix_s"
-msgstr "Egy helyen állíthatod be a Protont, az indítási beállításokat és a mentések védelmét. Ha nem tudod, mit válassz, ott az ajánlott beállítás."
+msgstr "Proton, indítási beállítások, hiányzó Windows-összetevők, mentések védelme: minden egy helyen. Ha nem tudod, mit válassz, ott az ajánlott beállítás."
 
 #. English: When a game acts up
 msgid "wt_fix_t"
@@ -7657,6 +8257,14 @@ msgstr "Tiéd a kormány, kapitány."
 #. English: Land ho!
 msgid "wt_land"
 msgstr "Föld a láthatáron!"
+
+#. English: Drop the file you downloaded on the game's page and PlunderHub puts it in the right place. Switch a mod off or take it out whenever you like: the original files come back.
+msgid "wt_mods_s"
+msgstr "Húzd a letöltött fájlt a játék lapjára, a PlunderHub pedig a helyére teszi. Bármelyik modot kikapcsolhatod vagy eltávolíthatod, és visszakapod az eredeti fájlokat."
+
+#. English: Mods made easy
+msgid "wt_mods_t"
+msgstr "Modok egyszerűen"
 
 #. English: Next
 msgid "wt_next"

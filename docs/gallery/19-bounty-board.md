@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="21-loading-dock.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 18 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 21 / 26 &nbsp;·&nbsp;
   <a href="05-library-list.md"><b>Next →</b></a>
 </p>
 

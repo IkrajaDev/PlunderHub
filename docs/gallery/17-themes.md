@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="04-console-mode.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 6 / 23 &nbsp;·&nbsp;
-  <a href="25-shipwright-shelf.md"><b>Next →</b></a>
+  &nbsp;·&nbsp; 8 / 26 &nbsp;·&nbsp;
+  <a href="35-mod-needs.md"><b>Next →</b></a>
 </p>
 
 <p align="center">

@@ -65,10 +65,10 @@ CORNER = 18
 
 # (title, words, the pictures it shows by turns, the card's side; "ropes": boards over the whole window)
 STOPS = [("wt_ahoy", "wt_tagline", None, "ropes"), ("wt_games_t", "wt_games_s", ("library", "overview"), "left"), ("wt_get_t", "wt_get_s", ("map", "mapcard", "bounty"), "left"),
-         ("wt_fix_t", "wt_fix_s", ("tune", "perf"), "left"), ("wt_ship_t", "wt_ship_s", ("ship", "protons", "bilge"), "right"), ("wt_couch_t", "wt_couch_s", ("console", "horizon", "themes", "gruvbox"), "right"),
+         ("wt_mods_t", "wt_mods_s", ("mods", "moddone"), "left"), ("wt_fix_t", "wt_fix_s", ("tune", "windows", "perf"), "left"), ("wt_ship_t", "wt_ship_s", ("ship", "protons", "bilge"), "right"), ("wt_couch_t", "wt_couch_s", ("console", "horizon", "themes", "gruvbox"), "right"),
          ("wt_land", "wt_helm", None, "ropes")]
 LAST = len(STOPS) - 1
-OPENING, LEAVING = 0, 7     # the legs that lead to no other stop
+OPENING, LEAVING = 0, 8     # the legs that lead to no other stop
 CSS = """
 button.vy-sign { background: none; border: none; box-shadow: none; padding: 0; min-width: 0; min-height: 0; font-weight: 700; font-size: %(g)d%%; outline: none; }
 .vy-card { background-color: rgba(3,16,18,0.80); border: 1px solid alpha(%(a)s,0.30); border-radius: 18px; padding: %(p)dpx; }

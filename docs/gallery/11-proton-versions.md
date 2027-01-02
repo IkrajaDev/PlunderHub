@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="26-ship-inspection.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 9 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 12 / 26 &nbsp;·&nbsp;
   <a href="24-fleet-orders.md"><b>Next →</b></a>
 </p>
 

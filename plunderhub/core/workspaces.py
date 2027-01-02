@@ -1065,6 +1065,11 @@ def window_belongs_to_game(pid: int, match: GameProcessMatch, launched_at: float
 _STEAM_CLIENT_NAMES = ("steam", "steamwebhelper")
 
 
+def is_steam_updater(pid: int) -> bool:
+    """Whether the process draws the window of Steam updating itself."""
+    return "-child-update-ui" in _read_proc_cmdline(pid)
+
+
 def is_steam_client(pid: int) -> bool:
     """Whether the process is Steam's own (its client or the web helper
     that draws its windows) - not a game Steam started."""
@@ -1240,6 +1245,11 @@ class WorkspaceMover:
                 if (wid, pid) in seen:
                     continue
                 if not (pid and is_steam_client(pid)):
+                    seen.add((wid, pid))
+                    continue
+                if is_steam_updater(pid):
+                    # closing it is its Cancel: Steam drops the update and
+                    # quits, the launch with it (2027-01-02, Borderlands 2)
                     seen.add((wid, pid))
                     continue
                 # Looked at again after STEAM_WINDOW_GRACE: Steam opens the

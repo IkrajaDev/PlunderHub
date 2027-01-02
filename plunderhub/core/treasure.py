@@ -706,13 +706,14 @@ def _depot_counts(depot: Dict) -> bool:
 
 def steam_dlcs(appid: str) -> List[Dict]:
     """The DLCs with something to download that the account owns:
-    [{id, title, size}] - Steam installs them with the game unless its
+    [{id, title, size, optional}] - Steam installs them with the game unless its
     manifest lists them as DisabledDLC (the Properties > DLC ticks)."""
     try:
         info = _STEAM_INFO.get(int(appid)) or {}
     except ValueError:
         return []
     sizes: Dict[int, int] = {}
+    optional = set()                # Steam leaves these out unless asked for: a game's modding tools
     for key, depot in (info.get("depots") or {}).items():
         if not str(key).isdigit() or not isinstance(depot, dict) or not depot.get("dlcappid"):
             continue
@@ -722,6 +723,8 @@ def steam_dlcs(appid: str) -> List[Dict]:
             continue
         if dlc not in _STEAM_OWNED or not _depot_counts(depot):
             continue
+        if (depot.get("config") or {}).get("optionaldlc"):
+            optional.add(dlc)
         public = (depot.get("manifests") or {}).get("public")
         size = public.get("size") if isinstance(public, dict) else depot.get("maxsize")
         try:
@@ -731,7 +734,7 @@ def steam_dlcs(appid: str) -> List[Dict]:
     out = []
     for dlc, size in sizes.items():
         title = str(((_STEAM_INFO.get(dlc) or {}).get("common") or {}).get("name") or dlc)
-        out.append({"id": str(dlc), "title": title, "size": size})
+        out.append({"id": str(dlc), "title": title, "size": size, "optional": dlc in optional})
     return sorted(out, key=lambda d: d["title"].lower())
 
 
@@ -1037,8 +1040,13 @@ def _game_tool(appid: str) -> str:
     rule = (_steam_play_info().get("app_mappings") or {}).get(str(appid))
     if isinstance(rule, dict) and rule.get("tool"):
         return str(rule["tool"])
-    common = (_STEAM_INFO.get(int(appid)) or {}).get("common") or {}
-    if "linux" in str(common.get("oslist") or "").lower().split(","):
+    info = _STEAM_INFO.get(int(appid)) or {}
+    rules = (info.get("config") or {}).get("app_mappings")          # the game's own rule
+    tool = next((r["tool"] for r in rules.values() if isinstance(r, dict) and r.get("tool")
+                 and str(r.get("platform")).lower() == "linux"), None) if isinstance(rules, dict) else None
+    if tool:
+        return str(tool)
+    if steam_linux_version(appid):
         return "steamlinuxruntime"
     default = _vdf_get_ci(mapping, "0")
     return str(default.get("name")) if isinstance(default, dict) and default.get("name") else ""
@@ -1046,8 +1054,8 @@ def _game_tool(appid: str) -> str:
 
 def steam_linux_version(appid: str) -> bool:
     """Whether the game also has a Linux version (Steam's app info, read already)."""
-    common = (_STEAM_INFO.get(int(appid)) or {}).get("common") or {}
-    return "linux" in str(common.get("oslist") or "").lower().split(",")
+    from plunderhub.core.launch_options import has_linux_build
+    return has_linux_build(_STEAM_INFO.get(int(appid)) or {})
 
 
 def steam_native_first(appid: str, title: str) -> bool:
@@ -1222,7 +1230,7 @@ def _parse_size(text: str) -> int:
 
 def heroic_download(app_name: str) -> Optional[Dict]:
     """Where Heroic's download manager has the game: {"where": "queue" |
-    "finished", "status", "target", "size", "added"} - None if it has
+    "finished", "active" (the one it works on), "status", "target", "size", "added"} - None if it has
     never seen it."""
     root = heroic_root()
     if root is None:
@@ -1232,14 +1240,15 @@ def heroic_download(app_name: str) -> Optional[Dict]:
     except (OSError, ValueError):
         return None
     for where in ("queue", "finished"):
-        for item in reversed(data.get(where) or []):
+        items = data.get(where) or []
+        for item in reversed(items):
             params = item.get("params") or {}
             if params.get("appName") != app_name:
                 continue
             info = params.get("gameInfo") or {}
             folder = info.get("folder_name") or ""
             target = Path(params.get("path") or "") / folder if folder else None
-            return {"where": where, "status": item.get("status") or "", "target": target,
+            return {"where": where, "active": item is items[0] and bool(item.get("startTime")), "status": item.get("status") or "", "target": target,
                     "size": _parse_size(params.get("size")), "added": float(item.get("addToQueueTime") or 0) / 1000}
     return None
 
@@ -1300,123 +1309,148 @@ def folder_bytes(path: Optional[Path], limit_s: float = 1.5) -> int:
     return total
 
 
-def steam_phase(appid: str, since: float) -> Optional[Dict]:
-    """What Steam is doing for the game right now, from its own
-    logs/content_log.txt (the manifest's byte counts stay 0 during a
-    download): {"phase": "shaders" | "game" | "commit", "download": total
-    bytes, "stage": total bytes, "folder": where the bytes land} - None
-    before Steam started anything for it after `since` (unix time)."""
-    from datetime import datetime
-    for root in steam_roots():
-        log = root / "logs" / "content_log.txt"
+class SteamLog:
+    """Steam's logs/content_log.txt, followed: only what was added since the
+    last look is read. What it knows of each app: the update running for it,
+    how much there is to fetch and where that began, whether Steam put it off
+    or stopped it with an error."""
+    FIRST_READ = 2 * 1024 * 1024
+    _LINE = re.compile(r"\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] (?:AppID (\d+) (.*)|Client version)")
+
+    def __init__(self, path: Path):
+        self.path, self.pos, self.inode, self.rest = path, None, None, b""
+        self.apps: Dict[str, Dict] = {}
+
+    def read(self):
         try:
-            with open(log, "rb") as fh:
-                fh.seek(0, 2)
-                fh.seek(max(0, fh.tell() - 256 * 1024))
-                lines = fh.read().decode("utf-8", "replace").splitlines()
+            st = os.stat(self.path)
+            if self.pos is None:
+                self.pos = max(0, st.st_size - self.FIRST_READ)
+            elif st.st_ino != self.inode or st.st_size < self.pos:
+                self.pos, self.rest = 0, b""            # Steam began a new file
+            self.inode = st.st_ino
+            if st.st_size == self.pos:
+                return self
+            with open(self.path, "rb") as fh:
+                fh.seek(self.pos)
+                data = self.rest + fh.read()
+                self.pos = fh.tell()
         except OSError:
-            continue
-        out = None
-        tag = f"AppID {appid} "
-        lib = None
+            return self
+        *lines, self.rest = data.split(b"\n")          # a line still being written: next time
         for line in lines:
-            if tag not in line:
+            m = self._LINE.match(line.decode("utf-8", "replace").strip())
+            if m is None:
                 continue
-            m = re.match(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]", line)
-            try:
-                when = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").timestamp() if m else 0
-            except ValueError:
-                when = 0
-            if when < since - 5:
-                continue
-            kind = re.search(r"(Shader|App|Workshop) update changed : (.*)", line)
-            if kind:
-                state = kind.group(2)
-                if "Running Update" in state:
-                    out = out or {}
-                    out["phase"] = "commit" if "Committing" in state else \
-                        ("shaders" if kind.group(1) == "Shader" else "game")
-                elif out is not None and state.strip() == "None":
-                    out["phase"] = "between"
-                continue
-            started = re.search(r"update started : download \d+/(\d+), .*stage \d+/(\d+)", line)
-            if started:
-                out = out or {}
-                out["download"], out["stage"] = int(started.group(1)), int(started.group(2))
-                continue
-            commit = re.search(r'starting commit from "([^"]+)"', line)
-            if commit:
-                lib = commit.group(1)
-        if out is not None:
-            out["commit_from"] = lib
-            return out
-    return None
+            if m.group(1) is None:
+                self.apps.clear()           # Steam started: nothing of the last run goes on
+            else:
+                self._line(self.apps.setdefault(m.group(1), {"runs": {}}), m.group(2))
+        return self
+
+    @staticmethod
+    def _line(app: Dict, rest: str):
+        m = re.match(r"(App|Workshop|Shader) update changed : (.*)", rest)
+        if m:
+            kind, flags = m.groups()
+            if "Running Update" in flags and "Stopping" not in flags:
+                if not app["runs"]:
+                    app.pop("started", None)            # its sizes come anew
+                app["runs"][kind] = flags
+                app["suspended"], app["error"] = False, ""
+            else:
+                app["runs"].pop(kind, None)
+            return
+        m = re.match(r"update started : download (\d+)/(\d+), .*stage (\d+)/(\d+)", rest)
+        if m:
+            app["started"] = tuple(int(x) for x in m.groups())
+            return
+        m = re.match(r"scheduler finished : (removed from|staying in) schedule \(result ([^,]+),", rest)
+        if m:
+            app["runs"].clear()
+            result = m.group(2).strip()
+            app["suspended"] = result == "Suspended"
+            app["error"] = "" if result in ("No Error", "Suspended") else result
+            if m.group(1) == "removed from":
+                app.pop("started", None)
+        elif "(Suspended)" in rest:
+            app["suspended"] = True
 
 
-def steam_activity(appid: str, since: float) -> Optional[Tuple[str, str]]:
-    """What Steam is busy with while the game's bar still stands at 0, from
-    logs/content_log.txt: ("other", its name) - updating something else
-    first (seen 11-15: Borderlands 2 "update canceled : Priority
-    (Suspended)" behind a Workshop update), or ("preparing" | "allocating"
-    | "verifying" | "scripts" | "starting", "") - None when nothing says."""
-    from datetime import datetime
-    for root in steam_roots():
+_STEAM_LOGS: Dict[Path, SteamLog] = {}
+
+
+def _steam_log(appid: str) -> SteamLog:
+    """The log of the Steam that has the app (native and Flatpak can both be
+    there), else the one written last."""
+    logs = [_STEAM_LOGS.setdefault(r, SteamLog(r / "logs" / "content_log.txt")).read() for r in steam_roots()]
+    logs = [x for x in logs if x.pos is not None]
+    if not logs:
+        return SteamLog(Path("/nonexistent"))
+    return next((x for x in logs if appid in x.apps), None) or max(logs, key=lambda x: _mtime(x.path))
+
+
+def _mtime(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def steam_phase(appid: str) -> Dict:
+    """What Steam is doing for the game, from its log (the manifest's byte
+    counts stand still during a download): {"phase": "shaders" | "game" |
+    "commit"} and, once it has worked them out, "download", "stage" (total
+    bytes) and "download0", "stage0" (what was there when it began)."""
+    app = _steam_log(appid).apps.get(appid) or {"runs": {}}
+    runs = app["runs"]
+    out = {"phase": "commit" if "Committing" in runs.get("App", "") else
+           "shaders" if "Shader" in runs and "App" not in runs else "game"}
+    if app.get("started"):
+        out["download0"], out["download"], out["stage0"], out["stage"] = app["started"]
+    return out
+
+
+def steam_activity(appid: str) -> Optional[Tuple[str, str]]:
+    """What Steam is busy with, for a game it isn't simply downloading:
+    ("other", its name) - something else first; ("error", Steam's words);
+    ("suspended", ""); or a step before the download: ("preparing" |
+    "allocating" | "verifying" | "scripts" | "starting", "") - None when
+    nothing says."""
+    log = _steam_log(appid)
+    app = log.apps.get(appid) or {"runs": {}}
+    if app["runs"]:
+        flags = " ".join(app["runs"].values())
+        return next((key for flag, key in (("Running Script", "scripts"), ("Verifying", "verifying"),
+                                           ("Preallocating", "allocating"), ("Reconfiguring", "preparing"))
+                     if flag in flags), "starting"), ""
+    if app.get("error"):
+        return "error", app["error"]
+    other = next((a for a, d in log.apps.items() if a != appid and d["runs"]), None)
+    if other is not None:
+        name = str(((_STEAM_INFO.get(int(other)) or {}).get("common") or {}).get("name") or "") or _manifest_name(other)
+        return "other", name + (" Workshop" if name and set(log.apps[other]["runs"]) == {"Workshop"} else "")
+    return ("suspended", "") if app.get("suspended") else None
+
+
+def _manifest_name(appid: str) -> str:
+    for lib in steam_libraries():
         try:
-            with open(root / "logs" / "content_log.txt", "rb") as fh:
-                fh.seek(0, 2)
-                fh.seek(max(0, fh.tell() - 128 * 1024))
-                lines = fh.read().decode("utf-8", "replace").splitlines()
+            text = (Path(lib) / "steamapps" / f"appmanifest_{appid}.acf").read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        ours = None
-        suspended = False
-        running: Dict[str, str] = {}            # appid -> "App" | "Workshop", while it runs
-        for line in lines:
-            m = re.match(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] AppID (\d+) (.*)", line)
-            if not m:
-                continue
-            try:
-                when = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").timestamp()
-            except ValueError:
-                continue
-            if when < since - 5:
-                continue
-            app, rest = m.group(2), m.group(3)
-            upd = re.match(r"(App|Workshop|Shader) update changed : (.*)", rest)
-            if upd:
-                flags = upd.group(2).strip()
-                if app == appid:
-                    ours = flags
-                    if "Running Update" in flags and "Stopping" not in flags:
-                        suspended = False
-                elif "Running Update" in flags:
-                    running[app] = upd.group(1)
-                else:
-                    running.pop(app, None)
-                continue
-            if app == appid and ("(Suspended)" in rest or rest.startswith("update canceled")):
-                suspended = True
-            elif app != appid and "scheduler update : Priority First" in rest:
-                running.setdefault(app, "App")          # put before ours
-            elif app != appid and rest.startswith("scheduler finished"):
-                running.pop(app, None)
-        others = [a for a in running if a != appid]
-        if (suspended or not ours or ours == "None") and others:
-            other = others[-1]
-            kind = running[other]
-            name = str(((_STEAM_INFO.get(int(other)) or {}).get("common") or {}).get("name") or "")
-            return "other", (name + (" Workshop" if kind == "Workshop" else "")) if name else ""
-        if suspended and (not ours or ours == "None" or "Stopping" in ours):
-            return "suspended", ""          # Steam stopped it (Downloads paused, Steam closing)
-        if ours:
-            for flag, key in (("Running Script", "scripts"), ("Verifying", "verifying"),
-                              ("Preallocating", "allocating"), ("Reconfiguring", "preparing")):
-                if flag in ours:
-                    return key, ""
-            if "Downloading" in ours or "Running Update" in ours:
-                return "starting", ""
-        return None
-    return None
+        m = re.search(r'"name"\s+"([^"]*)"', text)
+        return m.group(1) if m else ""
+    return ""
+
+
+def steam_got(phase: Dict, on_disk: int) -> int:
+    """How much of the download is in, from what its folder holds: Steam says
+    where both stood when it began, the rest grows in step."""
+    d0, d, s0, s = (phase[k] for k in ("download0", "download", "stage0", "stage"))
+    if s <= s0:
+        return d
+    return int(d0 + (d - d0) * max(0.0, min(1.0, (on_disk - s0) / (s - s0))))
 
 
 # --- uninstalling a Heroic game without Heroic -------------------------------------
@@ -1749,14 +1783,27 @@ def _tool_cmd(store: str) -> Tuple[Optional[List[str]], Dict[str, str]]:
     return ([tool] + tail if tool else None), env
 
 
-def heroic_install_info(store: str, app_name: str) -> Dict:
+def heroic_linux_version(store: str, app_name: str) -> bool:
+    """Whether the store has a Linux version of its own, for Heroic only GOG:
+    a separate download, not a setting as in Steam."""
+    root = heroic_root()
+    if store != "gog" or root is None:
+        return False
+    try:
+        lib = json.loads((root / "store_cache" / "gog_library.json").read_text(encoding="utf-8"))
+        return any(str(g.get("app_name")) == app_name and bool(g.get("is_linux_native")) for g in lib.get("games") or [])
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def heroic_install_info(store: str, app_name: str, platform: str = "windows") -> Dict:
     """Download / disk size before installing (Epic, GOG) - the tool asks
-    its store; blocks a few seconds."""
+    its store; blocks a few seconds. platform: GOG's "linux" version."""
     import subprocess
     cmd, env = _tool_cmd(store)
     if cmd is None or store == "amazon":
         return {}
-    args = ["info", app_name, "--json"] if store == "epic" else ["info", app_name, "--os", "windows"]
+    args = ["info", app_name, "--json"] if store == "epic" else ["info", app_name, "--os", platform]
     try:
         res = subprocess.run(cmd + args, env=env, capture_output=True, text=True, timeout=60)
         data = json.loads(res.stdout[res.stdout.find("{"):])
@@ -1768,6 +1815,8 @@ def heroic_install_info(store: str, app_name: str) -> Dict:
         langs = data.get("languages") or []
         lang = "en-US" if "en-US" in langs else (langs[0] if langs else "en-US")
         sizes = data.get("size") or {}
+        if platform == "linux":         # one size, and no build: the store's own installer files
+            sizes = {lang: data}
         sz = sizes.get(lang) or next((v for v in sizes.values() if (v or {}).get("disk_size")), {}) or {}
         dlcs = []
         for dlc in data.get("dlcs") or []:
@@ -1839,16 +1888,29 @@ def _run_tool(cmd: List[str], env: Dict, on_progress, on_proc) -> Tuple[bool, st
 @_told
 def heroic_install(store: str, app_name: str, title: str, base_path: str, prefix: str, wine: Dict,
                    on_progress=None, on_proc=None, lang: str = "en-US",
-                   dlcs: Optional[List[str]] = None) -> Tuple[bool, str]:
-    """Installs like Heroic does; blocks (a worker thread). on_progress(
+                   dlcs: Optional[List[str]] = None, platform: str = "windows",
+                   replace: bool = False) -> Tuple[bool, str]:
+    """Installs like Heroic does; blocks (a worker thread). platform "linux":
+    GOG's Linux version. replace: the version that's there goes first (both
+    want the same folder) - once the store has answered. on_progress(
     percent, downloaded_bytes, bytes_per_s), on_proc(Popen) to stop it.
     dlcs: the DLCs picked on the card - GOG downloads them with the game
     (--with-dlcs --dlcs), Epic installs each after it, as Heroic queues them."""
+    import subprocess
     root = heroic_root()
     cmd, env = _tool_cmd(store)
     if root is None or cmd is None:
         return False, "Heroic's tools weren't found"
     dlcs = [d for d in (dlcs or []) if d]
+    linux = store == "gog" and platform == "linux"
+    if replace:
+        there = (_heroic_installed(root, store) or {}).get(app_name) or {}
+        if str(there.get("platform") or "").lower() not in ("", platform):
+            if not heroic_install_info(store, app_name, platform).get("folder_name"):
+                return False, "the store didn't answer - nothing was changed"
+            ok, why = heroic_uninstall(store, app_name, title)
+            if not ok:
+                return False, why
     Path(base_path).mkdir(parents=True, exist_ok=True)
     if store == "epic":
         args = ["install", app_name, "--platform", "Windows", "--base-path", base_path,
@@ -1858,7 +1920,7 @@ def heroic_install(store: str, app_name: str, title: str, base_path: str, prefix
         dlcs = []
     else:
         with_dlcs = ["--with-dlcs", "--dlcs", ",".join(dlcs)] if dlcs else ["--skip-dlcs"]
-        args = ["download", app_name, "--platform", "windows", "--path", base_path,
+        args = ["download", app_name, "--platform", "linux" if linux else "windows", "--path", base_path,
                 "--support", str(root / "gogdlConfig" / "heroic_gogdl" / "gog-support" / app_name),
                 *with_dlcs, "--lang", lang]
     # Epic: the game, then a run per DLC - one progress bar over all of them
@@ -1882,7 +1944,7 @@ def heroic_install(store: str, app_name: str, title: str, base_path: str, prefix
             logger.warning(f"Treasure Map: DLC {run[1]} of {title} not installed: {why}")
         done_bytes[0] += last[0]
     if store == "gog":
-        info = heroic_install_info("gog", app_name)
+        info = heroic_install_info("gog", app_name, "linux" if linux else "windows")
         folder = info.get("folder_name")
         if not folder:
             try:
@@ -1892,7 +1954,7 @@ def heroic_install(store: str, app_name: str, title: str, base_path: str, prefix
             except (OSError, ValueError):
                 pass
         install_path = str(Path(base_path) / (folder or _sanitize(title)))
-        entry = {"platform": "windows", "executable": "", "install_path": install_path,
+        entry = {"platform": "linux" if linux else "windows", "executable": "", "install_path": install_path,
                  "install_size": f"{folder_bytes(Path(install_path), 30) / 1024 ** 3:.2f} GiB",
                  "is_dlc": False, "version": (info.get("game") or {}).get("version") or "",
                  "appName": app_name, "installedDLCs": dlcs, "language": lang,
@@ -1916,17 +1978,26 @@ def heroic_install(store: str, app_name: str, title: str, base_path: str, prefix
             tmp = path.with_suffix(".json.plunderhub-tmp")
             tmp.write_text(json.dumps(data, indent="\t", ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, path)
-    _write_game_config(root, app_name, prefix, wine)
+    _write_game_config(root, app_name, prefix, wine, {"steamRuntime": "umu-scout"} if linux else {})
+    if linux:
+        after = Path(install_path) / "support" / "postinst.sh"      # Heroic runs it too
+        if after.is_file():
+            app_id = heroic_flatpak_id()
+            try:
+                subprocess.run((["flatpak", "run", "--command=sh", app_id] if app_id else ["sh"]) + [str(after)],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+            except (OSError, subprocess.SubprocessError) as e:
+                logger.warning(f"Treasure Map: {after}: {e}")
     return True, ""
 
 
-def _write_game_config(root: Path, app_name: str, prefix: str, wine: Dict):
+def _write_game_config(root: Path, app_name: str, prefix: str, wine: Dict, more: Optional[Dict] = None):
     from plunderhub.core.file_lock import held
     with held(root / "GamesConfig" / f"{app_name}.json"):
-        _write_game_config_locked(root, app_name, prefix, wine)
+        _write_game_config_locked(root, app_name, prefix, wine, more or {})
 
 
-def _write_game_config_locked(root: Path, app_name: str, prefix: str, wine: Dict):
+def _write_game_config_locked(root: Path, app_name: str, prefix: str, wine: Dict, more: Dict):
     """The game's own Heroic settings, as its install window leaves them: a
     copy of Heroic's defaults with this game's Wine prefix and version.
     An existing file keeps everything else."""
@@ -1945,6 +2016,7 @@ def _write_game_config_locked(root: Path, app_name: str, prefix: str, wine: Dict
         game["winePrefix"] = prefix
     if wine:
         game["wineVersion"] = wine
+    game.update(more)
     data[app_name] = game
     data.setdefault("version", "v0")
     data.setdefault("explicit", True)

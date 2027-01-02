@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="25-shipwright-shelf.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 8 / 23 &nbsp;·&nbsp;
+  &nbsp;·&nbsp; 11 / 26 &nbsp;·&nbsp;
   <a href="11-proton-versions.md"><b>Next →</b></a>
 </p>
 

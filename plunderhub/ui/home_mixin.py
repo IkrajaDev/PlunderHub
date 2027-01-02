@@ -1273,11 +1273,11 @@ class GameCard(Gtk.Box):
             text_x = logo_x + logo + round(7 * scale)
             # The anti-cheat's shield at the end of the name's line, over the playtime: in the
             # row of the marks it took the rating's name its place (12-29).
-            shield = next((m for m in marks if isinstance(m[1], card_marks.anticheat.Entry)), None) if title else None
+            # The mods' puzzle piece stands before it.
+            signs = [m for m in reversed(marks) if isinstance(m[1], card_marks.SIGNS)] if title else []
             shield_h = logo * 0.86
-            if shield is not None:
-                marks = [m for m in marks if m is not shield]
-            layout = _pango_layout(cr, widget, title, w - pad - text_x - (shield_h + gap if shield else 0), title_pt, True,
+            marks = [m for m in marks if m not in signs]
+            layout = _pango_layout(cr, widget, title, w - pad - text_x - (shield_h + gap * 0.6) * len(signs), title_pt, True,
                                    lines=3) if title else None
             # without the name the logo starts the line of the marks
             row_x = logo_x if layout is not None else text_x
@@ -1334,10 +1334,10 @@ class GameCard(Gtk.Box):
                 cr.move_to(w - pad - meta_w if beside else text_x, meta_y)
                 PangoCairo.show_layout(cr, meta_layout)
             self._mark_places = row.draw(cr, row_x, line_y + (line_h - row.height) / 2, accent)
-            if shield is not None:
-                x = w - pad - shield_h * 0.43
-                card_marks.draw_shield(cr, x, logo_y, shield_h, shield[1].verdict)
-                self._mark_places.append((x - shield_h / 2, logo_y - shield_h / 2, shield_h, shield_h, *shield))
+            for i, sign in enumerate(reversed(signs)):
+                x = w - pad - shield_h * 0.43 - i * (shield_h + gap * 0.6)
+                card_marks.draw_sign(cr, x, logo_y, shield_h, sign[1], accent)
+                self._mark_places.append((x - shield_h / 2, logo_y - shield_h / 2, shield_h, shield_h, *sign))
         elif not app.show_covers and marks:
             # beside the logo, over the plate's name; the star and the menu keep the corner
             # (at their widest they reach under it, as there's no more room on a small card)
@@ -1637,6 +1637,7 @@ class HomeMixin:
         self.fsr4_marks = card_marks.Fsr4Marks(self)
         self.dlss_marks = card_marks.DlssMarks(self)
         self.hdr_marks = card_marks.HdrMarks(self)
+        self.mod_marks = card_marks.ModMarks(self)
         self.refresh_card_marks()       # the library may be in already
         self._proton_card = proton_page.HomeDownloadCard(
             self, proton_page.RealProtonData(self), lambda: self.show_proton_page())

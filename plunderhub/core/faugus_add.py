@@ -975,8 +975,8 @@ def fetch_runner(site: FaugusSite) -> bool:
     """Runs Faugus' own updater, which fetches umu-run - Faugus itself only
     does so when its first game starts. Whether it's there afterwards
     (the download fails quietly). A worker thread."""
-    cmd = (["flatpak", "run", "--command=python3", FLATPAK_ID, "-m", "faugus.components"] if site.flatpak
-           else ["python3", "-m", "faugus.components"])
+    cmd = (["flatpak", "run", "--command=python3", FLATPAK_ID, "-m", "faugus.components", "umu"] if site.flatpak
+           else ["python3", "-m", "faugus.components", "umu"])      # newer ones fetch only what's named
     try:
         subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        timeout=180, check=False)

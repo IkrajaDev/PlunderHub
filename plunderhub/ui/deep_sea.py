@@ -101,14 +101,15 @@ class DeepSea:
             g.add_color_stop_rgba(i / 8, *haze, 0.95 * _bell(i / 8))
         c.set_source(g)
         c.paint()
-        # out of the sidebar's side of the frame: no line where the water begins
-        g = cairo.LinearGradient(0, 0, 80, 0)
-        for i in range(7):
-            g.add_color_stop_rgba(i / 6, *bg, _bell(i / 6))
-        c.set_source(g)
-        c.paint()
         far = _mix(haze, deep, 0.45)
         self._floor(c, w, h, unit * 0.105, 0.6, far, _mix(far, deep, 0.75))
+        # out of the sidebar's side of the frame: no line where the water and its floor begin
+        g, shown = cairo.LinearGradient(0, 0, 80, 0), cairo.LinearGradient(0, 0, 80, 0)
+        for i in range(7):
+            g.add_color_stop_rgba(i / 6, *bg, _bell(i / 6))
+            shown.add_color_stop_rgba(i / 6, 0, 0, 0, 1 - _bell(i / 6))
+        c.set_source(g)
+        c.paint()
         small.flush()
 
         p = cairo.SurfacePattern(small)
@@ -128,7 +129,10 @@ class DeepSea:
         self._wreck(cr, w * 0.74, h + wide * 0.10, wide, _mix(haze, deep, 0.66) if self.dark else _mix(bg, light, 0.21))
         cr.restore()
         near = _mix(haze, deep, 0.80)
+        cr.push_group()
         self._floor(cr, w, h, unit * 0.055, 2.4, near, _mix(near, deep, 0.7))
+        cr.pop_group_to_source()
+        cr.mask(shown)
         if not dithers:         # cairo before 1.18
             self._grain(cr)
         s.flush()

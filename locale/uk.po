@@ -2086,6 +2086,54 @@ msgstr "Завантажити файл…"
 msgid "gp_version"
 msgstr "Версія"
 
+#. English: Linux version…
+msgid "gp_version_get_linux"
+msgstr "Версія для Linux…"
+
+#. English: Windows version…
+msgid "gp_version_get_windows"
+msgstr "Версія для Windows…"
+
+#. English: Install
+msgid "gp_version_go"
+msgstr "Встановити"
+
+#. English: Runs natively
+msgid "gp_version_is_linux"
+msgstr "Працює нативно"
+
+#. English: Install the Linux version?
+msgid "gp_version_linux_t"
+msgstr "Встановити версію для Linux?"
+
+#. English: GOG didn't answer. Nothing was changed.
+msgid "gp_version_no_answer"
+msgstr "GOG не відповів. Нічого не змінено."
+
+#. English: It needs {size} of room.
+msgid "gp_version_room"
+msgstr "Потрібно {size} місця."
+
+#. English: Quit the game first
+msgid "gp_version_running"
+msgstr "Спершу вийдіть із гри"
+
+#. English: The saves in the game's folder couldn't be backed up. Nothing was changed.
+msgid "gp_version_saves"
+msgstr "Не вдалося скопіювати збереження з теки гри. Нічого не змінено."
+
+#. English: Its Linux version is a separate download
+msgid "gp_version_sub"
+msgstr "Версія для Linux завантажується окремо"
+
+#. English: {size} to download. It replaces the version you have now. Saves and mods don't carry over between the two; your saves are backed up first.
+msgid "gp_version_text"
+msgstr "Завантажити треба {size}. Вона замінить теперішню версію. Збереження й моди між ними не переносяться; спершу буде зроблено копію ваших збережень."
+
+#. English: Install the Windows version?
+msgid "gp_version_windows_t"
+msgstr "Встановити версію для Windows?"
+
 #. English: {n} games · {size}
 msgid "harbor_games"
 msgstr "Ігор: {n} · {size}"
@@ -2629,6 +2677,10 @@ msgstr "Steam резервує місце на диску"
 #. English: Waiting for you in Steam's install window
 msgid "ld_act_dialog"
 msgstr "Чекає на вас у вікні встановлення Steam"
+
+#. English: Steam stopped it: {why}
+msgid "ld_act_error"
+msgstr "Steam зупинив: {why}"
 
 #. English: Steam updates {name} first
 msgid "ld_act_other"
@@ -3294,10 +3346,6 @@ msgstr "Gamescope"
 msgid "lo_tab_general"
 msgstr "Загальні"
 
-#. English: Wine prefix
-msgid "lo_tab_prefix"
-msgstr "Префікс Wine"
-
 #. English: Text mode
 msgid "lo_tab_text"
 msgstr "Текстовий режим"
@@ -3401,6 +3449,390 @@ msgstr "PlunderHub {version} на борту - ось що змінилося."
 #. English: Captain's Log
 msgid "log_title"
 msgstr "Журнал капітана"
+
+#. English: Try again
+msgid "md_again"
+msgstr "Спробувати ще раз"
+
+#. English: Another folder…
+msgid "md_ask_other"
+msgstr "Інша тека…"
+
+#. English: The game's main folder
+msgid "md_ask_root"
+msgstr "Головна тека гри"
+
+#. English: The files don't say for sure. The mod's description usually does.
+msgid "md_ask_text"
+msgstr "Із файлів цього точно не зрозуміти. Зазвичай про це сказано в описі мода."
+
+#. English: Where does it go?
+msgid "md_ask_title"
+msgstr "Куди це поставити?"
+
+#. English: Back
+msgid "md_back"
+msgstr "Назад"
+
+#. English: It can't be opened. Download it again.
+msgid "md_broken_text"
+msgstr "Його не вдається відкрити. Завантажте його ще раз."
+
+#. English: The file is damaged
+msgid "md_broken_title"
+msgstr "Файл пошкоджено"
+
+#. English: Mods switched on: {n}
+msgid "md_card_on"
+msgstr "Увімкнено модів: {n}"
+
+#. English: Couldn't change it
+msgid "md_change_failed"
+msgstr "Не вдалося змінити"
+
+#. English: An earlier mod wrote over them. The launcher's file check brings the originals back.
+msgid "md_changed_text"
+msgstr "Їх перезаписав попередній мод. Оригінали поверне перевірка файлів у лаунчері."
+
+#. English: Changed game files
+msgid "md_changed_title"
+msgstr "Змінені файли гри"
+
+#. English: Downloading… {n}%
+msgid "md_doing_fetch"
+msgstr "Завантаження… {n}%"
+
+#. English: Installing, nothing for you to do…
+msgid "md_doing_install"
+msgstr "Триває встановлення, вам нічого робити не треба…"
+
+#. English: Having a look at it…
+msgid "md_doing_look"
+msgstr "Дивлюся, що це…"
+
+#. English: Making a copy of the game…
+msgid "md_doing_mirror"
+msgstr "Роблю копію гри…"
+
+#. English: It needs something that's missing ({part}). Installing that, then trying again…
+msgid "md_doing_part"
+msgstr "Чогось бракує ({part}). Встановлю це і спробую ще раз…"
+
+#. English: Finding where the files go in the game…
+msgid "md_doing_place"
+msgstr "Шукаю місце файлів у грі…"
+
+#. English: Getting a place ready for the installer…
+msgid "md_doing_prepare"
+msgstr "Готую місце для інсталятора…"
+
+#. English: Unpacking…
+msgid "md_doing_unpack"
+msgstr "Розпаковую…"
+
+#. English: This installer has a window: click through it. If it asks for a folder, pick the game's folder or G:\\Game – either works. The files are put in place afterwards.
+msgid "md_doing_window"
+msgstr "Цей інсталятор має вікно: пройдіть його до кінця. Якщо запитає теку, вкажіть теку гри або G:\\Game – підійде будь-яка. Потім файли стануть на свої місця."
+
+#. English: It's in, but it still needs something
+msgid "md_done_lacks_title"
+msgstr "Мод додано, але йому ще дещо потрібно"
+
+#. English: Originals replaced: {n}. They can be put back at any time.
+msgid "md_done_replaced"
+msgstr "Замінено оригіналів: {n}. Їх можна повернути будь-коли."
+
+#. English: Files put into the game: {n}.
+msgid "md_done_text"
+msgstr "Файлів додано до гри: {n}."
+
+#. English: Done, the game is ready to start
+msgid "md_done_title"
+msgstr "Готово, гру можна запускати"
+
+#. English: Installer (.exe, .msi) or archive (.zip, .7z, .rar)
+msgid "md_drop_sub"
+msgstr "Інсталятор (.exe, .msi) або архів (.zip, .7z, .rar)"
+
+#. English: Drop a mod here
+msgid "md_drop_title"
+msgstr "Перетягніть сюди мод"
+
+#. English: Somewhere else…
+msgid "md_elsewhere"
+msgstr "В іншому місці…"
+
+#. English: The installer stopped with an error. The game wasn't touched.
+msgid "md_failed_text"
+msgstr "Інсталятор завершився з помилкою. Гру не змінено."
+
+#. English: It didn't work
+msgid "md_failed_title"
+msgstr "Не вийшло"
+
+#. English: Files: {n}
+msgid "md_files"
+msgstr "Файлів: {n}"
+
+#. English: Installer or archive
+msgid "md_filter"
+msgstr "Інсталятор або архів"
+
+#. English: Start the game
+msgid "md_first_go"
+msgstr "Запустити гру"
+
+#. English: A mod here only works from the second start on. PlunderHub does the rest.
+msgid "md_first_text"
+msgstr "Один із модів запрацює лише з другого запуску. Решту зробить PlunderHub."
+
+#. English: Start the game once, then quit it
+msgid "md_first_title"
+msgstr "Запустіть гру один раз і вийдіть"
+
+#. English: already here
+msgid "md_found"
+msgstr "уже був тут"
+
+#. English: Delete {name}?
+msgid "md_found_ask"
+msgstr "Видалити {name}?"
+
+#. English: It wasn't installed with PlunderHub, so there's no copy of it here.
+msgid "md_found_ask_text"
+msgstr "Його встановлено не через PlunderHub, копії тут немає."
+
+#. English: Delete
+msgid "md_found_delete"
+msgstr "Видалити"
+
+#. English: Install {name}
+msgid "md_get"
+msgstr "Встановити {name}"
+
+#. English: Check your internet connection, or get it from its own page.
+msgid "md_get_failed_text"
+msgstr "Перевірте з'єднання з інтернетом або завантажте з його сторінки."
+
+#. English: {name} couldn't be downloaded
+msgid "md_get_failed_title"
+msgstr "Не вдалося завантажити: {name}"
+
+#. English: No, keep waiting
+msgid "md_guide_no"
+msgstr "Ні, чекати далі"
+
+#. English: Open the page
+msgid "md_guide_open"
+msgstr "Відкрити сторінку"
+
+#. English: It can only be downloaded in your browser. Once it has arrived, it goes into the game by itself.
+msgid "md_guide_text"
+msgstr "Завантажити можна лише в браузері. Після завантаження файл сам додасться до гри."
+
+#. English: Is this {name}?
+msgid "md_guide_this"
+msgstr "Це {name}?"
+
+#. English: Needed: {name}
+msgid "md_guide_title"
+msgstr "Потрібно: {name}"
+
+#. English: Waiting for the file in your Downloads folder…
+msgid "md_guide_wait"
+msgstr "Чекаю на файл у теці завантажень…"
+
+#. English: Yes, put it in
+msgid "md_guide_yes"
+msgstr "Так, додати"
+
+#. English: This game has an anti-cheat: playing online with mods can get you banned.
+msgid "md_hint_cheat"
+msgstr "У цій грі є античит: за гру онлайн із модами можуть заблокувати."
+
+#. English: Set it up
+msgid "md_hint_go"
+msgstr "Налаштувати"
+
+#. English: Switch the mods on in the game or its launcher too.
+msgid "md_hint_inside"
+msgstr "Увімкни моди ще й у самій грі або її лаунчері."
+
+#. English: This game doesn't start its mod loader by itself.
+msgid "md_hint_loader"
+msgstr "Ця гра сама не запускає завантажувач модів."
+
+#. English: The game's launcher says \"Data mismatch\" because of these mods. Nothing is wrong: just close it, or skip the launcher.
+msgid "md_hint_mismatch"
+msgstr "Лаунчер гри показує «Data mismatch» через ці моди. Усе гаразд: закрийте вікно або пропускайте лаунчер."
+
+#. English: With Mod Engine the game starts without its anti-cheat: no online play until you switch it off.
+msgid "md_hint_online"
+msgstr "З Mod Engine гра запускається без античиту: грати онлайн можна, лише коли його вимкнено."
+
+#. English: Skip the launcher
+msgid "md_hint_skip"
+msgstr "Пропускати лаунчер"
+
+#. English: Install and go on
+msgid "md_install_go_on"
+msgstr "Встановити й продовжити"
+
+#. English: Still needs:
+msgid "md_lacks"
+msgstr "Ще потрібно:"
+
+#. English: It switches on by itself once everything is there.
+msgid "md_lacks_then"
+msgstr "Увімкнеться сам, щойно все буде на місці."
+
+#. English: In this game
+msgid "md_list"
+msgstr "У цій грі"
+
+#. English: The mods have changed: run Script Merger again, its old merge no longer fits them.
+msgid "md_merge"
+msgstr "Моди змінилися: запустіть Script Merger ще раз, старе об'єднання їм більше не підходить."
+
+#. English: It runs the installers of mods.
+msgid "md_need_runner"
+msgstr "Запускає інсталятори модів."
+
+#. English: It gets installed, then this goes on by itself.
+msgid "md_needs_text"
+msgstr "Воно встановиться, і далі все піде саме."
+
+#. English: Needed first: {tool}
+msgid "md_needs_title"
+msgstr "Спершу потрібно: {tool}"
+
+#. English: Next
+msgid "md_next"
+msgstr "Далі"
+
+#. English: Free up some space on the game's disk, then try again.
+msgid "md_no_room_text"
+msgstr "Звільніть місце на диску з грою і спробуйте ще раз."
+
+#. English: Not enough space
+msgid "md_no_room_title"
+msgstr "Бракує місця"
+
+#. English: None of these
+msgid "md_none_of_these"
+msgstr "Нічого з цього"
+
+#. English: It ran, but put nothing into the game. It may be for another version of the game.
+msgid "md_nothing_text"
+msgstr "Усе виконалося, але до гри нічого не потрапило. Можливо, це для іншої версії гри."
+
+#. English: Nothing changed
+msgid "md_nothing_title"
+msgstr "Нічого не змінилося"
+
+#. English: An update or a file check of the game overwrote it.
+msgid "md_overwritten"
+msgstr "Його перезаписало оновлення або перевірка файлів гри."
+
+#. English: You'll find the password where you downloaded the file.
+msgid "md_password_text"
+msgstr "Пароль є там, звідки ви завантажили файл."
+
+#. English: It needs a password
+msgid "md_password_title"
+msgstr "Потрібен пароль"
+
+#. English: Choose a file…
+msgid "md_pick_btn"
+msgstr "Вибрати файл…"
+
+#. English: No downloaded mod or installer.
+msgid "md_pick_none"
+msgstr "Немає завантажених модів чи інсталяторів."
+
+#. English: Your downloads, the newest first.
+msgid "md_pick_sub"
+msgstr "Ваші завантаження, спершу найновіші."
+
+#. English: Which one should go into the game?
+msgid "md_pick_title"
+msgstr "Що додати до гри?"
+
+#. English: Only put the files in
+msgid "md_program_files"
+msgstr "Лише додати файли"
+
+#. English: Run {name}
+msgid "md_program_run"
+msgstr "Запустити {name}"
+
+#. English: If its instructions say to run it in the game's folder, run it.
+msgid "md_program_text"
+msgstr "Якщо за інструкцією її треба запустити в теці гри, запустіть."
+
+#. English: There's a program in the archive too
+msgid "md_program_title"
+msgstr "В архіві є й програма"
+
+#. English: Put it back
+msgid "md_put_back"
+msgstr "Повернути до гри"
+
+#. English: Remove and restore the original files
+msgid "md_remove_tip"
+msgstr "Вилучити й повернути оригінальні файли"
+
+#. English: Its files can't be changed while it's running.
+msgid "md_running_text"
+msgstr "Поки вона запущена, її файли не можна змінювати."
+
+#. English: Quit the game first
+msgid "md_running_title"
+msgstr "Спершу вийдіть із гри"
+
+#. English: Take it out
+msgid "md_saves_go"
+msgstr "Вилучити"
+
+#. English: In this game mods write into the saves too. If you take it out now, saves made with it may go wrong. Your saves are backed up first.
+msgid "md_saves_text"
+msgstr "У цій грі моди пишуть і в збереження. Якщо вилучити мод зараз, зроблені з ним збереження можуть працювати з помилками. Спершу буде створено резервну копію збережень."
+
+#. English: Your saves could break
+msgid "md_saves_title"
+msgstr "Збереження можуть зіпсуватися"
+
+#. English: Install
+msgid "md_step_install"
+msgstr "Встановлення"
+
+#. English: Recognise
+msgid "md_step_look"
+msgstr "Розпізнавання"
+
+#. English: Put into the game
+msgid "md_step_place"
+msgstr "Додавання до гри"
+
+#. English: Mods
+msgid "md_tab"
+msgstr "Моди"
+
+#. English: Only that program can put it in, PlunderHub can't. Nothing was changed in the game.
+msgid "md_tool_text"
+msgstr "Встановити його може лише вона, PlunderHub не може. У грі нічого не змінилося."
+
+#. English: This mod needs {tool}
+msgid "md_tool_title"
+msgstr "Для цього мода потрібна програма {tool}"
+
+#. English: {name} replaces files of it.
+msgid "md_under"
+msgstr "Частину його файлів замінює {name}."
+
+#. English: Let this one win
+msgid "md_win"
+msgstr "Хай переможе цей"
 
 #. English: Open games on the next workspace
 msgid "next_workspace_check"
@@ -3750,17 +4182,9 @@ msgstr "Wine/Proton, вибраний для цієї гри, не знайде�
 msgid "pfx_none_found"
 msgstr "Програм не знайдено - виберіть файл деінде кнопкою «Інший файл…»."
 
-#. English: Open the folder
-msgid "pfx_open_folder"
-msgstr "Відкрити теку"
-
 #. English: Other file…
 msgid "pfx_other_file"
 msgstr "Інший файл…"
-
-#. English: Folder
-msgid "pfx_path"
-msgstr "Тека"
 
 #. English: Pick the program to start inside this game's prefix - from the game's folder or from what's installed in the prefix.
 msgid "pfx_pick_sub"
@@ -3774,10 +4198,6 @@ msgstr "Запустити програму в префіксі"
 msgid "pfx_run_btn"
 msgstr "Запустити"
 
-#. English: An .exe or .msi started inside this game's prefix - a mod manager, a patch, an installer.
-msgid "pfx_run_sub"
-msgstr "Запуск .exe або .msi всередині префікса гри - менеджер модів, патч, інсталятор."
-
 #. English: Runs with
 msgid "pfx_runner"
 msgstr "Запускається через"
@@ -3790,10 +4210,6 @@ msgstr "Proton, вибраний у Steam"
 msgid "pfx_searching"
 msgstr "Пошук програм…"
 
-#. English: Wine prefix
-msgid "pfx_section"
-msgstr "Префікс Wine"
-
 #. English: Started - its window opens in a moment.
 msgid "pfx_started"
 msgstr "Запущено - вікно з'явиться за мить."
@@ -3801,14 +4217,6 @@ msgstr "Запущено - вікно з'явиться за мить."
 #. English: Tools
 msgid "pfx_tools"
 msgstr "Інструменти"
-
-#. English: Install missing Windows parts into this game's prefix: Visual C++, DirectX, .NET, fonts.
-msgid "pfx_tricks_sub"
-msgstr "Встановлення відсутніх компонентів Windows у префікс гри: Visual C++, DirectX, .NET, шрифти."
-
-#. English: Wine's settings for this game: Windows version, DLL overrides, audio, graphics.
-msgid "pfx_winecfg_sub"
-msgstr "Налаштування Wine для цієї гри: версія Windows, заміни DLL, звук, графіка."
 
 #. English: Proton fix
 msgid "ph_badge_fix"
@@ -5062,6 +5470,14 @@ msgstr "Показувати назву гри під карткою"
 msgid "show_hdr_badge_check"
 msgstr "Показувати HDR на картках"
 
+#. English: Show mods on cards
+msgid "show_mods_badge_check"
+msgstr "Показувати моди на картках"
+
+#. English: A puzzle piece beside the name when the game has mods switched on
+msgid "show_mods_badge_sub"
+msgstr "Шматочок пазла біля назви, якщо у грі ввімкнено моди"
+
 #. English: Show playtime on cards
 msgid "show_playtime_check"
 msgstr "Показувати час у грі на картках"
@@ -5225,6 +5641,10 @@ msgstr "Підготовка корабля…"
 #. English: Reading the {launcher} games…
 msgid "startup_reading"
 msgstr "Читаємо ігри {launcher}…"
+
+#. English: Steam closed before the game could start. Just start it again.
+msgid "steam_gone_text"
+msgstr "Steam закрився до запуску гри. Просто запустіть її ще раз."
 
 #. English: Couldn't start {title}
 msgid "steam_launch_failed"
@@ -5425,6 +5845,10 @@ msgstr "Оновлень: {n}"
 #. English: Clear
 msgid "sw_clear"
 msgstr "Зняти вибір"
+
+#. English: Unpacks .7z and .rar files, downloaded mods for example.
+msgid "sw_desc_7zip"
+msgstr "Розпаковує файли .7z і .rar, наприклад завантажені моди."
 
 #. English: Profiles that set the CPU and GPU up the moment a game starts.
 msgid "sw_desc_corectrl"
@@ -7598,6 +8022,182 @@ msgstr "Згорнути"
 msgid "wm_xwayland_note"
 msgstr "У Wayland {wm} дозволяє переміщувати лише вікна XWayland – ігри через Wine і Proton до них належать, ігри, що працюють нативно у Wayland, лишаються там, де відкрилися."
 
+#. English: Something is still running in the game's Windows. Close it and try again.
+msgid "wn_busy"
+msgstr "У Windows гри ще щось працює. Закрийте це й спробуйте знову."
+
+#. English: Windows folder
+msgid "wn_folder"
+msgstr "Тека Windows"
+
+#. English: The game's C: drive.
+msgid "wn_folder_sub"
+msgstr "Диск C: цієї гри."
+
+#. English: Installed
+msgid "wn_installed"
+msgstr "Встановлено"
+
+#. English: Is the game missing something?
+msgid "wn_missing"
+msgstr "Грі чогось бракує?"
+
+#. English: Missing parts can be installed from here with it.
+msgid "wn_needs"
+msgstr "З ним звідси можна встановити компоненти, яких бракує."
+
+#. English: No such part. It may be one of the game's own files: have its launcher check the game's files.
+msgid "wn_none"
+msgstr "Такого компонента немає. Можливо, бракує файлу самої гри: перевірте її файли в лаунчері."
+
+#. English: It wasn't put in from here (or before this version), so it can't be removed here.
+msgid "wn_not_ours"
+msgstr "Встановлено не звідси (або до цієї версії), тому вилучити тут не можна."
+
+#. English: Built in
+msgid "wn_own"
+msgstr "Уже є"
+
+#. English: “Built in” means Proton's own version. Put in the original only if the game has trouble with it.
+msgid "wn_own_sub"
+msgstr "«Уже є» — версія самого Proton. Оригінал ставте, лише якщо гра має з нею проблеми."
+
+#. English: Windows fonts
+msgid "wn_part_corefonts"
+msgstr "Шрифти Windows"
+
+#. English: If letters are missing or look odd.
+msgid "wn_part_corefonts_sub"
+msgstr "Якщо літери зникають або виглядають дивно."
+
+#. English: DirectX shader compiler
+msgid "wn_part_d3dcompiler_47"
+msgstr "Компілятор шейдерів DirectX"
+
+#. English: If \"d3dcompiler_47.dll\" is missing.
+msgid "wn_part_d3dcompiler_47_sub"
+msgstr "Якщо бракує «d3dcompiler_47.dll»."
+
+#. English: DirectX 9
+msgid "wn_part_d3dx9"
+msgstr "DirectX 9"
+
+#. English: For older games, if \"d3dx9_43.dll\" or similar is missing.
+msgid "wn_part_d3dx9_sub"
+msgstr "Для старіших ігор, якщо бракує «d3dx9_43.dll» чи подібного файлу."
+
+#. English: .NET 4.8
+msgid "wn_part_dotnet48"
+msgstr ".NET 4.8"
+
+#. English: For mod managers and installers. Can take several minutes.
+msgid "wn_part_dotnet48_sub"
+msgstr "Для менеджерів модів та інсталяторів. Може тривати кілька хвилин."
+
+#. English: Couldn't install it. Check the internet connection and try again.
+msgid "wn_part_failed"
+msgstr "Не вдалося встановити. Перевірте інтернет і спробуйте ще раз."
+
+#. English: Visual C++
+msgid "wn_part_vcrun2022"
+msgstr "Visual C++"
+
+#. English: If \"MSVCP140.dll\" or \"VCRUNTIME140.dll\" is missing. Many games and mods need it.
+msgid "wn_part_vcrun2022_sub"
+msgstr "Якщо бракує «MSVCP140.dll» або «VCRUNTIME140.dll». Потрібен багатьом іграм і модам."
+
+#. English: XACT sound
+msgid "wn_part_xact"
+msgstr "Звук XACT"
+
+#. English: For older games with no sound.
+msgid "wn_part_xact_sub"
+msgstr "Для старіших ігор без звуку."
+
+#. English: Run a program
+msgid "wn_program"
+msgstr "Запустити програму"
+
+#. English: Any .exe or .msi next to the game.
+msgid "wn_program_sub"
+msgstr "Будь-який .exe або .msi поруч із грою."
+
+#. English: The game's Windows goes back to how it was before it. Saves stay.
+msgid "wn_remove_ask"
+msgstr "Windows гри стане таким, як був до цього. Збереження залишаться."
+
+#. English: Couldn't remove it.
+msgid "wn_remove_failed"
+msgstr "Не вдалося вилучити."
+
+#. English: Remove {name}?
+msgid "wn_remove_title"
+msgstr "Вилучити {name}?"
+
+#. English: It started, but quit right away with an error.
+msgid "wn_run_failed"
+msgstr "Програма запустилася, але одразу завершилася з помилкою."
+
+#. English: Type what the game is looking for, e.g. msvcp140.dll
+msgid "wn_search"
+msgstr "Введіть, що шукає гра, наприклад msvcp140.dll"
+
+#. English: Couldn't change the setting.
+msgid "wn_setting_failed"
+msgstr "Не вдалося змінити налаштування."
+
+#. English: Settings
+msgid "wn_settings"
+msgstr "Налаштування"
+
+#. English: Cancelling, putting everything back…
+msgid "wn_stage_cancel"
+msgstr "Скасування, повертаємо як було…"
+
+#. English: Downloading
+msgid "wn_stage_download"
+msgstr "Завантаження"
+
+#. English: Installing
+msgid "wn_stage_install"
+msgstr "Встановлення"
+
+#. English: Getting ready…
+msgid "wn_stage_prepare"
+msgstr "Підготовка…"
+
+#. English: Almost done…
+msgid "wn_stage_settle"
+msgstr "Майже готово…"
+
+#. English: Putting everything back…
+msgid "wn_stage_undo"
+msgstr "Повертаємо як було…"
+
+#. English: Every part there is, in its own window.
+msgid "wn_tricks_sub"
+msgstr "Усі компоненти, у власному вікні."
+
+#. English: Windows version
+msgid "wn_version"
+msgstr "Версія Windows"
+
+#. English: What the game sees. Change it only if an old game won't start.
+msgid "wn_version_sub"
+msgstr "Її бачить гра. Змінюйте, лише якщо стара гра не запускається."
+
+#. English: In its own window
+msgid "wn_window"
+msgstr "В окремому вікні"
+
+#. English: If an old game messes up the screen resolution.
+msgid "wn_window_sub"
+msgstr "Якщо стара гра збиває роздільність екрана."
+
+#. English: Wine's own settings window.
+msgid "wn_winecfg_sub"
+msgstr "Власне вікно налаштувань Wine."
+
 #. English: You can change this any time in {settings}.
 msgid "ws_ask_hint"
 msgstr "Це можна змінити будь-коли: {settings}."
@@ -7626,9 +8226,9 @@ msgstr "Консольний режим створено для великого
 msgid "wt_couch_t"
 msgstr "Зручно, просто з дивана"
 
-#. English: Proton, launch options and save backups are set in one place. If you're not sure what to pick, there's a recommended setting.
+#. English: Proton, launch options, missing Windows parts and save backups: all in one place. If you're not sure what to pick, there's a recommended setting.
 msgid "wt_fix_s"
-msgstr "Proton, параметри запуску та резервні копії збережень налаштовуються в одному місці. Не знаєш, що обрати? Є рекомендовані налаштування."
+msgstr "Proton, параметри запуску, відсутні компоненти Windows і копії збережень - усе в одному місці. Не знаєш, що обрати? Є рекомендовані налаштування."
 
 #. English: When a game acts up
 msgid "wt_fix_t"
@@ -7657,6 +8257,14 @@ msgstr "Штурвал твій, капітане."
 #. English: Land ho!
 msgid "wt_land"
 msgstr "Земля на обрії!"
+
+#. English: Drop the file you downloaded on the game's page and PlunderHub puts it in the right place. Switch a mod off or take it out whenever you like: the original files come back.
+msgid "wt_mods_s"
+msgstr "Перетягни завантажений файл на сторінку гри, і PlunderHub покладе його куди треба. Будь-який мод можна вимкнути або прибрати будь-коли - оригінальні файли повернуться."
+
+#. English: Mods made easy
+msgid "wt_mods_t"
+msgstr "Моди без клопоту"
 
 #. English: Next
 msgid "wt_next"

@@ -17,7 +17,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 """The row at the foot of the grid cards, on the home page's Continue playing
 banner and in Console Mode: the game's ProtonDB rating, whether it can be played
-with its anti-cheat (a shield), and whether it can use FSR 4, DLSS and HDR here - and has them switched on. Worked out
+with its anti-cheat (a shield), whether mods are on in it (a puzzle piece), and whether it can use FSR 4, DLSS and HDR here - and has them switched on. Worked out
 off the GTK thread (core/protondb.py, core/anticheat.py, core/fsr4.py, core/hdr_games.py) and kept
 here; draw_row() draws them.
 
@@ -30,16 +30,20 @@ import math
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional
 
-from plunderhub.core import anticheat, dlss, fsr4, hdr_detect, hdr_games, protondb
-from plunderhub.gi_setup import GLib
+from plunderhub.core import anticheat, dlss, fsr4, hdr_detect, hdr_games, mod_count, protondb
+from plunderhub.gi_setup import Gdk, GdkPixbuf, GLib
 from plunderhub.logging_setup import logger
 
+import cairo  # noqa: E402
 from gi.repository import PangoCairo  # noqa: E402  (gi_setup first)
 
+ASSETS = Path(__file__).resolve().parents[1] / "assets"
+
 # the App's fields with the kinds, in the order they're shown
-KINDS = ("rating_marks", "anticheat_marks", "fsr4_marks", "dlss_marks", "hdr_marks")
+KINDS = ("rating_marks", "anticheat_marks", "mod_marks", "fsr4_marks", "dlss_marks", "hdr_marks")
 
 
 class Mark(NamedTuple):
@@ -305,6 +309,36 @@ class AntiCheatMarks(CardMarks):
         return self._found[game.uid]
 
 
+class Mods(NamedTuple):
+    n: int                  # how many are on
+
+
+class ModMarks(LookedUpMarks):
+    """The games with mods switched on: marks holds Mods."""
+    text = "Mods"
+    setting = "show_mods_badge"
+    PAUSE = 1.0             # the disk has others to serve too
+
+    def usable(self, games):
+        self._on = {g.uid: n for g in games if (n := mod_count.on(g))}
+        return [g for g in games if g.uid in self._on]
+
+    def _read(self, game):
+        return Mods(self._on[game.uid])
+
+    def unknown(self, games):
+        return [g for g in games if not mod_count.fresh(g)]
+
+    def look_up(self, game):
+        before = mod_count.on(game)
+        mod_count.look(game)
+        return mod_count.on(game) != before
+
+
+# signs without words: on a card they stand at the end of the name's line
+SIGNS = (anticheat.Entry, Mods)
+
+
 def of_game(app, uid: str) -> List[tuple]:
     """The marks a game shows: [(kind, Mark or protondb.Rating)]."""
     kinds = (getattr(app, name, None) for name in KINDS)
@@ -328,6 +362,8 @@ def words(app, kind, mark) -> str:
         return f"ProtonDB: {name}\n{more}"
     if isinstance(mark, anticheat.Entry):
         return f"{_('ac_title')}: {', '.join(mark.systems)}\n{_('ac_long_' + mark.verdict)}"
+    if isinstance(mark, Mods):
+        return _("md_card_on").format(n=mark.n)
     text = f"{_('lo_dlss') if mark.version else kind.text}: {_('lo_value_on') if mark.on else _('lo_value_off')}"
     if mark.version:
         text = f"{_('dlss_own').format(version=mark.version)}\n{text}"
@@ -418,6 +454,40 @@ def draw_shield(cr, cx: float, cy: float, h: float, verdict: str) -> None:
     cr.restore()
 
 
+_piece: Dict[int, "cairo.ImageSurface"] = {}
+
+
+def draw_piece(cr, cx: float, cy: float, h: float, rgb) -> None:
+    """The mods' sign: a puzzle piece, filled, in the accent colour."""
+    px = max(8, round(h * max(1.0, cr.get_target().get_device_scale()[0])))
+    if px not in _piece:
+        svg = (ASSETS / "icons/puzzle.svg").read_text(encoding="utf-8").replace('fill="none"', 'fill="#fff"')
+        loader = GdkPixbuf.PixbufLoader.new_with_type("svg")
+        loader.set_size(px, px)
+        loader.write(svg.replace("currentColor", "#fff").encode())
+        loader.close()
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, px, px)
+        on = cairo.Context(surface)
+        Gdk.cairo_set_source_pixbuf(on, loader.get_pixbuf(), 0, 0)
+        on.paint()
+        _piece[px] = surface
+    cr.save()
+    cr.translate(cx - h / 2, cy - h / 2)
+    cr.scale(h / px, h / px)
+    cr.set_source_rgb(*rgb)
+    cr.mask_surface(_piece[px], 0, 0)
+    cr.restore()
+
+
+def draw_sign(cr, cx: float, cy: float, h: float, mark, accent) -> None:
+    """One of SIGNS."""
+    from plunderhub.ui.home_mixin import _lighter
+    if isinstance(mark, Mods):
+        draw_piece(cr, cx, cy, h * 1.08, _lighter(accent, 0.25))
+    else:
+        draw_shield(cr, cx, cy, h, mark.verdict)
+
+
 def _lamp(cr, cx: float, cy: float, r: float, on: bool, accent) -> None:
     """Lit: switched on. A ring: only supported - not told by the colour alone."""
     cr.new_path()
@@ -450,7 +520,7 @@ class Row:
         self.height = 0
         for kind, mark in marks:
             rated = isinstance(mark, protondb.Rating)
-            shield = isinstance(mark, anticheat.Entry)
+            shield = isinstance(mark, SIGNS)
             text = (native if mark.tier == "native" else mark.tier.capitalize()) if rated else kind.text
             layout = _pango_layout(cr, widget, text, 1000, size_pt, True)
             tw, th = layout.get_pixel_size()
@@ -475,8 +545,8 @@ class Row:
             if isinstance(mark, protondb.Rating):
                 colour = (*tier_colour(mark.tier), 1)
                 draw_atom(cr, x + middle, cy, sign / 2, colour[:3])
-            elif isinstance(mark, anticheat.Entry):
-                draw_shield(cr, x + middle, cy, sign * 1.12, mark.verdict)
+            elif isinstance(mark, SIGNS):
+                draw_sign(cr, x + middle, cy, sign * 1.12, mark, accent)
             else:
                 colour = (*_lighter(accent, 0.4), 1) if mark.on else (1, 1, 1, 0.65)
                 _lamp(cr, x + middle, cy, self.height * 0.18, mark.on, accent)

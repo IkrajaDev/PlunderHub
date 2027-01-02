@@ -1,8 +1,8 @@
 <h2 align="center">Shipwright: a part and its shelf</h2>
 
 <p align="center">
-  <a href="17-themes.md"><b>← Previous</b></a>
-  &nbsp;·&nbsp; 7 / 23 &nbsp;·&nbsp;
+  <a href="35-mod-needs.md"><b>← Previous</b></a>
+  &nbsp;·&nbsp; 10 / 26 &nbsp;·&nbsp;
   <a href="26-ship-inspection.md"><b>Next →</b></a>
 </p>
 

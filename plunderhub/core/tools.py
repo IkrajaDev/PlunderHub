@@ -124,6 +124,8 @@ TOOLS: List[ToolDef] = [
             _same("protontricks"), flatpak=("com.github.Matoking.protontricks",), gui=True, gui_args=("--gui",)),
     ToolDef("winetricks", "Winetricks", "proton", "wine-symbolic", "winetricks", "winetricks",
             _same("winetricks"), gui=True),
+    # mods come as .7z and .rar too (Python reads only .zip)
+    ToolDef("7zip", "7-Zip", "system", "package-symbolic", "7z", "7zip", _same("7zip"), also=("7zz", "7za", "bsdtar")),
     # The 32-bit libraries Wine games load (what CachyOS's gaming meta
     # package and Lutris's wiki list): sound, video, fonts, TLS. Each
     # distribution's names, t64 and older both - only those the
